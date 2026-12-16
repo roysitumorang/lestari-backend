@@ -57,6 +57,9 @@ func TestRoutesCoverContract(t *testing.T) {
 			t.Errorf("missing endpoint: %s", line)
 		}
 	}
+	if err = sc.Err(); err != nil {
+		t.Fatal(err)
+	}
 	if n < 300 {
 		t.Fatalf("contract looks truncated: %d endpoints", n)
 	}

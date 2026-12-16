@@ -21,7 +21,6 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/gofiber/utils/v2"
-
 	"github.com/roysitumorang/lestari-backend/config"
 	"github.com/roysitumorang/lestari-backend/controllers"
 	_ "github.com/roysitumorang/lestari-backend/docs" // generated Swagger spec
@@ -34,6 +33,8 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 	cfg, pool := q.Config, q.DbWrite
 	trust, proxyHeader := trustProxy(cfg, log)
 	app := fiber.New(fiber.Config{
+		// no flash messages (redirects with data) are used: skip reading their cookie on every request
+		DisableFlashMessages: true,
 		// Behind a trusted reverse proxy, c.IP() (activity logs, access log) is the client from ProxyHeader.
 		// With IP validation, an X-Forwarded-For chain is walked right to left past the trusted proxies, so a
 		// client cannot spoof its address by sending its own X-Forwarded-For.
