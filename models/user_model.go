@@ -9,16 +9,13 @@ import (
 )
 
 const (
-	RoleOwner         = "owner"
-	RoleAdministrator = "administrator"
-	RoleManager       = "manager"
-	RoleCashier       = "cashier"
+	RoleOwner   = "owner"
+	RoleCashier = "cashier"
 
 	UserStatusActive   = "active"
 	UserStatusInvited  = "invited"
 	UserStatusDisabled = "disabled"
 
-	OTPPurposePhone     = "phone"
 	OTPPurposeResetData = "reset_data"
 
 	// OTPLifetime is how long a one-time code can be used, in seconds.
@@ -38,11 +35,9 @@ var (
 
 // UserStore is the store of the signed-in user.
 type UserStore struct {
-	ID            uuid.UUID  `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	Name          string     `json:"name" example:"Apotik Lestari"`
-	LogoURL       *string    `json:"logo_url" example:"/uploads/logo.png"`
-	Plan          string     `json:"plan" example:"pro"`
-	PlanExpiresAt *time.Time `json:"plan_expires_at" example:"2027-11-08T10:32:00+07:00"`
+	ID      uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	Name    string    `json:"name" example:"Apotik Lestari"`
+	LogoURL *string   `json:"logo_url" example:"/uploads/logo.png"`
 }
 
 // UserBranch is the branch the signed-in user works in.
@@ -52,21 +47,24 @@ type UserBranch struct {
 	IsHeadOffice bool      `json:"is_head_office" example:"true"`
 }
 
+// Features tells the clients which optional parts of the server are switched on.
+type Features struct {
+	// several branches: branches, branch products, stock transfers and their reports
+	Branches bool `json:"branches" example:"false"`
+}
+
 // User is the signed-in user as GET /auth/me and the sign-in answer describe them.
 type User struct {
-	ID        uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"`
-	Name      string    `json:"name" example:"Abigael Lestari"`
-	Email     string    `json:"email" example:"demo@lestari.id"`
-	Role      string    `json:"role" example:"owner" enums:"owner,administrator,manager,cashier"`
-	AvatarURL *string   `json:"avatar_url" example:"/uploads/avatar.jpg"`
-	// owners and administrators have ["*"]
-	Permissions      []string    `json:"permissions" example:"products,sales"`
+	ID               uuid.UUID   `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"`
+	Name             string      `json:"name" example:"Abigael Lestari"`
+	Email            string      `json:"email" example:"demo@lestari.id"`
+	Role             string      `json:"role" example:"owner" enums:"owner,cashier"`
+	AvatarURL        *string     `json:"avatar_url" example:"/uploads/avatar.jpg"`
 	TwoFactorEnabled bool        `json:"two_factor_enabled" example:"false"`
 	Phone            *string     `json:"phone" example:"+6281234567890"`
-	PhoneVerified    bool        `json:"phone_verified" example:"true"`
 	Store            *UserStore  `json:"store"`
 	Branch           *UserBranch `json:"branch"`
-	ActivePlugins    []string    `json:"active_plugins" example:"attendance,business"`
+	Features         Features    `json:"features" db:"-"`
 }
 
 // Credentials is what signing in checks.
@@ -101,9 +99,8 @@ type RegisterRequest struct {
 	Name      string `json:"name" example:"Abigael Lestari"`
 	Email     string `json:"email" example:"owner@example.com"`
 	// base64 of the password, at least 8 characters
-	Password     string `json:"password" example:"cmFoYXNpYTEyMw=="`
-	Phone        string `json:"phone" example:"+6281234567890"`
-	ReferralCode string `json:"referral_code" example:"LESTARI"`
+	Password string `json:"password" example:"cmFoYXNpYTEyMw=="`
+	Phone    string `json:"phone" example:"+6281234567890"`
 }
 
 // PasswordRequest is the body of PUT /auth/password; all three are base64.
@@ -136,17 +133,16 @@ type ChangedResponse struct {
 
 // Profile is the signed-in user's own account.
 type Profile struct {
-	ID            uuid.UUID `json:"-"`
-	AvatarURL     *string   `json:"avatar_url" example:"/uploads/avatar.jpg"`
-	Name          string    `json:"name" example:"Abigael Lestari"`
-	Username      *string   `json:"username" example:"abigael"`
-	Email         string    `json:"email" example:"demo@lestari.id"`
-	Phone         *string   `json:"phone" example:"+6281234567890"`
-	PhoneVerified bool      `json:"phone_verified" example:"true"`
-	BirthYear     *int64    `json:"birth_year" example:"1990"`
-	Gender        *string   `json:"gender" example:"female" enums:"male,female"`
-	Address       *string   `json:"address" example:"Jl. Sisingamangaraja No. 12, Balige"`
-	// which messages arrive on which channel: {"app": {"billing": true, …}, "email": {…}, "whatsapp": {…}}
+	ID        uuid.UUID `json:"-"`
+	AvatarURL *string   `json:"avatar_url" example:"/uploads/avatar.jpg"`
+	Name      string    `json:"name" example:"Abigael Lestari"`
+	Username  *string   `json:"username" example:"abigael"`
+	Email     string    `json:"email" example:"demo@lestari.id"`
+	Phone     *string   `json:"phone" example:"+6281234567890"`
+	BirthYear *int64    `json:"birth_year" example:"1990"`
+	Gender    *string   `json:"gender" example:"female" enums:"male,female"`
+	Address   *string   `json:"address" example:"Jl. Sisingamangaraja No. 12, Balige"`
+	// which messages arrive on which channel: {"app": {"promotions": true, …}, "email": {…}, "whatsapp": {…}}
 	Notifications    json.RawMessage `json:"notifications" swaggertype:"object"`
 	TwoFactorEnabled bool            `json:"two_factor_enabled" example:"false"`
 	UpdatedAt        time.Time       `json:"-"`
@@ -165,37 +161,13 @@ type ProfileRequest struct {
 }
 
 // DefaultNotifications is what a new account receives.
-const DefaultNotifications = `{"app":{"billing":true,"ppob":true,"promotions":true,"newsletter":false},"email":{"billing":true,"promotions":false,"newsletter":false},"whatsapp":{"billing":true,"promotions":false,"newsletter":false}}`
-
-// PPOBPinRequest is the body of PUT /account/ppob-pin.
-type PPOBPinRequest struct {
-	// base64 of the account password
-	Password string `json:"password" example:"ZGVtbzEyMzQ1"`
-	NewPin   string `json:"new_pin" example:"123456"`
-}
-
-// PhoneVerificationRequest is the body of POST /account/phone-verification.
-type PhoneVerificationRequest struct {
-	Phone   string `json:"phone" example:"+6281234567890"`
-	Channel string `json:"channel" example:"whatsapp" enums:"whatsapp,sms"`
-}
-
-// PhoneConfirmationRequest is the body of POST /account/phone-verification/confirm.
-type PhoneConfirmationRequest struct {
-	Phone string `json:"phone" example:"+6281234567890"`
-	Code  string `json:"code" example:"123456"`
-}
+const DefaultNotifications = `{"app":{"promotions":true,"newsletter":false},"email":{"promotions":false,"newsletter":false},"whatsapp":{"promotions":false,"newsletter":false}}`
 
 // OTPSentResponse tells how long a code that was just sent stays valid, in seconds.
 type OTPSentResponse struct {
 	ExpiresIn int `json:"expires_in" example:"300"`
 	// where the code went, masked; only for the data-reset code
 	SentTo string `json:"sent_to,omitempty" example:"d***@lestari.id"`
-}
-
-// PhoneVerifiedResponse is the data of a confirmed phone number.
-type PhoneVerifiedResponse struct {
-	PhoneVerified bool `json:"phone_verified" example:"true"`
 }
 
 // TwoFactorSetup is the data of POST /account/two-factor/setup: add the secret to an authenticator app.
@@ -235,7 +207,6 @@ type Provision struct {
 	OwnerName,
 	Email,
 	Password,
-	Phone,
-	ReferralCode string
+	Phone string
 	At time.Time
 }

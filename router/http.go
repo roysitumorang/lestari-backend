@@ -16,11 +16,13 @@ import (
 	"github.com/gofiber/contrib/v3/swaggo"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
-	"github.com/gofiber/fiber/v3/middleware/logger"
 	recoverer "github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/gofiber/utils/v2"
+	slogfiber "github.com/samber/slog-fiber"
+
+	"github.com/roysitumorang/lestari-backend/build"
 	"github.com/roysitumorang/lestari-backend/config"
 	"github.com/roysitumorang/lestari-backend/controllers"
 	_ "github.com/roysitumorang/lestari-backend/docs" // generated Swagger spec
@@ -42,7 +44,7 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		TrustProxy:         proxyHeader != "",
 		TrustProxyConfig:   trust,
 		EnableIPValidation: true,
-		AppName:            config.AppName,
+		AppName:            build.AppName,
 		JSONEncoder:        json.Marshal,
 		JSONDecoder:        json.Unmarshal,
 		BodyLimit:          cfg.BodyLimitMB << 20,
@@ -52,14 +54,19 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 			if repositories.IsInvalidText(err) {
 				err = helper.BadRequest("An id or value in the request is malformed; ids are UUIDs.")
 			}
-			return helper.ErrorHandler(func(err error) { log.Error("request failed", "err", err) })(c, err)
+			return helper.ErrorHandler(func(c fiber.Ctx, err error) {
+				helper.CaptureRequest(c.Context(), err, c.Method()+" "+c.Path(), "Router-ErrorHandler")
+			})(c, err)
 		},
 	})
-	app.Use(recoverer.New(recoverer.Config{EnableStackTrace: !cfg.IsProduction()}))
+	app.Use(recoverer.New(recoverer.Config{
+		EnableStackTrace: true,
+		StackTraceHandler: func(c fiber.Ctx, value any) {
+			helper.CapturePanic(c.Context(), value, c.Method()+" "+c.Path())
+		},
+	}))
 	app.Use(requestid.New(requestid.Config{Generator: utils.UUIDv4}))
-	if !cfg.IsProduction() || os.Getenv("ACCESS_LOG") == "1" {
-		app.Use(logger.New())
-	}
+	app.Use(requestLog(log))
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:  cfg.CORSOrigins,
 		AllowMethods:  []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
@@ -96,18 +103,6 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.AuthService,
 		q.CashDrawerService,
 	).Mount(v1.Group("/cash-drawers"))
-	controllers.NewSupplierController(
-		q.AuthService,
-		q.SupplierService,
-	).Mount(v1.Group("/suppliers"))
-	controllers.NewCustomerTypeController(
-		q.AuthService,
-		q.CustomerTypeService,
-	).Mount(v1.Group("/customer-types"))
-	controllers.NewCustomerController(
-		q.AuthService,
-		q.CustomerService,
-	).Mount(v1.Group("/customers"))
 	controllers.NewFinanceEntryController(
 		q.AuthService,
 		q.FinanceEntryService,
@@ -124,14 +119,6 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.AuthService,
 		q.PaymentMethodService,
 	).Mount(v1.Group("/payment-methods"))
-	controllers.NewPromotionController(
-		q.AuthService,
-		q.PromotionService,
-	).Mount(v1.Group("/promotions"))
-	controllers.NewCommissionController(
-		q.AuthService,
-		q.CommissionService,
-	).Mount(v1.Group("/commissions"))
 	controllers.NewProductController(
 		q.AuthService,
 		q.ProductService,
@@ -145,18 +132,11 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.StockOpnameService,
 		q.ProductService,
 	).Mount(v1.Group("/stock-opnames"))
-	controllers.NewStockTransferController(
-		q.AuthService,
-		q.StockTransferService,
-	).Mount(v1.Group("/stock-transfers"))
-	controllers.NewBranchProductController(
-		q.AuthService,
-		q.BranchProductService,
-	).Mount(v1.Group("/branch-products"))
 	controllers.NewAuthController(
 		q.AuthService,
 		q.LoginService,
 		q.ActivityService,
+		cfg.RegistrationEnabled,
 	).Mount(v1.Group("/auth"))
 	controllers.NewAccountController(
 		q.AuthService,
@@ -174,25 +154,12 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.ReportService,
 		q.SettingService,
 	).Mount(v1)
-	controllers.NewPointController(
-		q.AuthService,
-		q.PointService,
-	).Mount(v1.Group("/customers"))
 	controllers.NewSaleController(
 		q.AuthService,
 		q.SaleService,
 		q.ShiftService,
-		q.CustomerService,
 		q.SettingService,
 		q.ActivityService,
-	).Mount(v1)
-	controllers.NewPurchaseController(
-		q.AuthService,
-		q.PurchaseService,
-	).Mount(v1.Group("/purchases"))
-	controllers.NewDebtController(
-		q.AuthService,
-		q.DebtService,
 	).Mount(v1)
 	controllers.NewReturnController(
 		q.AuthService,
@@ -203,27 +170,12 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.ReportService,
 		q.ShiftService,
 		q.JobService,
+		cfg.BranchesEnabled,
 	).Mount(v1.Group("/reports"))
-	controllers.NewBranchController(
-		q.AuthService,
-		q.BranchService,
-		q.BillingService,
-	).Mount(v1)
-	controllers.NewOrderController(
-		q.AuthService,
-		q.OrderService,
-		q.SettingService,
-		q.ActivityService,
-	).Mount(v1)
-	controllers.NewPaymentAccountController(
-		q.AuthService,
-		q.PaymentAccountService,
-	).Mount(v1.Group("/catalog/payment-accounts"))
 	controllers.NewSettingController(
 		cfg,
 		q.AuthService,
 		q.SettingService,
-		q.BillingService,
 		q.AccountService,
 		q.DataResetService,
 		q.ActivityService,
@@ -233,29 +185,54 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.StaffService,
 		q.ActivityService,
 	).Mount(v1)
-	controllers.NewPPOBController(
+	controllers.NewSyncController(
 		q.AuthService,
-		q.PPOBService,
-		q.Uploader,
-	).Mount(v1.Group("/ppob"))
-	controllers.NewBillingController(
-		cfg,
-		q.AuthService,
-		q.BillingService,
-		q.PPOBService,
-		q.Uploader,
-	).Mount(v1)
-	controllers.NewEngagementController(
-		cfg,
-		q.AuthService,
-		q.EngagementService,
-		q.ActivityService,
-	).Mount(v1)
+		q.SyncService,
+	).Mount(v1.Group("/sync"))
+	if cfg.BranchesEnabled {
+		controllers.NewStockTransferController(
+			q.AuthService,
+			q.StockTransferService,
+		).Mount(v1.Group("/stock-transfers"))
+		controllers.NewBranchProductController(
+			q.AuthService,
+			q.BranchProductService,
+		).Mount(v1.Group("/branch-products"))
+		controllers.NewBranchController(
+			q.AuthService,
+			q.BranchService,
+		).Mount(v1)
+	}
 	return app
 }
 
+// requestLog writes a line of JSON per request, at level Warn for a status 4xx and Error for 5xx.
+func requestLog(log *slog.Logger) fiber.Handler {
+	// the ids of a request and its client come from requestid and c.IP(): the middleware's own are another id than the
+	// one answered, and the first address of X-Forwarded-For, which a client can make up
+	handler := slogfiber.NewWithConfig(log, slogfiber.Config{
+		DefaultLevel:     slog.LevelInfo,
+		ClientErrorLevel: slog.LevelWarn,
+		ServerErrorLevel: slog.LevelError,
+		WithUserAgent:    true,
+	})
+	return func(c fiber.Ctx) error {
+		// the log reads the length of the response, which would load a whole uploaded file into memory
+		if path := c.Path(); path == "/healthz" || strings.HasPrefix(path, "/uploads/") {
+			return c.Next()
+		}
+		slogfiber.AddCustomAttributes(c,
+			slog.String("topic", build.AppName+"-service-log"),
+			slog.String("service", build.AppName),
+			slog.String("id", requestid.FromContext(c)),
+			slog.String("ip", c.IP()),
+		)
+		return handler(c)
+	}
+}
+
 // HTTPServerMain listens until ctx is cancelled, then shuts down gracefully.
-func (q *Service) HTTPServerMain(ctx context.Context, log *slog.Logger) error {
+func (q *Service) HTTPServerMain(ctx context.Context, log *slog.Logger, shutdownTimeout time.Duration) error {
 	ctxt := "Router-HTTPServerMain"
 	app := q.NewApp(log)
 	errc := make(chan error, 1)
@@ -271,8 +248,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, log *slog.Logger) error {
 		}
 		return nil
 	case <-ctx.Done():
-		helper.Log(ctx, slog.LevelInfo, "shutting down", ctxt, "")
-		return app.ShutdownWithTimeout(15 * time.Second)
+		return app.ShutdownWithTimeout(shutdownTimeout)
 	}
 }
 

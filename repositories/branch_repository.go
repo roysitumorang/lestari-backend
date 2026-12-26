@@ -15,21 +15,14 @@ import (
 type BranchRepository interface {
 	FindBranches(ctx context.Context, request *models.BranchFilter) ([]*models.Branch, int64, error)
 	FindBranch(ctx context.Context, tx pgx.Tx, request *models.BranchFilter) (*models.Branch, error)
-	// CreateBranch creates a branch whose subscription follows the plan of the store.
+	// CreateBranch creates a branch.
 	CreateBranch(ctx context.Context, tx pgx.Tx, request *models.Branch) (*models.Branch, error)
 	// UpdateBranch writes only the attributes that differ from the stored ones.
 	UpdateBranch(ctx context.Context, tx pgx.Tx, request *models.Branch) (*models.Branch, error)
 	// DeleteBranch marks a branch and its users as deleted.
 	DeleteBranch(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, deletedAt time.Time) error
-	// UpdateBranchLogin changes the email and, when not empty, the password hash of the login of a branch; an
-	// email in use is ErrEmailTaken.
-	UpdateBranchLogin(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, email, passwordHash string) error
 	// CountBranches counts the branches of a store among branchIDs.
 	CountBranches(ctx context.Context, storeID uuid.UUID, branchIDs []uuid.UUID) (int64, error)
-	FindBranchBillings(ctx context.Context, storeID uuid.UUID, at time.Time, limit, page int64) ([]*models.BranchBilling, int64, error)
-	// CopyProducts copies the categories and products of the head office that the branch does not have yet (by
-	// name and by SKU) and returns how many products were copied.
-	CopyProducts(ctx context.Context, tx pgx.Tx, request *models.ProductCopy) (int64, error)
 }
 
 type branchRepository struct {
@@ -52,23 +45,21 @@ const branchColumns = `t.id
 	, t.email
 	, t.address
 	, t.is_head_office
-	, t.subscription_expires_at
 	, t.created_at
 	, t.updated_at`
 
 // branchSortings maps the sortable fields to their SQL expressions.
 var branchSortings = map[string]string{
-	"id":                      "t.id",
-	"created_at":              "t.created_at",
-	"updated_at":              "t.updated_at",
-	"name":                    "t.name",
-	"code":                    "t.code",
-	"manager_name":            "t.manager_name",
-	"phone":                   "t.phone",
-	"email":                   "t.email",
-	"address":                 "t.address",
-	"is_head_office":          "t.is_head_office",
-	"subscription_expires_at": "t.subscription_expires_at",
+	"id":             "t.id",
+	"created_at":     "t.created_at",
+	"updated_at":     "t.updated_at",
+	"name":           "t.name",
+	"code":           "t.code",
+	"manager_name":   "t.manager_name",
+	"phone":          "t.phone",
+	"email":          "t.email",
+	"address":        "t.address",
+	"is_head_office": "t.is_head_office",
 }
 
 func (q *branchRepository) buildCondition(request *models.BranchFilter) *conditions {
@@ -118,10 +109,9 @@ func (q *branchRepository) CreateBranch(ctx context.Context, tx pgx.Tx, request 
 		, phone
 		, email
 		, address
-		, subscription_expires_at
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT s.plan_expires_at FROM stores s WHERE s.id = $1), $8, $9)
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 	RETURNING id`,
 		request.StoreID,
 		request.Name,
@@ -180,22 +170,6 @@ func (q *branchRepository) DeleteBranch(ctx context.Context, tx pgx.Tx, branchID
 	return err
 }
 
-func (q *branchRepository) UpdateBranchLogin(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, email, passwordHash string) error {
-	ctxt := "BranchRepository-UpdateBranchLogin"
-	// the login of a branch is the administrator account created with it
-	_, err := execute(ctx, tx, ctxt, `UPDATE users SET
-		email = COALESCE(NULLIF(LOWER($2), ''), email)
-		, password_hash = COALESCE(NULLIF($3, ''), password_hash)
-	WHERE branch_id = $1
-		AND role = 'administrator'
-		AND name LIKE 'Branch %'
-		AND (LOWER($2) NOT IN ('', email) OR $3 <> '')`, branchID, email, passwordHash)
-	if IsUniqueViolation(err) {
-		return models.ErrEmailTaken
-	}
-	return err
-}
-
 func (q *branchRepository) CountBranches(ctx context.Context, storeID uuid.UUID, branchIDs []uuid.UUID) (int64, error) {
 	ctxt := "BranchRepository-CountBranches"
 	return queryValue[int64](ctx, q.dbRead, ctxt, `SELECT COUNT(1)
@@ -203,170 +177,4 @@ func (q *branchRepository) CountBranches(ctx context.Context, storeID uuid.UUID,
 	WHERE t.id = ANY($1)
 		AND t.store_id = $2
 		AND t.deleted_at IS NULL`, branchIDs, storeID)
-}
-
-func (q *branchRepository) FindBranchBillings(ctx context.Context, storeID uuid.UUID, at time.Time, limit, page int64) ([]*models.BranchBilling, int64, error) {
-	ctxt := "BranchRepository-FindBranchBillings"
-	total, err := queryValue[int64](ctx, q.dbRead, ctxt, "SELECT COUNT(1) FROM branches t WHERE t.store_id = $1 AND t.deleted_at IS NULL", storeID)
-	if err != nil || total == 0 {
-		return []*models.BranchBilling{}, 0, err
-	}
-	response, err := queryRows[models.BranchBilling](ctx, q.dbRead, ctxt, `SELECT t.id AS branch_id
-		, t.id
-		, t.name AS branch_name
-		, s.plan
-		, t.subscription_expires_at AS expires_at
-		, CASE
-			WHEN t.subscription_expires_at IS NULL OR t.subscription_expires_at < $2 THEN 'expired'
-			WHEN t.subscription_expires_at < $2::timestamptz + INTERVAL '7 days' THEN 'expiring'
-			ELSE 'active'
-		END AS status
-		, $3::numeric AS renewal_price
-	FROM branches t
-	JOIN stores s ON s.id = t.store_id
-	WHERE t.store_id = $1
-		AND t.deleted_at IS NULL
-	ORDER BY t.is_head_office DESC
-		, t.name`+paginate(limit, page), storeID, at, models.BranchRenewalMonthly)
-	return response, total, err
-}
-
-func (q *branchRepository) CopyProducts(ctx context.Context, tx pgx.Tx, request *models.ProductCopy) (int64, error) {
-	ctxt := "BranchRepository-CopyProducts"
-	categoryIDs := request.CategoryIDs
-	if categoryIDs == nil {
-		categoryIDs = []uuid.UUID{}
-	}
-	if _, err := execute(ctx, tx, ctxt, `INSERT INTO categories (
-		branch_id
-		, name
-		, color
-		, sort_order
-		, description
-		, created_at
-		, updated_at
-	)
-	SELECT $2
-		, c.name
-		, c.color
-		, c.sort_order
-		, c.description
-		, $4
-		, $4
-	FROM categories c
-	WHERE c.branch_id = $1
-		AND (CARDINALITY($3::uuid[]) = 0 OR c.id = ANY($3))
-		AND NOT EXISTS (SELECT 1 FROM categories x WHERE x.branch_id = $2 AND LOWER(x.name) = LOWER(c.name))`,
-		request.HeadOfficeID, request.BranchID, categoryIDs, request.At); err != nil {
-		return 0, err
-	}
-	copied, err := execute(ctx, tx, ctxt, `INSERT INTO products (
-		branch_id
-		, source_product_id
-		, name
-		, item_type
-		, sku
-		, barcode
-		, category_id
-		, unit
-		, selling_price
-		, purchase_price
-		, price_type
-		, discount_type
-		, discount_value
-		, wholesale_prices
-		, customer_type_prices
-		, track_stock
-		, stock
-		, minimum_stock
-		, shelf_location
-		, weight_grams
-		, track_imei
-		, units
-		, variants
-		, ingredients
-		, points_earned
-		, points_to_redeem
-		, show_in_online_store
-		, description
-		, online_description
-		, image_url
-		, created_at
-		, updated_at
-	)
-	SELECT $2
-		, p.id
-		, p.name
-		, p.item_type
-		, p.sku
-		, p.barcode
-		, (
-			SELECT x.id
-			FROM categories x
-			JOIN categories c ON LOWER(c.name) = LOWER(x.name) AND c.id = p.category_id
-			WHERE x.branch_id = $2
-			LIMIT 1
-		)
-		, p.unit
-		, p.selling_price
-		, p.purchase_price
-		, p.price_type
-		, p.discount_type
-		, p.discount_value
-		, p.wholesale_prices
-		, '[]'
-		, p.track_stock
-		, CASE WHEN $4 THEN p.stock ELSE 0 END
-		, p.minimum_stock
-		, p.shelf_location
-		, p.weight_grams
-		, p.track_imei
-		, p.units
-		, p.variants
-		, '[]'
-		, p.points_earned
-		, p.points_to_redeem
-		, p.show_in_online_store
-		, p.description
-		, p.online_description
-		, p.image_url
-		, $5
-		, $5
-	FROM products p
-	WHERE p.branch_id = $1
-		AND p.deleted_at IS NULL
-		AND (CARDINALITY($3::uuid[]) = 0 OR p.category_id = ANY($3))
-		AND NOT EXISTS (
-			SELECT 1 FROM products x WHERE x.branch_id = $2 AND LOWER(x.sku) = LOWER(p.sku) AND x.deleted_at IS NULL
-		)`, request.HeadOfficeID, request.BranchID, categoryIDs, request.IncludeStock, request.At)
-	if err != nil || !request.IncludeStock {
-		return copied, err
-	}
-	// the copied stock is the opening stock of the new products
-	_, err = execute(ctx, tx, ctxt, `INSERT INTO stock_movements (
-		branch_id
-		, product_id
-		, type
-		, reference
-		, quantity_change
-		, stock_after
-		, actor_name
-		, note
-		, created_at
-	)
-	SELECT p.branch_id
-		, p.id
-		, 'adjustment'
-		, 'Copied from head office'
-		, p.stock
-		, p.stock
-		, 'system'
-		, 'Opening stock'
-		, $2
-	FROM products p
-	WHERE p.branch_id = $1
-		AND p.stock <> 0
-		AND p.track_stock
-		AND NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.product_id = p.id)`, request.BranchID, request.At)
-	return copied, err
 }

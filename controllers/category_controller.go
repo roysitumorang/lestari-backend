@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -58,7 +57,7 @@ func categoryError(err error) error {
 // V1Index godoc
 //
 //	@Summary		List categories
-//	@Description	Categories of the active branch.
+//	@Description	Categories of the store.
 //	@Tags			Categories
 //	@Param			q			query		string	false	"search in name"
 //	@Param			sort		query		string	false	"sort field"		Enums(name, color, sort_order, product_count, description, created_at, updated_at)
@@ -72,10 +71,10 @@ func (q *categoryController) V1Index(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "CategoryController-V1Index"
 	request := sanitizers.FindCategories(c).
-		WithBranchIDs(currentBranchID(c))
+		WithStoreIDs(currentStoreID(c))
 	response, total, err := q.categoryService.FindCategories(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCategories")
+		helper.LogError(ctx, err, ctxt, "ErrFindCategories")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -95,18 +94,18 @@ func (q *categoryController) V1Show(c fiber.Ctx) error {
 	ctxt := "CategoryController-V1Show"
 	categoryID, err := sanitizers.ParamID(c, "id", "Category")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.categoryService.FindCategory(
 		ctx,
 		nil,
 		models.NewCategoryFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithCategoryIDs(categoryID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCategory")
+		helper.LogError(ctx, err, ctxt, "ErrFindCategory")
 		return categoryError(err)
 	}
 	return helper.OK(c, response)
@@ -127,28 +126,28 @@ func (q *categoryController) V1Create(c fiber.Ctx) error {
 	ctxt := "CategoryController-V1Create"
 	request, err := sanitizers.ValidateCategory(c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateCategory")
+		helper.LogError(ctx, err, ctxt, "ErrValidateCategory")
 		return err
 	}
 	now := time.Now()
 	category := request.Apply(&models.Category{
-		BranchID:  currentBranchID(c),
+		StoreID:   currentStoreID(c),
 		CreatedAt: now,
 		UpdatedAt: now,
 	})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.categoryService.CreateCategory(ctx, tx, category)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateCategory")
+		helper.LogError(ctx, err, ctxt, "ErrCreateCategory")
 		return categoryError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response)
@@ -172,39 +171,39 @@ func (q *categoryController) V1Update(c fiber.Ctx) error {
 	ctxt := "CategoryController-V1Update"
 	categoryID, err := sanitizers.ParamID(c, "id", "Category")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidateCategory(c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateCategory")
+		helper.LogError(ctx, err, ctxt, "ErrValidateCategory")
 		return err
 	}
 	category, err := q.categoryService.FindCategory(
 		ctx,
 		nil,
 		models.NewCategoryFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithCategoryIDs(categoryID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCategory")
+		helper.LogError(ctx, err, ctxt, "ErrFindCategory")
 		return categoryError(err)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	request.Apply(category).UpdatedAt = time.Now()
 	response, err := q.categoryService.UpdateCategory(ctx, tx, category)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateCategory")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateCategory")
 		return categoryError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -226,12 +225,12 @@ func (q *categoryController) V1Delete(c fiber.Ctx) error {
 	ctxt := "CategoryController-V1Delete"
 	categoryID, err := sanitizers.ParamID(c, "id", "Category")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -239,14 +238,14 @@ func (q *categoryController) V1Delete(c fiber.Ctx) error {
 		ctx,
 		tx,
 		models.NewCategoryFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithCategoryIDs(categoryID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteCategories")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteCategories")
 		return categoryError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.NoContent(c)
@@ -269,12 +268,12 @@ func (q *categoryController) V1BulkDelete(c fiber.Ctx) error {
 	ctxt := "CategoryController-V1BulkDelete"
 	categoryIDs, err := sanitizers.BulkDeleteIDs(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBulkDeleteIDs")
+		helper.LogError(ctx, err, ctxt, "ErrBulkDeleteIDs")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -282,14 +281,14 @@ func (q *categoryController) V1BulkDelete(c fiber.Ctx) error {
 		ctx,
 		tx,
 		models.NewCategoryFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithCategoryIDs(categoryIDs...),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteCategories")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteCategories")
 		return categoryError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, models.DeletedResponse{Deleted: len(categoryIDs)})

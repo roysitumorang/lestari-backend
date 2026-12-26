@@ -2,40 +2,18 @@ package services
 
 import (
 	"context"
-	"log/slog"
-	"strconv"
 
 	"github.com/roysitumorang/lestari-backend/helper"
-	"github.com/roysitumorang/lestari-backend/i18n"
 )
 
-// Sender delivers one-time codes and messages. The default implementation only logs them; plug an SMS,
-// WhatsApp or e-mail provider in here.
+// Sender emails one-time codes and invitations; config.NewSender creates it.
 type Sender interface {
-	Send(ctx context.Context, channel, to, message string) error
+	Send(ctx context.Context, to, subject, message string) error
 }
 
-// LogSender writes outgoing messages to the log.
-type LogSender struct{}
-
-func (LogSender) Send(ctx context.Context, channel, to, message string) error {
-	helper.Log(ctx, slog.LevelInfo, helper.Sprintf("outgoing %s to %s (no provider configured): %s", channel, to, message), "LogSender-Send", "")
-	return nil
-}
-
-// Payments creates payment links for invoices and top-ups. The default returns manual-transfer instructions;
-// plug a gateway (NICEPay, Midtrans, Xendit …) in here.
-type Payments interface {
-	// Create returns where and how to pay; the instructions are written in lang.
-	Create(ctx context.Context, reference string, amount float64, method string, lang i18n.Lang) (url, instructions string, err error)
-}
-
-// ManualPayments asks for a transfer that carries the reference.
-type ManualPayments struct{}
-
-func (ManualPayments) Create(_ context.Context, reference string, amount float64, method string, lang i18n.Lang) (url, instructions string, err error) {
-	return "", lang.T("Pay Rp {amount} via {method} and include reference {reference}. The payment is confirmed once it is received.",
-		"amount", strconv.FormatFloat(amount, 'f', 0, 64), "method", i18n.Tr(method), "reference", reference), nil
+// errNotSent is the answer when a message could not be handed over for delivery.
+func errNotSent() error {
+	return helper.NewError(502, "message_not_sent", "The message could not be sent. Please try again in a minute.")
 }
 
 // round2 rounds money to two decimals, half away from zero.

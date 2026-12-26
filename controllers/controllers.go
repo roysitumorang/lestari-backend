@@ -5,9 +5,9 @@ package controllers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"sort"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/goccy/go-json"
@@ -29,7 +29,7 @@ func currentBranchID(c fiber.Ctx) uuid.UUID {
 // rollback is deferred right after BeginTx; after a commit it is a no-op.
 func rollback(ctx context.Context, tx pgx.Tx, ctxt string) {
 	if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		helper.LogError(ctx, err, ctxt, "ErrRollback")
 	}
 }
 
@@ -70,6 +70,9 @@ func writeError(err error) error {
 	if errors.Is(err, models.ErrReferenceNotFound) {
 		return helper.Invalid("id", "A referenced record does not exist.")
 	}
+	if errors.Is(err, models.ErrProductHasVariants) {
+		return helper.Invalid("product_id", "This product has variants: choose one of them.")
+	}
 	return err
 }
 
@@ -100,7 +103,7 @@ func inTx(c fiber.Ctx, ctxt string, fn func(tx pgx.Tx) error) error {
 	ctx := c.Context()
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -108,7 +111,7 @@ func inTx(c fiber.Ctx, ctxt string, fn func(tx pgx.Tx) error) error {
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 	}
 	return err
 }
@@ -121,4 +124,9 @@ func page(limit, pageNo, total int64) helper.Meta {
 // joinComma joins values for a sentence.
 func joinComma(values []string) string {
 	return strings.Join(values, ", ")
+}
+
+// formatTime prints a time for documents, in the time zone of the application.
+func formatTime(value time.Time) string {
+	return value.In(helper.Location).Format("02 Jan 2006 15:04")
 }

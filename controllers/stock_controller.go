@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -77,7 +76,7 @@ func (q *stockController) V1Index(c fiber.Ctx) error {
 		WithBranchIDs(currentBranchID(c))
 	response, total, err := q.stockService.FindStocks(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStocks")
+		helper.LogError(ctx, err, ctxt, "ErrFindStocks")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -123,12 +122,12 @@ func (q *stockController) V1Export(c fiber.Ctx) error {
 		WithPage(1)
 	response, _, err := q.stockService.FindStocks(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStocks")
+		helper.LogError(ctx, err, ctxt, "ErrFindStocks")
 		return err
 	}
 	rows, err := exportRows(response)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExportRows")
+		helper.LogError(ctx, err, ctxt, "ErrExportRows")
 		return err
 	}
 	return export.Write(c, "stock", "Stock", stockExportColumns, rows)
@@ -155,7 +154,7 @@ func (q *stockController) V1ImportTemplate(c fiber.Ctx) error {
 	example := map[string]any{"sku": "P000001", "stock": float64(10), "unit_cost": float64(5000), "note": helper.T(c, "Initial count")}
 	response, err := export.XLSX(helper.Lang(c), "Stock", columns, []map[string]any{example})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrXLSX")
+		helper.LogError(ctx, err, ctxt, "ErrXLSX")
 		return err
 	}
 	return export.Send(c, "stock-template.xlsx", xlsxContentType, response)
@@ -177,14 +176,14 @@ func (q *stockController) V1Import(c fiber.Ctx) error {
 	ctxt := "StockController-V1Import"
 	rows, err := sanitizers.ImportRows(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrImportRows")
+		helper.LogError(ctx, err, ctxt, "ErrImportRows")
 		return err
 	}
 	now := time.Now()
 	response := models.ImportResult{Errors: []models.ImportError{}}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -206,7 +205,7 @@ func (q *stockController) V1Import(c fiber.Ctx) error {
 			response.Updated++
 			continue
 		}
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrImportStock")
+		helper.LogError(ctx, err, ctxt, "ErrImportStock")
 		if he := (&helper.Error{}); !errors.As(err, &he) {
 			// not a problem of this row: nothing of the file is saved
 			return err
@@ -215,7 +214,7 @@ func (q *stockController) V1Import(c fiber.Ctx) error {
 		response.Errors = append(response.Errors, models.ImportError{Row: rowNo, Message: describeError(helper.Lang(c), err)})
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -234,7 +233,7 @@ func (q *stockController) V1Recalculate(c fiber.Ctx) error {
 	ctxt := "StockController-V1Recalculate"
 	response, err := q.stockService.RecalculateStocks(ctx, currentStoreID(c), currentBranchID(c), time.Now())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecalculateStocks")
+		helper.LogError(ctx, err, ctxt, "ErrRecalculateStocks")
 		return err
 	}
 	return helper.OK(c, response)
@@ -257,17 +256,17 @@ func (q *stockController) V1Adjust(c fiber.Ctx) error {
 	ctxt := "StockController-V1Adjust"
 	productID, err := sanitizers.ParamID(c, "product_id", "Product")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidateStockAdjustment(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateStockAdjustment")
+		helper.LogError(ctx, err, ctxt, "ErrValidateStockAdjustment")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -278,7 +277,7 @@ func (q *stockController) V1Adjust(c fiber.Ctx) error {
 		Actor:                  currentActor(c),
 		At:                     time.Now(),
 	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAdjustStock")
+		helper.LogError(ctx, err, ctxt, "ErrAdjustStock")
 		return stockError(err)
 	}
 	response, err := q.stockService.FindStock(
@@ -289,11 +288,11 @@ func (q *stockController) V1Adjust(c fiber.Ctx) error {
 			WithProductIDs(productID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStock")
+		helper.LogError(ctx, err, ctxt, "ErrFindStock")
 		return stockError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -317,13 +316,13 @@ func (q *stockController) V1Movements(c fiber.Ctx) error {
 	ctxt := "StockController-V1Movements"
 	productID, err := sanitizers.ParamID(c, "product_id", "Product")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request := sanitizers.FindStockMovements(c, currentBranchID(c), productID)
 	response, total, err := q.stockService.FindStockMovements(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockMovements")
+		helper.LogError(ctx, err, ctxt, "ErrFindStockMovements")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))

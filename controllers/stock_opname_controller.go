@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -83,7 +82,7 @@ func (q *stockOpnameController) V1Index(c fiber.Ctx) error {
 		WithBranchIDs(currentBranchID(c))
 	response, total, err := q.stockOpnameService.FindStockOpnames(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockOpnames")
+		helper.LogError(ctx, err, ctxt, "ErrFindStockOpnames")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -103,7 +102,7 @@ func (q *stockOpnameController) V1Show(c fiber.Ctx) error {
 	ctxt := "StockOpnameController-V1Show"
 	stockOpnameID, err := sanitizers.ParamID(c, "id", "Stock opname")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.stockOpnameService.FindStockOpname(
@@ -114,7 +113,7 @@ func (q *stockOpnameController) V1Show(c fiber.Ctx) error {
 			WithStockOpnameIDs(stockOpnameID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockOpname")
+		helper.LogError(ctx, err, ctxt, "ErrFindStockOpname")
 		return stockOpnameError(err)
 	}
 	return helper.OK(c, response)
@@ -136,7 +135,7 @@ func (q *stockOpnameController) V1Create(c fiber.Ctx) error {
 	ctxt := "StockOpnameController-V1Create"
 	request, err := sanitizers.ValidateStockOpname(c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateStockOpname")
+		helper.LogError(ctx, err, ctxt, "ErrValidateStockOpname")
 		return err
 	}
 	now := time.Now()
@@ -148,17 +147,17 @@ func (q *stockOpnameController) V1Create(c fiber.Ctx) error {
 	})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.stockOpnameService.CreateStockOpname(ctx, tx, stockOpname)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateStockOpname")
+		helper.LogError(ctx, err, ctxt, "ErrCreateStockOpname")
 		return stockOpnameError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response)
@@ -180,12 +179,12 @@ func (q *stockOpnameController) V1Delete(c fiber.Ctx) error {
 	ctxt := "StockOpnameController-V1Delete"
 	stockOpnameID, err := sanitizers.ParamID(c, "id", "Stock opname")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -196,11 +195,11 @@ func (q *stockOpnameController) V1Delete(c fiber.Ctx) error {
 			WithBranchIDs(currentBranchID(c)).
 			WithStockOpnameIDs(stockOpnameID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteStockOpnames")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteStockOpnames")
 		return stockOpnameError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.NoContent(c)
@@ -223,12 +222,12 @@ func (q *stockOpnameController) V1BulkDelete(c fiber.Ctx) error {
 	ctxt := "StockOpnameController-V1BulkDelete"
 	stockOpnameIDs, err := sanitizers.BulkDeleteIDs(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBulkDeleteIDs")
+		helper.LogError(ctx, err, ctxt, "ErrBulkDeleteIDs")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -239,11 +238,11 @@ func (q *stockOpnameController) V1BulkDelete(c fiber.Ctx) error {
 			WithBranchIDs(currentBranchID(c)).
 			WithStockOpnameIDs(stockOpnameIDs...),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteStockOpnames")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteStockOpnames")
 		return stockOpnameError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, models.DeletedResponse{Deleted: len(stockOpnameIDs)})

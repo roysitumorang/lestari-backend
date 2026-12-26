@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -30,12 +29,12 @@ func (q *stockOpnameController) decide(c fiber.Ctx, ctxt, status, reason string)
 	ctx := c.Context()
 	stockOpnameID, err := sanitizers.ParamID(c, "id", "Stock opname")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -47,7 +46,7 @@ func (q *stockOpnameController) decide(c fiber.Ctx, ctxt, status, reason string)
 		Actor:         currentActor(c),
 		At:            time.Now(),
 	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecideStockOpname")
+		helper.LogError(ctx, err, ctxt, "ErrDecideStockOpname")
 		return stockOpnameError(err)
 	}
 	response, err := q.stockOpnameService.FindStockOpname(
@@ -58,11 +57,11 @@ func (q *stockOpnameController) decide(c fiber.Ctx, ctxt, status, reason string)
 			WithStockOpnameIDs(stockOpnameID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockOpname")
+		helper.LogError(ctx, err, ctxt, "ErrFindStockOpname")
 		return stockOpnameError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -99,7 +98,7 @@ func (q *stockOpnameController) V1Reject(c fiber.Ctx) error {
 	ctxt := "StockOpnameController-V1Reject"
 	request, err := sanitizers.ValidateStockOpnameReject(c)
 	if err != nil {
-		helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrValidateStockOpnameReject")
+		helper.LogError(c.Context(), err, ctxt, "ErrValidateStockOpnameReject")
 		return err
 	}
 	return q.decide(c, ctxt, models.StockOpnameStatusRejected, request.Reason)
@@ -131,7 +130,7 @@ func (q *stockOpnameController) V1ExportItems(c fiber.Ctx) error {
 	ctxt := "StockOpnameController-V1ExportItems"
 	stockOpnameID, err := sanitizers.ParamID(c, "id", "Stock opname")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	stockOpname, err := q.stockOpnameService.FindStockOpname(
@@ -142,12 +141,12 @@ func (q *stockOpnameController) V1ExportItems(c fiber.Ctx) error {
 			WithStockOpnameIDs(stockOpnameID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockOpname")
+		helper.LogError(ctx, err, ctxt, "ErrFindStockOpname")
 		return stockOpnameError(err)
 	}
 	rows, err := exportRows(stockOpname.Items)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExportRows")
+		helper.LogError(ctx, err, ctxt, "ErrExportRows")
 		return err
 	}
 	return export.Write(
@@ -179,7 +178,7 @@ func (q *stockOpnameController) V1ImportTemplate(c fiber.Ctx) error {
 	example := map[string]any{"sku": "P000001", "physical_stock": float64(12)}
 	response, err := export.XLSX(helper.Lang(c), "Stock opname", columns, []map[string]any{example})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrXLSX")
+		helper.LogError(ctx, err, ctxt, "ErrXLSX")
 		return err
 	}
 	return export.Send(c, "stock-opname-template.xlsx", xlsxContentType, response)
@@ -203,7 +202,7 @@ func (q *stockOpnameController) V1Import(c fiber.Ctx) error {
 	ctxt := "StockOpnameController-V1Import"
 	rows, err := sanitizers.ImportRows(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrImportRows")
+		helper.LogError(ctx, err, ctxt, "ErrImportRows")
 		return err
 	}
 	response := models.ImportResult{Errors: []models.ImportError{}}
@@ -216,7 +215,8 @@ func (q *stockOpnameController) V1Import(c fiber.Ctx) error {
 			nil,
 			models.NewProductFilter().
 				WithBranchIDs(currentBranchID(c)).
-				WithSKU(sku),
+				WithSKU(sku).
+				WithSellable(true),
 		)
 		if sku == "" || errors.Is(err, models.ErrProductNotFound) {
 			response.Failed++
@@ -227,7 +227,7 @@ func (q *stockOpnameController) V1Import(c fiber.Ctx) error {
 			continue
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
+			helper.LogError(ctx, err, ctxt, "ErrFindProduct")
 			return err
 		}
 		item := &models.StockOpnameItem{Row: rowNo, ProductID: &product.ID}
@@ -245,7 +245,7 @@ func (q *stockOpnameController) V1Import(c fiber.Ctx) error {
 	note := helper.T(c, "Imported from {file}", "file", c.FormValue("filename", helper.T(c, "spreadsheet")))
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -260,11 +260,11 @@ func (q *stockOpnameController) V1Import(c fiber.Ctx) error {
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateStockOpname")
+		helper.LogError(ctx, err, ctxt, "ErrCreateStockOpname")
 		return stockOpnameError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	response.Created = 1

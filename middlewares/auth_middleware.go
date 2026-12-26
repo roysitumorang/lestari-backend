@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"slices"
 	"strings"
 	"time"
 
@@ -31,6 +30,8 @@ type Service struct {
 	Secret     []byte
 	AccessTTL  time.Duration
 	RefreshTTL time.Duration
+	// Prefix is the path every endpoint starts with (/api/v1).
+	Prefix string
 }
 
 type Claims struct {
@@ -133,11 +134,10 @@ func (s *Service) Middleware() fiber.Handler {
 		}
 		var userBranch *string
 		err = s.DB.QueryRow(c.Context(), `
-			SELECT u.role, u.name, u.email, u.permissions, u.branch_id,
-			       (SELECT id FROM branches WHERE store_id = u.store_id AND is_head_office AND deleted_at IS NULL ORDER BY id LIMIT 1),
-			       COALESCE((SELECT array_agg(code) FROM store_plugins sp WHERE sp.store_id = u.store_id AND sp.status IN ('active','trial') AND (sp.expires_at IS NULL OR sp.expires_at > now())), '{}')
+			SELECT u.role, u.name, u.email, u.branch_id,
+			       (SELECT id FROM branches WHERE store_id = u.store_id AND is_head_office AND deleted_at IS NULL ORDER BY id LIMIT 1)
 			FROM users u WHERE u.id = $1 AND u.store_id = $2 AND u.deleted_at IS NULL AND u.status <> 'disabled'`,
-			p.UserID, p.StoreID).Scan(&p.Role, &p.Name, &p.Email, &p.Permissions, &userBranch, &p.HeadOffice, &p.Plugins)
+			p.UserID, p.StoreID).Scan(&p.Role, &p.Name, &p.Email, &userBranch, &p.HeadOffice)
 		if err != nil {
 			return helper.Unauthorized("", "Session expired, please sign in again.")
 		}
@@ -151,7 +151,7 @@ func (s *Service) Middleware() fiber.Handler {
 				return helper.BadRequest("X-Branch-Id must be a UUID.")
 			}
 			if bid != p.BranchID {
-				if p.Role != "owner" && p.Role != "administrator" {
+				if !p.IsOwner() {
 					return helper.Forbidden("You can only work in your own branch.")
 				}
 				var ok bool
@@ -162,6 +162,9 @@ func (s *Service) Middleware() fiber.Handler {
 			}
 		}
 		helper.SetPrincipal(c, p)
+		if !p.IsOwner() && !CashierMay(c.Method(), strings.TrimPrefix(c.Path(), s.Prefix)) {
+			return helper.Forbidden("Only the owner can do this.")
+		}
 		if !helper.LangExplicit(c) {
 			// no Accept-Language: answer in the language chosen in the branch's display settings
 			var lang *string
@@ -170,27 +173,6 @@ func (s *Service) Middleware() fiber.Handler {
 			}
 		}
 		return c.Next()
-	}
-}
-
-// RequirePlugin rejects requests when the store has no active subscription for a plugin.
-func RequirePlugin(code string) fiber.Handler {
-	return func(c fiber.Ctx) error {
-		if !helper.P(c).HasPlugin(code) {
-			return helper.PaymentRequired("plugin_required", "This feature needs the {plugin} plugin.", "plugin", code)
-		}
-		return c.Next()
-	}
-}
-
-// RequireRole allows only the listed roles.
-func RequireRole(roles ...string) fiber.Handler {
-	return func(c fiber.Ctx) error {
-		r := helper.P(c).Role
-		if slices.Contains(roles, r) {
-			return c.Next()
-		}
-		return helper.Forbidden("Your role cannot do this.")
 	}
 }
 

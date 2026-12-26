@@ -21,7 +21,6 @@ var (
 		"name":        {},
 		"amount_type": {},
 		"amount":      {},
-		"applies_to":  {},
 	}
 )
 
@@ -32,7 +31,6 @@ type Fee struct {
 	Name       string    `json:"name" example:"Packaging"`
 	AmountType string    `json:"amount_type" example:"amount" enums:"percent,amount"`
 	Amount     float64   `json:"amount" example:"2000"`
-	AppliesTo  string    `json:"applies_to" example:"sale" enums:"sale,purchase,both"`
 	CreatedAt  time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
 	UpdatedAt  time.Time `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
 }
@@ -44,7 +42,6 @@ type FeeRequest struct {
 	Name       *string  `json:"name" example:"Packaging"`
 	AmountType *string  `json:"amount_type" example:"amount" enums:"percent,amount"`
 	Amount     *float64 `json:"amount" example:"2000" minimum:"0"`
-	AppliesTo  *string  `json:"applies_to" example:"sale" enums:"sale,purchase,both"`
 }
 
 // Apply copies the attributes present in the request onto the fee.
@@ -58,9 +55,6 @@ func (q *FeeRequest) Apply(fee *Fee) *Fee {
 	if q.Amount != nil {
 		fee.Amount = *q.Amount
 	}
-	if q.AppliesTo != nil {
-		fee.AppliesTo = *q.AppliesTo
-	}
 	return fee
 }
 
@@ -68,9 +62,8 @@ func (q *FeeRequest) Apply(fee *Fee) *Fee {
 type FeeFilter struct {
 	FeeIDs,
 	BranchIDs []uuid.UUID
-	AppliesTo *string
-	Keyword   string
-	Sortings  []Sorting
+	Keyword  string
+	Sortings []Sorting
 	Limit,
 	Page int64
 }
@@ -86,11 +79,6 @@ func (q *FeeFilter) WithFeeIDs(feeIDs ...uuid.UUID) *FeeFilter {
 
 func (q *FeeFilter) WithBranchIDs(branchIDs ...uuid.UUID) *FeeFilter {
 	q.BranchIDs = branchIDs
-	return q
-}
-
-func (q *FeeFilter) WithAppliesTo(appliesTo string) *FeeFilter {
-	q.AppliesTo = &appliesTo
 	return q
 }
 

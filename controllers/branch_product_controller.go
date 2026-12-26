@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -31,9 +30,9 @@ func NewBranchProductController(
 	}
 }
 
-// Mount registers the routes of /branch-products; all of them need the business plugin.
+// Mount registers the routes of /branch-products.
 func (q *branchProductController) Mount(r fiber.Router) {
-	private := r.Group("", q.authService.Middleware(), middlewares.RequirePlugin("business"))
+	private := r.Group("", q.authService.Middleware())
 	private.Get("", q.V1Index)
 	private.Get("/export", q.V1Export)
 	private.Post("/sync-prices", q.V1SyncPrices)
@@ -51,7 +50,7 @@ func branchProductError(err error) error {
 // V1Index godoc
 //
 //	@Summary		List branch products
-//	@Description	The products of every branch of the store with the prices each branch sells them at. Needs the business plugin.
+//	@Description	The products of every branch of the store with the prices each branch sells them at.
 //	@Tags			Branch products
 //	@Param			q			query		string	false	"search in product_name, sku"
 //	@Param			branch_id	query		string	false	"only products of this branch"
@@ -62,7 +61,6 @@ func branchProductError(err error) error {
 //	@Param			per_page	query		int		false	"rows per page"		default(25)	maximum(1000)
 //	@Success		200			{object}	helper.Response{data=helper.Pagination{rows=[]models.BranchProduct}}
 //	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402			{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/branch-products [get]
 func (q *branchProductController) V1Index(c fiber.Ctx) error {
 	ctx := c.Context()
@@ -71,7 +69,7 @@ func (q *branchProductController) V1Index(c fiber.Ctx) error {
 		WithStoreIDs(currentStoreID(c))
 	response, total, err := q.branchProductService.FindBranchProducts(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranchProducts")
+		helper.LogError(ctx, err, ctxt, "ErrFindBranchProducts")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -80,6 +78,7 @@ func (q *branchProductController) V1Index(c fiber.Ctx) error {
 // branchProductExportColumns are the columns of the export.
 var branchProductExportColumns = []export.Column{
 	{Key: "id", Label: "id"},
+	{Key: "product_id", Label: "product_id"},
 	{Key: "branch_id", Label: "branch_id"},
 	{Key: "branch_name", Label: "branch_name"},
 	{Key: "product_name", Label: "product_name"},
@@ -106,7 +105,6 @@ var branchProductExportColumns = []export.Column{
 //	@Param			order		query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
 //	@Success		200			{file}		binary
 //	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402			{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/branch-products/export [get]
 func (q *branchProductController) V1Export(c fiber.Ctx) error {
 	ctx := c.Context()
@@ -117,12 +115,12 @@ func (q *branchProductController) V1Export(c fiber.Ctx) error {
 		WithPage(1)
 	response, _, err := q.branchProductService.FindBranchProducts(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranchProducts")
+		helper.LogError(ctx, err, ctxt, "ErrFindBranchProducts")
 		return err
 	}
 	rows, err := exportRows(response)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExportRows")
+		helper.LogError(ctx, err, ctxt, "ErrExportRows")
 		return err
 	}
 	return export.Write(c, "branch-products", "Branch products", branchProductExportColumns, rows)
@@ -133,11 +131,10 @@ func (q *branchProductController) V1Export(c fiber.Ctx) error {
 //	@Summary		Update a branch product
 //	@Description	Changes the prices or availability of a product in its branch. Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was.
 //	@Tags			Branch products
-//	@Param			id		path		string						true	"product id (UUID)"
+//	@Param			id		path		string						true	"branch product id (UUID)"
 //	@Param			request	body		models.BranchProductRequest	true	"attributes to change"
 //	@Success		200		{object}	helper.Response{data=models.BranchProduct}
 //	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/branch-products/{id} [put]
@@ -146,12 +143,12 @@ func (q *branchProductController) V1Update(c fiber.Ctx) error {
 	ctxt := "BranchProductController-V1Update"
 	branchProductID, err := sanitizers.ParamID(c, "id", "Branch product")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidateBranchProduct(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateBranchProduct")
+		helper.LogError(ctx, err, ctxt, "ErrValidateBranchProduct")
 		return err
 	}
 	branchProduct, err := q.branchProductService.FindBranchProduct(
@@ -162,23 +159,23 @@ func (q *branchProductController) V1Update(c fiber.Ctx) error {
 			WithBranchProductIDs(branchProductID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranchProduct")
+		helper.LogError(ctx, err, ctxt, "ErrFindBranchProduct")
 		return branchProductError(err)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	request.Apply(branchProduct).UpdatedAt = time.Now()
 	response, err := q.branchProductService.UpdateBranchProduct(ctx, tx, branchProduct)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateBranchProduct")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateBranchProduct")
 		return branchProductError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -187,12 +184,11 @@ func (q *branchProductController) V1Update(c fiber.Ctx) error {
 // V1SyncPrices godoc
 //
 //	@Summary		Copy head-office prices to branches
-//	@Description	Sets the selling price of the products of the chosen branches to the price of the matching head-office product (the product it was copied from, or the one with the same SKU). Products that already have that price are left alone.
+//	@Description	Sets the selling price of the products of the chosen branches to the price at the head office. Products that already have that price are left alone.
 //	@Tags			Branch products
 //	@Param			request	body		models.BranchPriceSyncRequest	true	"branches and, optionally, products"
 //	@Success		200		{object}	helper.Response{data=models.UpdatedResponse}
 //	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/branch-products/sync-prices [post]
 func (q *branchProductController) V1SyncPrices(c fiber.Ctx) error {
@@ -200,7 +196,7 @@ func (q *branchProductController) V1SyncPrices(c fiber.Ctx) error {
 	ctxt := "BranchProductController-V1SyncPrices"
 	request, err := sanitizers.ValidateBranchPriceSync(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateBranchPriceSync")
+		helper.LogError(ctx, err, ctxt, "ErrValidateBranchPriceSync")
 		return err
 	}
 	request.StoreID = currentStoreID(c)
@@ -208,17 +204,17 @@ func (q *branchProductController) V1SyncPrices(c fiber.Ctx) error {
 	request.At = time.Now()
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	updated, err := q.branchProductService.SyncPrices(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSyncPrices")
+		helper.LogError(ctx, err, ctxt, "ErrSyncPrices")
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, models.UpdatedResponse{Updated: updated})

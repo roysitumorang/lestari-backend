@@ -29,7 +29,7 @@ var (
 // Category is one row of categories.
 type Category struct {
 	ID           uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	BranchID     uuid.UUID `json:"-"`
+	StoreID      uuid.UUID `json:"-"`
 	Name         string    `json:"name" example:"Beverages"`
 	Color        *string   `json:"color" example:"#0F766E"`
 	SortOrder    *int64    `json:"sort_order" example:"1"`
@@ -69,7 +69,7 @@ func (q *CategoryRequest) Apply(category *Category) *Category {
 // CategoryFilter selects categories; build it with NewCategoryFilter().With…().
 type CategoryFilter struct {
 	CategoryIDs,
-	BranchIDs []uuid.UUID
+	StoreIDs []uuid.UUID
 	Keyword  string
 	Sortings []Sorting
 	Limit,
@@ -85,8 +85,8 @@ func (q *CategoryFilter) WithCategoryIDs(categoryIDs ...uuid.UUID) *CategoryFilt
 	return q
 }
 
-func (q *CategoryFilter) WithBranchIDs(branchIDs ...uuid.UUID) *CategoryFilter {
-	q.BranchIDs = branchIDs
+func (q *CategoryFilter) WithStoreIDs(storeIDs ...uuid.UUID) *CategoryFilter {
+	q.StoreIDs = storeIDs
 	return q
 }
 

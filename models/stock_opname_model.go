@@ -45,7 +45,7 @@ type StockOpname struct {
 	Code            string    `json:"code" example:"SO/20261108/0001"`
 	OpnameDate      string    `json:"opname_date" example:"2026-11-08"`
 	PerformedByName string    `json:"performed_by_name" example:"Roy"`
-	PerformedByRole string    `json:"performed_by_role" example:"owner" enums:"owner,administrator,manager,cashier"`
+	PerformedByRole string    `json:"performed_by_role" example:"owner" enums:"owner,cashier"`
 	Status          string    `json:"status" example:"pending" enums:"pending,approved,rejected"`
 	Note            *string   `json:"note" example:"Monthly count"`
 	RejectReason    *string   `json:"reject_reason" example:""`
@@ -87,7 +87,7 @@ type StockOpnameRequest struct {
 	Nulls           `json:"-"`
 	OpnameDate      *string `json:"opname_date" example:"2026-11-08"`
 	PerformedByName *string `json:"performed_by_name" example:"Roy"`
-	PerformedByRole *string `json:"performed_by_role" example:"owner" enums:"owner,administrator,manager,cashier"`
+	PerformedByRole *string `json:"performed_by_role" example:"owner" enums:"owner,cashier"`
 	Note            *string `json:"note" example:"Monthly count"`
 	// at least one counted product
 	Items []StockOpnameItemRequest `json:"items"`

@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -45,6 +44,9 @@ func (q *financeEntryController) Mount(r fiber.Router) {
 
 // financeEntryError turns the entry errors into responses; anything else goes to the error handler as it is.
 func financeEntryError(err error) error {
+	if errors.Is(err, models.ErrFinanceEntryOfShift) {
+		return helper.Conflict("This expense belongs to a cashier shift and can only be changed there.")
+	}
 	switch {
 	case errors.Is(err, models.ErrFinanceEntryNotFound):
 		return helper.NotFound("Entry")
@@ -79,7 +81,7 @@ func (q *financeEntryController) V1Index(c fiber.Ctx) error {
 		WithBranchIDs(currentBranchID(c))
 	response, total, err := q.financeEntryService.FindFinanceEntries(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindFinanceEntries")
+		helper.LogError(ctx, err, ctxt, "ErrFindFinanceEntries")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -99,7 +101,7 @@ func (q *financeEntryController) V1Show(c fiber.Ctx) error {
 	ctxt := "FinanceEntryController-V1Show"
 	financeEntryID, err := sanitizers.ParamID(c, "id", "Entry")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.financeEntryService.FindFinanceEntry(
@@ -110,7 +112,7 @@ func (q *financeEntryController) V1Show(c fiber.Ctx) error {
 			WithFinanceEntryIDs(financeEntryID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindFinanceEntry")
+		helper.LogError(ctx, err, ctxt, "ErrFindFinanceEntry")
 		return financeEntryError(err)
 	}
 	return helper.OK(c, response)
@@ -131,7 +133,7 @@ func (q *financeEntryController) V1Create(c fiber.Ctx) error {
 	ctxt := "FinanceEntryController-V1Create"
 	request, err := sanitizers.ValidateFinanceEntry(c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateFinanceEntry")
+		helper.LogError(ctx, err, ctxt, "ErrValidateFinanceEntry")
 		return err
 	}
 	now := time.Now()
@@ -142,17 +144,17 @@ func (q *financeEntryController) V1Create(c fiber.Ctx) error {
 	})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.financeEntryService.CreateFinanceEntry(ctx, tx, financeEntry)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateFinanceEntry")
+		helper.LogError(ctx, err, ctxt, "ErrCreateFinanceEntry")
 		return financeEntryError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response)
@@ -176,12 +178,12 @@ func (q *financeEntryController) V1Update(c fiber.Ctx) error {
 	ctxt := "FinanceEntryController-V1Update"
 	financeEntryID, err := sanitizers.ParamID(c, "id", "Entry")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidateFinanceEntry(c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateFinanceEntry")
+		helper.LogError(ctx, err, ctxt, "ErrValidateFinanceEntry")
 		return err
 	}
 	financeEntry, err := q.financeEntryService.FindFinanceEntry(
@@ -192,23 +194,23 @@ func (q *financeEntryController) V1Update(c fiber.Ctx) error {
 			WithFinanceEntryIDs(financeEntryID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindFinanceEntry")
+		helper.LogError(ctx, err, ctxt, "ErrFindFinanceEntry")
 		return financeEntryError(err)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	request.Apply(financeEntry).UpdatedAt = time.Now()
 	response, err := q.financeEntryService.UpdateFinanceEntry(ctx, tx, financeEntry)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateFinanceEntry")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateFinanceEntry")
 		return financeEntryError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -230,12 +232,12 @@ func (q *financeEntryController) V1Delete(c fiber.Ctx) error {
 	ctxt := "FinanceEntryController-V1Delete"
 	financeEntryID, err := sanitizers.ParamID(c, "id", "Entry")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -246,11 +248,11 @@ func (q *financeEntryController) V1Delete(c fiber.Ctx) error {
 			WithBranchIDs(currentBranchID(c)).
 			WithFinanceEntryIDs(financeEntryID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteFinanceEntries")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteFinanceEntries")
 		return financeEntryError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.NoContent(c)
@@ -296,12 +298,12 @@ func (q *financeEntryController) V1Export(c fiber.Ctx) error {
 		WithPage(1)
 	response, _, err := q.financeEntryService.FindFinanceEntries(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindFinanceEntries")
+		helper.LogError(ctx, err, ctxt, "ErrFindFinanceEntries")
 		return err
 	}
 	rows, err := exportRows(response)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExportRows")
+		helper.LogError(ctx, err, ctxt, "ErrExportRows")
 		return err
 	}
 	return export.Write(c, "finance-entries", "Finance entries", financeEntryExportColumns, rows)

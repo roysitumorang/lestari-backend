@@ -12,6 +12,8 @@ var (
 	ErrFinanceEntryConflict = errors.New("entry with the same code or name already exists")
 	// ErrFinanceEntryInUse is returned when other records still reference the entry.
 	ErrFinanceEntryInUse = errors.New("entry is still used by other records")
+	// ErrFinanceEntryOfShift is returned when an expense of a shift would change outside its shift.
+	ErrFinanceEntryOfShift = errors.New("entry is an expense of a shift")
 
 	// MapFinanceEntrySortings lists the fields a client may sort by (?sort=).
 	MapFinanceEntrySortings = map[string]struct{}{
@@ -43,8 +45,10 @@ type FinanceEntry struct {
 	CashDrawer    *Reference `json:"cash_drawer"`
 	Description   *string    `json:"description" example:"Shop rent for November"`
 	AttachmentURL *string    `json:"attachment_url" example:"/uploads/receipt.jpg"`
-	CreatedAt     time.Time  `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	UpdatedAt     time.Time  `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
+	// the shift the expense was paid in; such an entry only changes in its shift
+	ShiftID   *uuid.UUID `json:"shift_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"`
+	CreatedAt time.Time  `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
+	UpdatedAt time.Time  `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
 }
 
 // FinanceEntryRequest is the body of POST /finance-entries and PUT /finance-entries/{id}. On update only the attributes present are changed;

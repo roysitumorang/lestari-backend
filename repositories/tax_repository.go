@@ -60,7 +60,7 @@ func NewTaxRepository(
 
 // taxColumns is the SELECT list of taxes (alias t), in the order scanTax reads it.
 const taxColumns = `t.id
-	, t.branch_id
+	, t.store_id
 	, t.name
 	, t.rate::float8
 	, t.is_inclusive
@@ -83,7 +83,7 @@ func scanTax(row pgx.Row) (*models.Tax, error) {
 	var response models.Tax
 	err := row.Scan(
 		&response.ID,
-		&response.BranchID,
+		&response.StoreID,
 		&response.Name,
 		&response.Rate,
 		&response.IsInclusive,
@@ -108,7 +108,7 @@ func (q *taxRepository) FindTaxes(
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	response := []*models.Tax{}
 	if total == 0 {
@@ -132,20 +132,20 @@ func (q *taxRepository) FindTaxes(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		tax, err := scanTax(rows)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, err
+			return nil, 0, helper.Unexpected(err)
 		}
 		response = append(response, tax)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	return response, total, nil
 }
@@ -175,7 +175,7 @@ func (q *taxRepository) FindTax(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -190,7 +190,7 @@ func (q *taxRepository) CreateTax(
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
 	_, _ = sb.WriteString(`INSERT INTO taxes (
-		branch_id
+		store_id
 		, name
 		, rate
 		, is_inclusive
@@ -203,7 +203,7 @@ func (q *taxRepository) CreateTax(
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
-		request.BranchID,
+		request.StoreID,
 		request.Name,
 		request.Rate,
 		request.IsInclusive,
@@ -214,6 +214,7 @@ func (q *taxRepository) CreateTax(
 	if err != nil {
 		if err = writeError(err, models.ErrTaxConflict); !errors.Is(err, models.ErrTaxConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -237,14 +238,14 @@ func (q *taxRepository) UpdateTax(
 		, t.is_active
 	FROM taxes t
 	WHERE t.id = $1
-		AND t.branch_id = $2
+		AND t.store_id = $2
 	FOR NO KEY UPDATE`)
 	var current models.Tax
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
 		request.ID,
-		request.BranchID,
+		request.StoreID,
 	).Scan(
 		&current.Name,
 		&current.Rate,
@@ -256,7 +257,7 @@ func (q *taxRepository) UpdateTax(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -298,6 +299,7 @@ func (q *taxRepository) UpdateTax(
 		if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
 			if err = writeError(err, models.ErrTaxConflict); !errors.Is(err, models.ErrTaxConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				err = helper.Unexpected(err)
 			}
 			return nil, err
 		}
@@ -326,7 +328,7 @@ func (q *taxRepository) DeleteTaxes(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }
@@ -337,9 +339,9 @@ func (q *taxRepository) buildCondition(request *models.TaxFilter, sb *strings.Bu
 		params = append(params, request.TaxIDs)
 		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))
 	}
-	if len(request.BranchIDs) > 0 {
-		params = append(params, request.BranchIDs)
-		conds = append(conds, helper.Sprintf("t.branch_id = ANY($%d)", len(params)))
+	if len(request.StoreIDs) > 0 {
+		params = append(params, request.StoreIDs)
+		conds = append(conds, helper.Sprintf("t.store_id = ANY($%d)", len(params)))
 	}
 	if request.IsActive != nil {
 		params = append(params, *request.IsActive)

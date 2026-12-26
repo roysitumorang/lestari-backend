@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +22,6 @@ type saleController struct {
 	authService     *middlewares.Service
 	saleService     services.SaleService
 	shiftService    services.ShiftService
-	customerService services.CustomerService
 	settingService  services.SettingService
 	activityService services.ActivityService
 }
@@ -32,7 +30,6 @@ func NewSaleController(
 	authService *middlewares.Service,
 	saleService services.SaleService,
 	shiftService services.ShiftService,
-	customerService services.CustomerService,
 	settingService services.SettingService,
 	activityService services.ActivityService,
 ) *saleController {
@@ -40,7 +37,6 @@ func NewSaleController(
 		authService:     authService,
 		saleService:     saleService,
 		shiftService:    shiftService,
-		customerService: customerService,
 		settingService:  settingService,
 		activityService: activityService,
 	}
@@ -57,6 +53,8 @@ func (q *saleController) Mount(r fiber.Router) {
 	private.Get("/sales/:id<guid>/receipt", q.V1Receipt)
 	private.Get("/sales/:id<guid>/delivery-note", q.V1DeliveryNote)
 	private.Post("/shifts", q.V1OpenShift)
+	private.Post("/shifts/:id<guid>/expenses", q.V1CreateShiftExpense)
+	private.Delete("/shifts/:id<guid>/expenses/:expense_id<guid>", q.V1DeleteShiftExpense)
 	private.Post("/shifts/:id<guid>/close", q.V1CloseShift)
 }
 
@@ -73,11 +71,11 @@ func writeExport(c fiber.Ctx, ctxt, name, title string, columns []export.Column,
 	ctx := c.Context()
 	rows, err := exportRows(response)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExportRows")
+		helper.LogError(ctx, err, ctxt, "ErrExportRows")
 		return err
 	}
 	if err = export.Write(c, name, title, columns, rows); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWrite")
+		helper.LogError(ctx, err, ctxt, "ErrWrite")
 	}
 	return err
 }
@@ -90,15 +88,12 @@ const exportLimit = 50000
 //	@Summary		List sales
 //	@Description	Sales of the active branch, newest first.
 //	@Tags			Sales
-//	@Param			q				query		string	false	"search in receipt number, customer name, label"
+//	@Param			q				query		string	false	"search in receipt number, label"
 //	@Param			cashier_id		query		string	false	"only this cashier (UUID)"
-//	@Param			customer_id		query		string	false	"only this customer (UUID)"
 //	@Param			payment_method	query		string	false	"only sales paid with this method"	Enums(cash, debit, credit_card, qris, e_wallet, bank_transfer, other)
-//	@Param			payment_type	query		string	false	"only cash or only credit sales"	Enums(cash, credit)
-//	@Param			status			query		string	false	"only sales with this status"		Enums(completed, unpaid)
 //	@Param			start_date		query		string	false	"sales on or after this date (YYYY-MM-DD)"
 //	@Param			end_date		query		string	false	"sales on or before this date (YYYY-MM-DD)"
-//	@Param			sort			query		string	false	"sort field"		Enums(created_at, receipt_number, cashier_name, customer_name, payment_method, payment_type, subtotal, discount_total, tax_total, grand_total, paid_amount, profit, status, due_date)
+//	@Param			sort			query		string	false	"sort field"		Enums(created_at, receipt_number, cashier_name, payment_method, subtotal, discount_total, tax_total, grand_total, paid_amount, profit)
 //	@Param			order			query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
 //	@Param			page			query		int		false	"page, from 1"		default(1)
 //	@Param			per_page		query		int		false	"rows per page"		default(25)	maximum(1000)
@@ -112,9 +107,10 @@ func (q *saleController) V1Index(c fiber.Ctx) error {
 	request.BranchID = currentBranchID(c)
 	response, total, err := q.saleService.FindSales(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSales")
+		helper.LogError(ctx, err, ctxt, "ErrFindSales")
 		return err
 	}
+	hideProfit(c, response...)
 	return helper.List(c, response, page(request.Limit, request.Page, total))
 }
 
@@ -122,9 +118,7 @@ var saleExportColumns = []export.Column{
 	{Key: "id", Label: "id"},
 	{Key: "receipt_number", Label: "receipt_number"},
 	{Key: "cashier_name", Label: "cashier_name"},
-	{Key: "customer_name", Label: "customer_name"},
 	{Key: "payment_method", Label: "payment_method"},
-	{Key: "payment_type", Label: "payment_type"},
 	{Key: "subtotal", Label: "subtotal", Format: "number"},
 	{Key: "discount_total", Label: "discount_total", Format: "number"},
 	{Key: "tax_name", Label: "tax_name"},
@@ -136,13 +130,8 @@ var saleExportColumns = []export.Column{
 	{Key: "paid_amount", Label: "paid_amount", Format: "number"},
 	{Key: "change_amount", Label: "change_amount", Format: "number"},
 	{Key: "profit", Label: "profit", Format: "number"},
-	{Key: "points_earned", Label: "points_earned", Format: "number"},
-	{Key: "points_redeemed", Label: "points_redeemed", Format: "number"},
 	{Key: "label", Label: "label"},
-	{Key: "customer_type", Label: "customer_type"},
 	{Key: "note", Label: "note"},
-	{Key: "status", Label: "status"},
-	{Key: "due_date", Label: "due_date", Format: "date"},
 	{Key: "created_at", Label: "created_at", Format: "datetime"},
 }
 
@@ -153,12 +142,9 @@ var saleExportColumns = []export.Column{
 //	@Tags			Sales
 //	@Produce		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf
 //	@Param			format			query		string	false	"file format"	Enums(xlsx, csv, pdf)	default(xlsx)
-//	@Param			q				query		string	false	"search in receipt number, customer name, label"
+//	@Param			q				query		string	false	"search in receipt number, label"
 //	@Param			cashier_id		query		string	false	"only this cashier (UUID)"
-//	@Param			customer_id		query		string	false	"only this customer (UUID)"
 //	@Param			payment_method	query		string	false	"only sales paid with this method"
-//	@Param			payment_type	query		string	false	"only cash or only credit sales"	Enums(cash, credit)
-//	@Param			status			query		string	false	"only sales with this status"		Enums(completed, unpaid)
 //	@Param			start_date		query		string	false	"sales on or after this date (YYYY-MM-DD)"
 //	@Param			end_date		query		string	false	"sales on or before this date (YYYY-MM-DD)"
 //	@Success		200				{file}		binary
@@ -171,7 +157,7 @@ func (q *saleController) V1Export(c fiber.Ctx) error {
 	request.BranchID, request.Limit, request.Page = currentBranchID(c), exportLimit, 1
 	response, _, err := q.saleService.FindSales(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSales")
+		helper.LogError(ctx, err, ctxt, "ErrFindSales")
 		return err
 	}
 	return writeExport(c, ctxt, "sales", "Sales", saleExportColumns, response)
@@ -180,7 +166,7 @@ func (q *saleController) V1Export(c fiber.Ctx) error {
 // V1Create godoc
 //
 //	@Summary		Record a sale
-//	@Description	Used by cashier apps. The price of every line follows the product (variant, wholesale tier, customer-type price) unless unit_price is sent; product and customer-type discounts, running promotions, redeemed points, the service charge, the tax (tax_id or the default tax of the branch), fees and rounding are applied, the stock is taken (ingredients for a recipe), points are earned and a credit sale that is not paid in full becomes a receivable.
+//	@Description	Used by cashier apps. The price of every line follows the product (variant, wholesale tier) unless unit_price is sent; the discount of the product and of the sale, the service charge, the tax (tax_id or the default tax of the branch), fees and rounding are applied and the stock is taken (ingredients for a recipe). Sales are paid in full.
 //	@Tags			Sales
 //	@Param			request	body		models.SaleRequest	true	"sale"
 //	@Success		201		{object}	helper.Response{data=models.Sale}
@@ -191,27 +177,39 @@ func (q *saleController) V1Export(c fiber.Ctx) error {
 func (q *saleController) V1Create(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "SaleController-V1Create"
-	request, at, err := sanitizers.ValidateSale(c, time.Now())
+	now := time.Now()
+	request, at, err := sanitizers.ValidateSale(c, now)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSale")
+		helper.LogError(ctx, err, ctxt, "ErrValidateSale")
 		return err
 	}
 	var response *models.Sale
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		if response, err = q.saleService.CreateSale(ctx, tx, &models.SaleCreate{
-			SaleRequest:    request,
-			BranchID:       currentBranchID(c),
-			Actor:          currentActor(c),
-			BusinessPlugin: helper.P(c).HasPlugin(models.PluginBusiness),
-			At:             at,
+			SaleRequest: request,
+			BranchID:    currentBranchID(c),
+			Actor:       currentActor(c),
+			At:          at,
+			ReceivedAt:  now,
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateSale")
+			helper.LogError(ctx, err, ctxt, "ErrCreateSale")
 		}
 		return saleError(err)
 	}); err != nil {
 		return err
 	}
+	hideProfit(c, response)
 	return helper.Created(c, response)
+}
+
+// hideProfit removes what a sale earned from the answers a cashier gets.
+func hideProfit(c fiber.Ctx, sales ...*models.Sale) {
+	if helper.P(c).IsOwner() {
+		return
+	}
+	for _, sale := range sales {
+		sale.Profit = nil
+	}
 }
 
 // findSale reads the sale of the path with its items and fees.
@@ -219,14 +217,15 @@ func (q *saleController) findSale(c fiber.Ctx, ctxt string) (*models.Sale, error
 	ctx := c.Context()
 	saleID, err := sanitizers.ParamID(c, "id", "Sale")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return nil, err
 	}
 	response, err := q.saleService.FindSale(ctx, nil, currentBranchID(c), saleID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSale")
+		helper.LogError(ctx, err, ctxt, "ErrFindSale")
 		return nil, saleError(err)
 	}
+	hideProfit(c, response)
 	return response, nil
 }
 
@@ -250,7 +249,7 @@ func (q *saleController) V1Show(c fiber.Ctx) error {
 // V1Delete godoc
 //
 //	@Summary		Delete a sale
-//	@Description	Voids the sale: the stock and the points go back and the deletion is written to the activity log. Cashiers cannot delete sales.
+//	@Description	Voids the sale: the stock goes back and the deletion is written to the activity log. Cashiers cannot delete sales.
 //	@Tags			Sales
 //	@Param			id	path	string	true	"sale id (UUID)"
 //	@Success		204
@@ -263,18 +262,13 @@ func (q *saleController) V1Delete(c fiber.Ctx) error {
 	ctxt := "SaleController-V1Delete"
 	saleID, err := sanitizers.ParamID(c, "id", "Sale")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
-		return err
-	}
-	if helper.P(c).Role == models.RoleCashier {
-		err = helper.Forbidden("Cashiers cannot delete sales.")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrForbidden")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
 		_, err := q.saleService.DeleteSale(ctx, tx, currentBranchID(c), saleID, currentActor(c), time.Now())
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteSale")
+			helper.LogError(ctx, err, ctxt, "ErrDeleteSale")
 		}
 		return saleError(err)
 	}); err != nil {
@@ -288,7 +282,7 @@ func (q *saleController) V1Delete(c fiber.Ctx) error {
 func storeHeader(c fiber.Ctx, ctxt string, settingService services.SettingService) (name, address, phone string, err error) {
 	var store models.StoreSetting
 	if err = settingService.FindSetting(c.Context(), nil, currentBranchID(c), models.SettingStore, &store); err != nil {
-		helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(c.Context(), err, ctxt, "ErrFindSetting")
 		return
 	}
 	return store.Name, textOr(store.Address, ""), textOr(store.Phone, ""), nil
@@ -322,7 +316,7 @@ func (q *saleController) V1Receipt(c fiber.Ctx) error {
 	}
 	var receipt models.ReceiptSetting
 	if err = q.settingService.FindSetting(ctx, nil, currentBranchID(c), models.SettingReceipt, &receipt); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return err
 	}
 	name, address, phone, err := storeHeader(c, ctxt, q.settingService)
@@ -352,10 +346,6 @@ func (q *saleController) V1Receipt(c fiber.Ctx) error {
 	}
 	document.Text(8, y-4, 7, false, formatTime(sale.CreatedAt)+"  ·  "+sale.CashierName)
 	y -= 12
-	if sale.Customer != nil {
-		document.Text(8, y-4, 7, false, tr("Customer")+": "+sale.Customer.Name)
-		y -= 10
-	}
 	document.Line(8, y, 218)
 	y -= 10
 	totalQuantity := 0.0
@@ -390,10 +380,6 @@ func (q *saleController) V1Receipt(c fiber.Ctx) error {
 	row(tr("TOTAL"), sale.GrandTotal, true)
 	row(tr("Paid ({method})", "method", i18n.Tr(sale.PaymentMethod)), sale.PaidAmount+sale.ChangeAmount, false)
 	row(tr("Change"), sale.ChangeAmount, false)
-	if receipt.ShowPoints && sale.PointsEarned > 0 {
-		document.Text(8, y, 7, false, tr("Points earned")+": "+export.Thousands(float64(sale.PointsEarned)))
-		y -= 10
-	}
 	y -= 6
 	center(7, false, textOr(receipt.FooterNote, tr("Thank you!")))
 	if receipt.ShowSignature {
@@ -402,7 +388,7 @@ func (q *saleController) V1Receipt(c fiber.Ctx) error {
 		document.Text(150, y-9, 7, false, tr("Signature"))
 	}
 	if err = export.Send(c, "receipt-"+strings.ReplaceAll(sale.ReceiptNumber, "/", "-")+".pdf", "application/pdf", document.Bytes()); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
+		helper.LogError(ctx, err, ctxt, "ErrSend")
 	}
 	return err
 }
@@ -410,7 +396,7 @@ func (q *saleController) V1Receipt(c fiber.Ctx) error {
 // V1DeliveryNote godoc
 //
 //	@Summary		Print the delivery note of a sale
-//	@Description	An A4 PDF listing the items to deliver, with the customer's address and signature lines.
+//	@Description	An A4 PDF listing the items to deliver, with room for the address and signature lines.
 //	@Tags			Sales
 //	@Produce		application/pdf
 //	@Param			id	path		string	true	"sale id (UUID)"
@@ -439,18 +425,6 @@ func (q *saleController) V1DeliveryNote(c fiber.Ctx) error {
 	document.Text(360, 790, 9, false, tr("No")+": "+sale.ReceiptNumber)
 	document.Text(360, 776, 9, false, tr("Date")+": "+formatTime(sale.CreatedAt))
 	document.Text(40, 712, 9, true, tr("Deliver to")+":")
-	if sale.CustomerID != nil {
-		customer, err := q.customerService.FindCustomer(ctx, nil, models.NewCustomerFilter().WithBranchIDs(currentBranchID(c)).WithCustomerIDs(*sale.CustomerID))
-		if err != nil && !errors.Is(err, models.ErrCustomerNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCustomer")
-			return err
-		}
-		if customer != nil {
-			document.Text(40, 698, 9, false, customer.Name)
-			document.Text(40, 686, 9, false, textOr(customer.Address, ""))
-			document.Text(40, 674, 9, false, textOr(customer.Phone, ""))
-		}
-	}
 	y := 640.0
 	document.Rect(40, y-4, 515, 16, 0.92)
 	document.Text(46, y, 9, true, "#")
@@ -476,7 +450,7 @@ func (q *saleController) V1DeliveryNote(c fiber.Ctx) error {
 		document.Text(x, y-12, 9, false, label)
 	}
 	if err = export.Send(c, "delivery-note.pdf", "application/pdf", document.Bytes()); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
+		helper.LogError(ctx, err, ctxt, "ErrSend")
 	}
 	return err
 }
@@ -484,7 +458,7 @@ func (q *saleController) V1DeliveryNote(c fiber.Ctx) error {
 // V1OpenShift godoc
 //
 //	@Summary		Open a cashier shift
-//	@Description	Used by cashier apps. A cash drawer has one open shift at a time.
+//	@Description	Used by cashier apps. The notes and coins must add up to the opening cash. A cash drawer has one open shift at a time.
 //	@Tags			Sales
 //	@Param			request	body		models.ShiftOpenRequest	true	"cash drawer and opening cash"
 //	@Success		201		{object}	helper.Response{data=models.Shift}
@@ -497,45 +471,129 @@ func (q *saleController) V1OpenShift(c fiber.Ctx) error {
 	ctxt := "SaleController-V1OpenShift"
 	request, err := sanitizers.Decode[models.ShiftOpenRequest](c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+		helper.LogError(ctx, err, ctxt, "ErrDecode")
 		return err
 	}
-	response, err := q.shiftService.OpenShift(ctx, currentBranchID(c), currentUserID(c), request, time.Now())
+	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
+		return q.shiftService.OpenShift(ctx, tx, currentBranchID(c), currentUserID(c), request, time.Now())
+	})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrOpenShift")
 		return err
 	}
 	return helper.Created(c, response)
 }
 
+// changeShift runs a change of a shift in a transaction.
+func (q *saleController) changeShift(c fiber.Ctx, ctxt string, fn func(tx pgx.Tx) (*models.Shift, error)) (response *models.Shift, err error) {
+	err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
+		if response, err = fn(tx); err != nil {
+			helper.LogError(c.Context(), err, ctxt, "ErrChangeShift")
+		}
+		return shiftError(err)
+	})
+	return response, err
+}
+
+// V1CreateShiftExpense godoc
+//
+//	@Summary		Record a shift expense
+//	@Description	Used by cashier apps: something paid with cash from the drawer. It is taken from the expected cash, and also appears among the finance entries, in the cash flow and in profit and loss. Answers the shift with its totals.
+//	@Tags			Sales
+//	@Param			id		path		string						true	"shift id (UUID)"
+//	@Param			request	body		models.ShiftExpenseRequest	true	"amount and description"
+//	@Success		201		{object}	helper.Response{data=models.Shift}
+//	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		404		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		409		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
+//	@Router			/shifts/{id}/expenses [post]
+func (q *saleController) V1CreateShiftExpense(c fiber.Ctx) error {
+	ctx := c.Context()
+	ctxt := "SaleController-V1CreateShiftExpense"
+	shiftID, err := sanitizers.ParamID(c, "id", "Shift")
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	request, err := sanitizers.Decode[models.ShiftExpenseRequest](c)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDecode")
+		return err
+	}
+	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
+		return q.shiftService.AddExpense(ctx, tx, currentBranchID(c), shiftID, request, time.Now())
+	})
+	if err != nil {
+		return err
+	}
+	return helper.Created(c, response)
+}
+
+// V1DeleteShiftExpense godoc
+//
+//	@Summary		Delete a shift expense
+//	@Description	Used by cashier apps. Only while the shift is open. Answers the shift with its totals.
+//	@Tags			Sales
+//	@Param			id			path		string	true	"shift id (UUID)"
+//	@Param			expense_id	path		string	true	"expense id (UUID)"
+//	@Success		200			{object}	helper.Response{data=models.Shift}
+//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		404			{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		409			{object}	helper.Response{data=helper.ErrorData}
+//	@Router			/shifts/{id}/expenses/{expense_id} [delete]
+func (q *saleController) V1DeleteShiftExpense(c fiber.Ctx) error {
+	ctx := c.Context()
+	ctxt := "SaleController-V1DeleteShiftExpense"
+	shiftID, err := sanitizers.ParamID(c, "id", "Shift")
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	expenseID, err := sanitizers.ParamID(c, "expense_id", "Expense")
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
+		return q.shiftService.DeleteExpense(ctx, tx, currentBranchID(c), shiftID, expenseID)
+	})
+	if err != nil {
+		return err
+	}
+	return helper.OK(c, response)
+}
+
 // V1CloseShift godoc
 //
 //	@Summary		Close a cashier shift
-//	@Description	Used by cashier apps: records the counted cash and the cash put in and taken out, and answers the shift with its expected cash and its sales per payment method.
+//	@Description	Used by cashier apps: records the counted cash. The notes and coins must add up to it, and when it is not the expected cash (opening cash + cash sales - cash refunds - expenses) the reason is required. Answers the shift with its totals and its sales per payment method.
 //	@Tags			Sales
 //	@Param			id		path		string						true	"shift id (UUID)"
 //	@Param			request	body		models.ShiftCloseRequest	true	"counted cash"
 //	@Success		200		{object}	helper.Response{data=models.Shift}
 //	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		404		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		409		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/shifts/{id}/close [post]
 func (q *saleController) V1CloseShift(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "SaleController-V1CloseShift"
 	shiftID, err := sanitizers.ParamID(c, "id", "Shift")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.Decode[models.ShiftCloseRequest](c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+		helper.LogError(ctx, err, ctxt, "ErrDecode")
 		return err
 	}
-	response, err := q.shiftService.CloseShift(ctx, currentBranchID(c), shiftID, request, time.Now())
+	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
+		return q.shiftService.CloseShift(ctx, tx, currentBranchID(c), shiftID, request, time.Now())
+	})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCloseShift")
-		return shiftError(err)
+		return err
 	}
 	return helper.OK(c, response)
 }

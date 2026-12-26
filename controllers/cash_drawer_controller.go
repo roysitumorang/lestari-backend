@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -74,7 +73,7 @@ func (q *cashDrawerController) V1Index(c fiber.Ctx) error {
 		WithBranchIDs(currentBranchID(c))
 	response, total, err := q.cashDrawerService.FindCashDrawers(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCashDrawers")
+		helper.LogError(ctx, err, ctxt, "ErrFindCashDrawers")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -94,7 +93,7 @@ func (q *cashDrawerController) V1Show(c fiber.Ctx) error {
 	ctxt := "CashDrawerController-V1Show"
 	cashDrawerID, err := sanitizers.ParamID(c, "id", "Cash drawer")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.cashDrawerService.FindCashDrawer(
@@ -105,7 +104,7 @@ func (q *cashDrawerController) V1Show(c fiber.Ctx) error {
 			WithCashDrawerIDs(cashDrawerID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCashDrawer")
+		helper.LogError(ctx, err, ctxt, "ErrFindCashDrawer")
 		return cashDrawerError(err)
 	}
 	return helper.OK(c, response)
@@ -126,7 +125,7 @@ func (q *cashDrawerController) V1Create(c fiber.Ctx) error {
 	ctxt := "CashDrawerController-V1Create"
 	request, err := sanitizers.ValidateCashDrawer(c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateCashDrawer")
+		helper.LogError(ctx, err, ctxt, "ErrValidateCashDrawer")
 		return err
 	}
 	now := time.Now()
@@ -137,17 +136,17 @@ func (q *cashDrawerController) V1Create(c fiber.Ctx) error {
 	})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.cashDrawerService.CreateCashDrawer(ctx, tx, cashDrawer)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateCashDrawer")
+		helper.LogError(ctx, err, ctxt, "ErrCreateCashDrawer")
 		return cashDrawerError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response)
@@ -171,12 +170,12 @@ func (q *cashDrawerController) V1Update(c fiber.Ctx) error {
 	ctxt := "CashDrawerController-V1Update"
 	cashDrawerID, err := sanitizers.ParamID(c, "id", "Cash drawer")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidateCashDrawer(c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateCashDrawer")
+		helper.LogError(ctx, err, ctxt, "ErrValidateCashDrawer")
 		return err
 	}
 	cashDrawer, err := q.cashDrawerService.FindCashDrawer(
@@ -187,23 +186,23 @@ func (q *cashDrawerController) V1Update(c fiber.Ctx) error {
 			WithCashDrawerIDs(cashDrawerID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCashDrawer")
+		helper.LogError(ctx, err, ctxt, "ErrFindCashDrawer")
 		return cashDrawerError(err)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	request.Apply(cashDrawer).UpdatedAt = time.Now()
 	response, err := q.cashDrawerService.UpdateCashDrawer(ctx, tx, cashDrawer)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateCashDrawer")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateCashDrawer")
 		return cashDrawerError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -225,12 +224,12 @@ func (q *cashDrawerController) V1Delete(c fiber.Ctx) error {
 	ctxt := "CashDrawerController-V1Delete"
 	cashDrawerID, err := sanitizers.ParamID(c, "id", "Cash drawer")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -241,11 +240,11 @@ func (q *cashDrawerController) V1Delete(c fiber.Ctx) error {
 			WithBranchIDs(currentBranchID(c)).
 			WithCashDrawerIDs(cashDrawerID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteCashDrawers")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteCashDrawers")
 		return cashDrawerError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.NoContent(c)

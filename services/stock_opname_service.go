@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 
@@ -64,11 +63,7 @@ func (q *stockOpnameService) FindStockOpnames(
 	ctx context.Context,
 	request *models.StockOpnameFilter,
 ) ([]*models.StockOpname, int64, error) {
-	ctxt := "StockOpnameService-FindStockOpnames"
 	response, total, err := q.stockOpnameRepository.FindStockOpnames(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockOpnames")
-	}
 	return response, total, err
 }
 
@@ -77,16 +72,11 @@ func (q *stockOpnameService) FindStockOpname(
 	tx pgx.Tx,
 	request *models.StockOpnameFilter,
 ) (*models.StockOpname, error) {
-	ctxt := "StockOpnameService-FindStockOpname"
 	response, err := q.stockOpnameRepository.FindStockOpname(ctx, tx, request)
 	if err != nil {
-		if !errors.Is(err, models.ErrStockOpnameNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockOpname")
-		}
 		return nil, err
 	}
 	if response.Items, err = q.stockOpnameRepository.FindStockOpnameItems(ctx, tx, response.ID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockOpnameItems")
 		return nil, err
 	}
 	return response, nil
@@ -98,7 +88,6 @@ func (q *stockOpnameService) CreateStockOpname(
 	tx pgx.Tx,
 	request *models.StockOpname,
 ) (*models.StockOpname, error) {
-	ctxt := "StockOpnameService-CreateStockOpname"
 	v := &helper.Validation{}
 	for _, item := range request.Items {
 		product, err := q.productRepository.FindProduct(
@@ -113,15 +102,17 @@ func (q *stockOpnameService) CreateStockOpname(
 			continue
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
 			return nil, err
 		}
-		item.ProductName = product.Name
+		if product.HasVariants {
+			v.Add("items", "Row {row}: choose a variant of {product}.", "row", item.Row, "product", product.Name)
+			continue
+		}
+		item.ProductName = product.DisplayName
 		item.SystemStock = product.Stock
 		item.UnitCost = product.PurchasePrice
 	}
 	if err := v.Err(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, err
 	}
 	var err error
@@ -131,16 +122,13 @@ func (q *stockOpnameService) CreateStockOpname(
 		request.BranchID,
 		request.CreatedAt.In(helper.Location).Format("20060102"),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNextStockOpnameCode")
 		return nil, err
 	}
 	response, err := q.stockOpnameRepository.CreateStockOpname(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateStockOpname")
 		return nil, err
 	}
 	if err = q.stockOpnameRepository.CreateStockOpnameItems(ctx, tx, response.ID, request.Items); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateStockOpnameItems")
 		return nil, err
 	}
 	return q.FindStockOpname(ctx, tx, models.NewStockOpnameFilter().WithStockOpnameIDs(response.ID))
@@ -154,9 +142,6 @@ func (q *stockOpnameService) DecideStockOpname(
 	ctxt := "StockOpnameService-DecideStockOpname"
 	stockOpname, err := q.stockOpnameRepository.LockStockOpname(ctx, tx, request.BranchID, request.StockOpnameID)
 	if err != nil {
-		if !errors.Is(err, models.ErrStockOpnameNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockStockOpname")
-		}
 		return err
 	}
 	if stockOpname.Status != models.StockOpnameStatusPending {
@@ -168,7 +153,6 @@ func (q *stockOpnameService) DecideStockOpname(
 	if request.Status == models.StockOpnameStatusApproved {
 		items, err := q.stockOpnameRepository.FindStockOpnameItems(ctx, tx, request.StockOpnameID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockOpnameItems")
 			return err
 		}
 		for _, item := range items {
@@ -186,13 +170,12 @@ func (q *stockOpnameService) DecideStockOpname(
 				Note:      "Stock opname",
 				At:        request.At,
 			}); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
 				return err
 			}
 		}
 	}
 	if err = q.stockOpnameRepository.DecideStockOpname(ctx, tx, request); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecideStockOpname")
+		helper.LogError(ctx, err, ctxt, "ErrDecideStockOpname")
 	}
 	return err
 }
@@ -204,14 +187,10 @@ func (q *stockOpnameService) DeleteStockOpnames(
 	tx pgx.Tx,
 	request *models.StockOpnameFilter,
 ) error {
-	ctxt := "StockOpnameService-DeleteStockOpnames"
 	for _, stockOpnameID := range request.StockOpnameIDs {
 		for _, branchID := range request.BranchIDs {
 			stockOpname, err := q.stockOpnameRepository.LockStockOpname(ctx, tx, branchID, stockOpnameID)
 			if err != nil {
-				if !errors.Is(err, models.ErrStockOpnameNotFound) {
-					helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockStockOpname")
-				}
 				return err
 			}
 			if stockOpname.Status == models.StockOpnameStatusApproved {
@@ -221,7 +200,6 @@ func (q *stockOpnameService) DeleteStockOpnames(
 	}
 	deleted, err := q.stockOpnameRepository.DeleteStockOpnames(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteStockOpnames")
 		return err
 	}
 	if deleted != int64(len(request.StockOpnameIDs)) {

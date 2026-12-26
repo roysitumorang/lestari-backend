@@ -1,22 +1,9 @@
 package models
 
 import (
-	"errors"
 	"time"
 	"uuid"
 )
-
-// Kinds of "which receipts" detail lists of the reports.
-const (
-	ReportSalesOfProduct        = "product"
-	ReportSalesOfCustomerPoints = "customer_points"
-	ReportSalesOfRedemption     = "point_redemption"
-	ReportSalesOfEarning        = "point_earning"
-	ReportSalesOfPromotion      = "promotion"
-	ReportSalesOfPromotionItem  = "promotion_product"
-)
-
-var ErrStoreRatingNotFound = errors.New("store rating not found")
 
 // ReportFilter carries the parameters of every report; each report reads the ones it knows.
 type ReportFilter struct {
@@ -27,49 +14,41 @@ type ReportFilter struct {
 	Keyword,
 	Type,
 	PaymentMethod,
-	PaymentType,
 	Status,
-	GroupBy,
 	Direction,
+	// GroupBy is ReportGroupByProduct to add the variants of a product up
+	GroupBy,
 	Role string
 	CashierID,
 	CategoryID,
 	StaffID,
-	SupplierID,
-	CustomerID,
-	PromotionID,
 	CashDrawerID *uuid.UUID
-	Rating        int64
-	IncludeUnpaid bool
 	Limit,
 	Page int64
 	// All reads every row, for an export.
 	All bool
 }
 
+// ReportGroupByProduct makes one row per product of the report on sold products, not one per variant.
+const ReportGroupByProduct = "product"
+
 // ReportNoSummary is the summary of the reports that have none.
 type ReportNoSummary struct{}
 
 // ReportSale is a sale as listed by the reports.
 type ReportSale struct {
-	ID             uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	CreatedAt      time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	ReceiptNumber  string    `json:"receipt_number" example:"S/20261108/0007"`
-	CashierName    string    `json:"cashier_name" example:"Abigael Lestari"`
-	PaymentMethod  string    `json:"payment_method" example:"cash"`
-	PaymentType    string    `json:"payment_type" example:"cash"`
-	Profit         float64   `json:"profit" example:"42000"`
-	GrandTotal     float64   `json:"grand_total" example:"163000"`
-	PaidAmount     float64   `json:"paid_amount" example:"163000"`
-	ServiceCharge  float64   `json:"service_charge" example:"0"`
-	Rounding       float64   `json:"rounding" example:"50"`
-	Label          *string   `json:"label" example:"Table 4"`
-	CustomerType   *string   `json:"customer_type" example:"Member"`
-	Status         string    `json:"status" example:"completed"`
-	CustomerName   *string   `json:"customer_name" example:"Ruth Simanjuntak"`
-	StaffEmail     *string   `json:"staff_email" example:"abigael@lestari.id"`
-	PointsEarned   *int64    `json:"points_earned,omitempty" example:"14"`
-	PointsRedeemed *int64    `json:"points_redeemed,omitempty" example:"0"`
+	ID            uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	CreatedAt     time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
+	ReceiptNumber string    `json:"receipt_number" example:"S/20261108/0007"`
+	CashierName   string    `json:"cashier_name" example:"Abigael Lestari"`
+	PaymentMethod string    `json:"payment_method" example:"cash"`
+	Profit        float64   `json:"profit" example:"42000"`
+	GrandTotal    float64   `json:"grand_total" example:"163000"`
+	PaidAmount    float64   `json:"paid_amount" example:"163000"`
+	ServiceCharge float64   `json:"service_charge" example:"0"`
+	Rounding      float64   `json:"rounding" example:"50"`
+	Label         *string   `json:"label" example:"Table 4"`
+	StaffEmail    *string   `json:"staff_email" example:"abigael@lestari.id"`
 }
 
 // ReportSales is the "which receipts" detail of a report row.
@@ -125,10 +104,10 @@ type LowStockProduct struct {
 
 // DashboardAlert is something the owner should act on.
 type DashboardAlert struct {
-	Type        string `json:"type" example:"subscription" enums:"store_location,subscription,storage"`
-	Message     string `json:"message" example:"Your subscription ends on 15-11-2026."`
-	ActionLabel string `json:"action_label" example:"Renew"`
-	ActionRoute string `json:"action_route" example:"billing"`
+	Type        string `json:"type" example:"store_location" enums:"store_location"`
+	Message     string `json:"message" example:"Your store has no map location yet."`
+	ActionLabel string `json:"action_label" example:"Set location"`
+	ActionRoute string `json:"action_route" example:"store"`
 }
 
 // Dashboard is the home screen of the back office.
@@ -146,13 +125,4 @@ type DashboardFilter struct {
 	BranchID uuid.UUID
 	Date,
 	PreviousDate string
-	IncludeUnpaidRevenue,
-	IncludeUnpaidProfit bool
-}
-
-// StoreUsage is what the dashboard alerts are worked out from.
-type StoreUsage struct {
-	PlanExpiresAt  *time.Time
-	UsedMB         float64
-	StorageQuotaMB float64
 }

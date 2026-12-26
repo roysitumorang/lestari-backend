@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -21,17 +20,20 @@ type authController struct {
 	authMiddleware  *middlewares.Service
 	authService     services.AuthService
 	activityService services.ActivityService
+	registration    bool // whether new stores may sign up
 }
 
 func NewAuthController(
 	authMiddleware *middlewares.Service,
 	authService services.AuthService,
 	activityService services.ActivityService,
+	registration bool,
 ) *authController {
 	return &authController{
 		authMiddleware:  authMiddleware,
 		authService:     authService,
 		activityService: activityService,
+		registration:    registration,
 	}
 }
 
@@ -70,13 +72,13 @@ func (q *authController) V1Login(c fiber.Ctx) error {
 	ctxt := "AuthController-V1Login"
 	request, err := sanitizers.Login(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLogin")
+		helper.LogError(ctx, err, ctxt, "ErrLogin")
 		return err
 	}
 	now := time.Now()
 	response, credentials, err := q.authService.Login(ctx, request, now)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLogin")
+		helper.LogError(ctx, err, ctxt, "ErrLogin")
 		return userError(err)
 	}
 	q.activityService.Record(ctx, &models.Activity{
@@ -105,12 +107,12 @@ func (q *authController) V1Refresh(c fiber.Ctx) error {
 	ctxt := "AuthController-V1Refresh"
 	request, err := sanitizers.Decode[models.RefreshRequest](c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+		helper.LogError(ctx, err, ctxt, "ErrDecode")
 		return err
 	}
 	response, err := q.authService.Refresh(ctx, request.RefreshToken)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefresh")
+		helper.LogError(ctx, err, ctxt, "ErrRefresh")
 		return err
 	}
 	return helper.OK(c, response)
@@ -119,33 +121,38 @@ func (q *authController) V1Refresh(c fiber.Ctx) error {
 // V1Register godoc
 //
 //	@Summary		Register a store
-//	@Description	Creates a store on a 14-day Pro trial with its head office, the owner account and default payment methods, and signs the owner in.
+//	@Description	Creates a store with its head office, the owner account and default payment methods, and signs the owner in. Public, so it works only while the server runs with REGISTRATION_ENABLED=1; otherwise it answers 403.
 //	@Tags			Auth
 //	@Param			request	body		models.RegisterRequest	true	"store and owner"
 //	@Success		201		{object}	helper.Response{data=models.Session}
+//	@Failure		403		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/auth/register [post]
 func (q *authController) V1Register(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "AuthController-V1Register"
+	if !q.registration {
+		err := helper.Forbidden("Sign-up is closed on this server.")
+		helper.LogError(ctx, err, ctxt, "ErrRegistrationClosed")
+		return err
+	}
 	request, err := sanitizers.Register(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRegister")
+		helper.LogError(ctx, err, ctxt, "ErrRegister")
 		return err
 	}
 	provision := &models.Provision{
-		StoreName:    request.StoreName,
-		OwnerName:    request.Name,
-		Email:        request.Email,
-		Password:     request.Password,
-		Phone:        request.Phone,
-		ReferralCode: request.ReferralCode,
-		At:           time.Now(),
+		StoreName: request.StoreName,
+		OwnerName: request.Name,
+		Email:     request.Email,
+		Password:  request.Password,
+		Phone:     request.Phone,
+		At:        time.Now(),
 	}
 	var userID, storeID uuid.UUID
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		if userID, storeID, err = q.authService.Provision(ctx, tx, provision); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrProvision")
+			helper.LogError(ctx, err, ctxt, "ErrProvision")
 		}
 		return err
 	}); err != nil {
@@ -153,7 +160,7 @@ func (q *authController) V1Register(c fiber.Ctx) error {
 	}
 	session, err := q.authService.OpenSession(ctx, nil, userID, storeID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrOpenSession")
+		helper.LogError(ctx, err, ctxt, "ErrOpenSession")
 		return err
 	}
 	return helper.Created(c, session)
@@ -171,7 +178,7 @@ func (q *authController) V1Logout(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "AuthController-V1Logout"
 	if err := q.authService.Logout(ctx, currentUserID(c)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLogout")
+		helper.LogError(ctx, err, ctxt, "ErrLogout")
 		return err
 	}
 	return helper.NoContent(c)
@@ -180,7 +187,7 @@ func (q *authController) V1Logout(c fiber.Ctx) error {
 // V1Me godoc
 //
 //	@Summary		Get the signed-in user
-//	@Description	The user with their store, active plugins and the branch they work in (X-Branch-Id, or their own).
+//	@Description	The user with their store and the branch they work in (X-Branch-Id, or their own).
 //	@Tags			Auth
 //	@Success		200	{object}	helper.Response{data=models.User}
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
@@ -190,7 +197,7 @@ func (q *authController) V1Me(c fiber.Ctx) error {
 	ctxt := "AuthController-V1Me"
 	response, err := q.authService.FindUser(ctx, currentUserID(c), new(currentBranchID(c)))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return userError(err)
 	}
 	return helper.OK(c, response)
@@ -211,13 +218,13 @@ func (q *authController) V1ChangePassword(c fiber.Ctx) error {
 	ctxt := "AuthController-V1ChangePassword"
 	request, err := sanitizers.Password(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPassword")
+		helper.LogError(ctx, err, ctxt, "ErrPassword")
 		return err
 	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
 		err := q.authService.ChangePassword(ctx, tx, currentUserID(c), request, time.Now())
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangePassword")
+			helper.LogError(ctx, err, ctxt, "ErrChangePassword")
 		}
 		return userError(err)
 	}); err != nil {

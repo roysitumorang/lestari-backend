@@ -29,6 +29,7 @@ var (
 // BranchProduct is a product as one branch of the store sells it: its own prices and availability.
 type BranchProduct struct {
 	ID            uuid.UUID  `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	ProductID     uuid.UUID  `json:"product_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"`
 	BranchID      uuid.UUID  `json:"branch_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
 	BranchName    string     `json:"branch_name" example:"Lestari Laguboti"`
 	ProductName   string     `json:"product_name" example:"Kopi Susu Gula Aren"`
@@ -68,7 +69,7 @@ func (q *BranchProductRequest) Apply(branchProduct *BranchProduct) *BranchProduc
 type BranchPriceSyncRequest struct {
 	// branches that take over the selling prices of the head office
 	BranchIDs []string `json:"branch_ids" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
-	// products to sync (ids of the head office or of the branch); all products when empty
+	// products to sync ; all products when empty
 	ProductIDs []string `json:"product_ids" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
 }
 

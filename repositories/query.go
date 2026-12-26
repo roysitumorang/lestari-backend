@@ -48,12 +48,12 @@ func queryRows[T any](ctx context.Context, db Querier, ctxt, sql string, args ..
 	rows, err := db.Query(ctx, sql, args...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	response, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByNameLax[T])
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectRows")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	if response == nil {
 		response = []*T{}
@@ -67,12 +67,13 @@ func queryRow[T any](ctx context.Context, db Querier, ctxt, sql string, args ...
 	rows, err := db.Query(ctx, sql, args...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	response, err := pgx.CollectOneRow(rows, pgx.RowToAddrOfStructByNameLax[T])
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCollectOneRow")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -86,6 +87,7 @@ func queryValue[T any](ctx context.Context, db Querier, ctxt, sql string, args .
 	err := db.QueryRow(ctx, sql, args...).Scan(&response)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) && !IsUniqueViolation(err) && !IsForeignKeyViolation(err) {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+		err = helper.Unexpected(err)
 	}
 	return response, err
 }
@@ -97,6 +99,7 @@ func execute(ctx context.Context, db Querier, ctxt, sql string, args ...any) (in
 	if err != nil {
 		if !IsUniqueViolation(err) && !IsForeignKeyViolation(err) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+			err = helper.Unexpected(err)
 		}
 		return 0, err
 	}

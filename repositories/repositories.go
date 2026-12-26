@@ -40,6 +40,7 @@ func BeginTx(ctx context.Context) (pgx.Tx, error) {
 	tx, err := dbWrite.Begin(ctx)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrBegin")
+		err = helper.Unexpected(err)
 	}
 	return tx, err
 }
@@ -92,7 +93,7 @@ func ReferenceExists(ctx context.Context, tx pgx.Tx, table, scopeColumn string, 
 	var exists bool
 	if err := tx.QueryRow(ctx, sb.String(), id, scopeID).Scan(&exists); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return false, err
+		return false, helper.Unexpected(err)
 	}
 	return exists, nil
 }

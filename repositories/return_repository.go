@@ -16,19 +16,19 @@ import (
 type ReturnRepository interface {
 	FindReturns(ctx context.Context, request *models.ReturnFilter) ([]*models.Return, int64, error)
 	// FindReturn returns a return with its items.
-	FindReturn(ctx context.Context, tx pgx.Tx, branchID, returnID uuid.UUID, kind string) (*models.Return, error)
-	// FindDocumentNumber is the receipt number of the sale or purchase a return is made against.
-	FindDocumentNumber(ctx context.Context, tx pgx.Tx, branchID, documentID uuid.UUID, kind string) (string, error)
-	NextReturnNumber(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, kind string, at time.Time) (string, error)
+	FindReturn(ctx context.Context, tx pgx.Tx, branchID, returnID uuid.UUID) (*models.Return, error)
+	// FindReceiptNumber is the receipt number of the sale a return is made against.
+	FindReceiptNumber(ctx context.Context, tx pgx.Tx, branchID, saleID uuid.UUID) (string, error)
+	NextReturnNumber(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, at time.Time) (string, error)
 	// CreateReturn stores the header of a return and returns its id.
 	CreateReturn(ctx context.Context, tx pgx.Tx, request *models.ReturnCreate, returnNumber string) (uuid.UUID, error)
 	CreateReturnItem(ctx context.Context, tx pgx.Tx, returnID uuid.UUID, request *models.ReturnItem) error
 	SetRefundAmount(ctx context.Context, tx pgx.Tx, returnID uuid.UUID, amount float64) error
-	// FindDocumentLine totals a product on a sale or purchase: its quantity and average price after discounts.
-	// A product that is not on the document is pgx.ErrNoRows.
-	FindDocumentLine(ctx context.Context, tx pgx.Tx, documentID, productID uuid.UUID, kind string) (*models.SoldQuantity, error)
-	// FindReturnedQuantity is how much of a product was already returned to the supplier of a purchase.
-	FindReturnedQuantity(ctx context.Context, tx pgx.Tx, purchaseID, productID, exceptReturnID uuid.UUID) (float64, error)
+	// FindSaleLine totals a product on a sale: its quantity and average price after discounts.
+	// A product that is not on the sale is pgx.ErrNoRows.
+	FindSaleLine(ctx context.Context, tx pgx.Tx, saleID, productID uuid.UUID) (*models.SoldQuantity, error)
+	// FindReturnedQuantity is how much of a product of a sale was already returned.
+	FindReturnedQuantity(ctx context.Context, tx pgx.Tx, saleID, productID, exceptReturnID uuid.UUID) (float64, error)
 }
 
 type returnRepository struct {
@@ -52,17 +52,10 @@ const (
 		, t.cashier_name
 		, (SELECT COUNT(1) FROM return_items ri WHERE ri.return_id = t.id) AS item_count
 		, t.sale_id
-		, sa.receipt_number
-		, CASE WHEN c.id IS NULL THEN NULL ELSE JSON_BUILD_OBJECT('id', c.id, 'name', c.name) END AS customer
-		, t.purchase_id
-		, pu.receipt_number AS purchase_number
-		, CASE WHEN s.id IS NULL THEN NULL ELSE JSON_BUILD_OBJECT('id', s.id, 'name', s.name) END AS supplier`
+		, sa.receipt_number`
 	returnFrom = `
 	FROM returns t
-	LEFT JOIN sales sa ON sa.id = t.sale_id
-	LEFT JOIN customers c ON c.id = sa.customer_id
-	LEFT JOIN purchases pu ON pu.id = t.purchase_id
-	LEFT JOIN suppliers s ON s.id = pu.supplier_id `
+	LEFT JOIN sales sa ON sa.id = t.sale_id `
 )
 
 var mapReturnSortExpressions = map[string]string{
@@ -74,9 +67,8 @@ func (q *returnRepository) FindReturns(ctx context.Context, request *models.Retu
 	ctxt := "ReturnRepository-FindReturns"
 	var cond conditions
 	cond.add("t.branch_id = $%d", request.BranchID)
-	cond.add("t.kind = $%d", request.Kind)
 	if request.Keyword != "" {
-		cond.add("(t.return_number ILIKE $%d OR sa.receipt_number ILIKE $%d OR pu.receipt_number ILIKE $%d)", "%"+request.Keyword+"%")
+		cond.add("(t.return_number ILIKE $%d OR sa.receipt_number ILIKE $%d)", "%"+request.Keyword+"%")
 	}
 	if request.StartDate != "" {
 		cond.add("t.created_at::date >= $%d::date", request.StartDate)
@@ -102,7 +94,7 @@ func (q *returnRepository) FindReturns(ctx context.Context, request *models.Retu
 	return response, total, err
 }
 
-func (q *returnRepository) FindReturn(ctx context.Context, tx pgx.Tx, branchID, returnID uuid.UUID, kind string) (*models.Return, error) {
+func (q *returnRepository) FindReturn(ctx context.Context, tx pgx.Tx, branchID, returnID uuid.UUID) (*models.Return, error) {
 	ctxt := "ReturnRepository-FindReturn"
 	response, err := queryRow[models.Return](ctx, q.reader(tx), ctxt, "SELECT "+returnColumns+`
 		, COALESCE((
@@ -118,57 +110,42 @@ func (q *returnRepository) FindReturn(ctx context.Context, tx pgx.Tx, branchID, 
 			WHERE i.return_id = t.id
 		), '[]') AS items`+returnFrom+`
 	WHERE t.id = $1
-		AND t.branch_id = $2
-		AND t.kind = $3`, returnID, branchID, kind)
+		AND t.branch_id = $2`, returnID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrReturnNotFound
 	}
 	return response, err
 }
 
-func (q *returnRepository) FindDocumentNumber(ctx context.Context, tx pgx.Tx, branchID, documentID uuid.UUID, kind string) (string, error) {
-	ctxt := "ReturnRepository-FindDocumentNumber"
-	table, notFound := "sales", models.ErrSaleNotFound
-	if kind == models.ReturnKindPurchase {
-		table, notFound = "purchases", models.ErrPurchaseNotFound
-	}
-	response, err := queryValue[string](ctx, q.reader(tx), ctxt, sprintf("SELECT t.receipt_number FROM %s t WHERE t.id = $1 AND t.branch_id = $2", table), documentID, branchID)
+func (q *returnRepository) FindReceiptNumber(ctx context.Context, tx pgx.Tx, branchID, saleID uuid.UUID) (string, error) {
+	ctxt := "ReturnRepository-FindReceiptNumber"
+	response, err := queryValue[string](ctx, q.reader(tx), ctxt, "SELECT t.receipt_number FROM sales t WHERE t.id = $1 AND t.branch_id = $2", saleID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", notFound
+		return "", models.ErrSaleNotFound
 	}
 	return response, err
 }
 
-func (q *returnRepository) NextReturnNumber(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, kind string, at time.Time) (string, error) {
+func (q *returnRepository) NextReturnNumber(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, at time.Time) (string, error) {
 	ctxt := "ReturnRepository-NextReturnNumber"
-	prefix := "RJ"
-	if kind == models.ReturnKindPurchase {
-		prefix = "RB"
-	}
-	return nextNumber(ctx, tx, ctxt, prefix, at.In(helperLocation()).Format("20060102"), "returns", "return_number", "branch_id", branchID)
+	return nextNumber(ctx, tx, ctxt, "RJ", at.In(helperLocation()).Format("20060102"), "returns", "return_number", "branch_id", branchID)
 }
 
 func (q *returnRepository) CreateReturn(ctx context.Context, tx pgx.Tx, request *models.ReturnCreate, returnNumber string) (uuid.UUID, error) {
 	ctxt := "ReturnRepository-CreateReturn"
-	var saleID, purchaseID *uuid.UUID
-	if request.Kind == models.ReturnKindPurchase {
-		purchaseID = &request.DocumentID
-	} else {
-		saleID = &request.DocumentID
-	}
 	return queryValue[uuid.UUID](ctx, tx, ctxt, `INSERT INTO returns (
-		branch_id
-		, kind
+		id
+		, branch_id
 		, return_number
 		, sale_id
-		, purchase_id
 		, refund_method
 		, reason
 		, cashier_name
 		, created_at
-	) VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8, $9)
+		, shift_id
+	) VALUES (COALESCE($8, uuidv7()), $1, $2, $3, $4, NULLIF($5, ''), $6, $7, $9)
 	RETURNING id`,
-		request.BranchID, request.Kind, returnNumber, saleID, purchaseID, request.RefundMethod, request.Reason, request.Actor.Name, request.At)
+		request.BranchID, returnNumber, request.SaleID, request.RefundMethod, request.Reason, request.Actor.Name, request.At, request.ID, request.ShiftID)
 }
 
 func (q *returnRepository) CreateReturnItem(ctx context.Context, tx pgx.Tx, returnID uuid.UUID, request *models.ReturnItem) error {
@@ -190,29 +167,24 @@ func (q *returnRepository) SetRefundAmount(ctx context.Context, tx pgx.Tx, retur
 	return err
 }
 
-func (q *returnRepository) FindDocumentLine(ctx context.Context, tx pgx.Tx, documentID, productID uuid.UUID, kind string) (*models.SoldQuantity, error) {
-	ctxt := "ReturnRepository-FindDocumentLine"
-	table, column := "sale_items", "sale_id"
-	if kind == models.ReturnKindPurchase {
-		table, column = "purchase_items", "purchase_id"
-	}
-	return queryRow[models.SoldQuantity](ctx, tx, ctxt, sprintf(`SELECT t.product_id
-		, t.product_name
+func (q *returnRepository) FindSaleLine(ctx context.Context, tx pgx.Tx, saleID, productID uuid.UUID) (*models.SoldQuantity, error) {
+	ctxt := "ReturnRepository-FindSaleLine"
+	return queryRow[models.SoldQuantity](ctx, tx, ctxt, `SELECT t.product_id
+		, MAX(CONCAT_WS(' / ', t.product_name, t.variant_name)) AS product_name
 		, SUM(t.quantity) AS quantity
 		, COALESCE(ROUND(SUM(t.subtotal) / NULLIF(SUM(t.quantity), 0), 2), 0) AS unit_price
-	FROM %s t
-	WHERE t.%s = $1
+	FROM sale_items t
+	WHERE t.sale_id = $1
 		AND t.product_id = $2
-	GROUP BY t.product_id, t.product_name
-	LIMIT 1`, table, column), documentID, productID)
+	GROUP BY t.product_id`, saleID, productID)
 }
 
-func (q *returnRepository) FindReturnedQuantity(ctx context.Context, tx pgx.Tx, purchaseID, productID, exceptReturnID uuid.UUID) (float64, error) {
+func (q *returnRepository) FindReturnedQuantity(ctx context.Context, tx pgx.Tx, saleID, productID, exceptReturnID uuid.UUID) (float64, error) {
 	ctxt := "ReturnRepository-FindReturnedQuantity"
 	return queryValue[float64](ctx, tx, ctxt, `SELECT COALESCE(SUM(ri.quantity), 0)::float8
 	FROM return_items ri
 	JOIN returns r ON r.id = ri.return_id
-	WHERE r.purchase_id = $1
+	WHERE r.sale_id = $1
 		AND ri.product_id = $2
-		AND r.id <> $3`, purchaseID, productID, exceptReturnID)
+		AND r.id <> $3`, saleID, productID, exceptReturnID)
 }

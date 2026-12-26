@@ -2,12 +2,11 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 	"strings"
 	"time"
 	"uuid"
 
+	"github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/roysitumorang/lestari-backend/helper"
@@ -16,8 +15,9 @@ import (
 )
 
 const (
-	stockReferenceAdjustment = "Manual adjustment"
-	stockReferenceImport     = "Stock import"
+	stockReferenceAdjustment  = "Manual adjustment"
+	stockReferenceImport      = "Stock import"
+	stockReferenceProductEdit = "Product edit"
 )
 
 type StockService interface {
@@ -72,22 +72,20 @@ func NewStockService(
 	productRepository repositories.ProductRepository,
 	jobService JobService,
 ) StockService {
-	return &stockService{
+	response := &stockService{
 		stockRepository:   stockRepository,
 		productRepository: productRepository,
 		jobService:        jobService,
 	}
+	jobService.Handle(models.JobKindStockRecalculate, response.runRecalculateStocks)
+	return response
 }
 
 func (q *stockService) FindStocks(
 	ctx context.Context,
 	request *models.StockFilter,
 ) ([]*models.Stock, int64, error) {
-	ctxt := "StockService-FindStocks"
 	response, total, err := q.stockRepository.FindStocks(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStocks")
-	}
 	return response, total, err
 }
 
@@ -96,11 +94,7 @@ func (q *stockService) FindStock(
 	tx pgx.Tx,
 	request *models.StockFilter,
 ) (*models.Stock, error) {
-	ctxt := "StockService-FindStock"
 	response, err := q.stockRepository.FindStock(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrStockNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStock")
-	}
 	return response, err
 }
 
@@ -109,11 +103,7 @@ func (q *stockService) ChangeStock(
 	tx pgx.Tx,
 	request *models.StockChange,
 ) (float64, error) {
-	ctxt := "StockService-ChangeStock"
 	response, err := q.stockRepository.ChangeStock(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrProductNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
-	}
 	return response, err
 }
 
@@ -125,7 +115,6 @@ func (q *stockService) AdjustStock(
 	ctxt := "StockService-AdjustStock"
 	current, err := q.stockRepository.LockStock(ctx, tx, request.BranchID, request.ProductID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockStock")
 		return err
 	}
 	change := request.Quantity
@@ -158,14 +147,13 @@ func (q *stockService) AdjustStock(
 		Note:      note,
 		At:        request.At,
 	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
 		return err
 	}
 	if unitCost == nil || change <= 0 {
 		return nil
 	}
-	if err = q.stockRepository.AverageUnitCost(ctx, tx, request.ProductID, change, *unitCost); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAverageUnitCost")
+	if err = q.stockRepository.AverageUnitCost(ctx, tx, request.BranchID, request.ProductID, change, *unitCost, request.At); err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrAverageUnitCost")
 	}
 	return err
 }
@@ -181,17 +169,14 @@ func (q *stockService) ImportStock(
 		tx,
 		models.NewProductFilter().
 			WithBranchIDs(request.BranchID).
-			WithSKU(request.SKU),
+			WithSKU(request.SKU).
+			WithSellable(true),
 	)
 	if err != nil {
-		if !errors.Is(err, models.ErrProductNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
-		}
 		return err
 	}
 	if request.UnitCost != nil {
-		if err = q.stockRepository.SetUnitCost(ctx, tx, product.ID, *request.UnitCost); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSetUnitCost")
+		if err = q.stockRepository.SetUnitCost(ctx, tx, request.BranchID, product.ID, *request.UnitCost, request.At); err != nil {
 			return err
 		}
 	}
@@ -209,7 +194,7 @@ func (q *stockService) ImportStock(
 		Note:      request.Note,
 		At:        request.At,
 	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
+		helper.LogError(ctx, err, ctxt, "ErrChangeStock")
 	}
 	return err
 }
@@ -218,11 +203,7 @@ func (q *stockService) FindStockMovements(
 	ctx context.Context,
 	request *models.StockMovementFilter,
 ) ([]*models.StockMovement, int64, error) {
-	ctxt := "StockService-FindStockMovements"
 	response, total, err := q.stockRepository.FindStockMovements(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockMovements")
-	}
 	return response, total, err
 }
 
@@ -232,22 +213,22 @@ func (q *stockService) RecalculateStocks(
 	branchID uuid.UUID,
 	at time.Time,
 ) (*models.JobResponse, error) {
-	ctxt := "StockService-RecalculateStocks"
-	response, err := q.jobService.StartJob(
-		ctx,
-		&models.Job{
-			StoreID:   storeID,
-			Kind:      models.JobKindStockRecalculate,
-			Payload:   []byte(helper.Sprintf(`{"branch_id":%q}`, branchID.String())),
-			CreatedAt: at,
-		},
-		func(ctx context.Context) (any, error) {
-			updated, err := q.stockRepository.RecalculateStocks(ctx, branchID, time.Now())
-			return map[string]int64{"updated": updated}, err
-		},
-	)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStartJob")
-	}
+	response, err := q.jobService.StartJob(ctx, &models.Job{
+		StoreID:   storeID,
+		Kind:      models.JobKindStockRecalculate,
+		Payload:   []byte(helper.Sprintf(`{"branch_id":%q}`, branchID.String())),
+		CreatedAt: at,
+	})
 	return response, err
+}
+
+func (q *stockService) runRecalculateStocks(ctx context.Context, tx pgx.Tx, job *models.Job) (any, error) {
+	var payload struct {
+		BranchID uuid.UUID `json:"branch_id"`
+	}
+	if err := json.Unmarshal(job.Payload, &payload); err != nil {
+		return nil, err
+	}
+	updated, err := q.stockRepository.RecalculateStocks(ctx, tx, payload.BranchID, time.Now())
+	return map[string]int64{"updated": updated}, err
 }

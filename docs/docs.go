@@ -166,251 +166,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/account/phone-verification": {
-            "post": {
-                "description": "Sends a six-digit code to the number by WhatsApp or SMS. One code a minute; a code is valid for five minutes.",
-                "tags": [
-                    "Account"
-                ],
-                "summary": "Send a phone verification code",
-                "parameters": [
-                    {
-                        "description": "phone number",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PhoneVerificationRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.OTPSentResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "429": {
-                        "description": "Too Many Requests",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/account/phone-verification/confirm": {
-            "post": {
-                "tags": [
-                    "Account"
-                ],
-                "summary": "Confirm a phone verification code",
-                "parameters": [
-                    {
-                        "description": "phone number and code",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PhoneConfirmationRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PhoneVerifiedResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/account/ppob-pin": {
-            "put": {
-                "description": "The PIN (6 digits) confirms PPOB sales in the cashier app. The account password travels base64-encoded.",
-                "tags": [
-                    "Account"
-                ],
-                "summary": "Change my PPOB PIN",
-                "parameters": [
-                    {
-                        "description": "password and new PIN",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PPOBPinRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ChangedResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/account/profile": {
             "get": {
                 "tags": [
@@ -457,7 +212,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Replaces the editable attributes. A changed phone number has to be verified again. When no value differs from the stored one nothing is written.",
+                "description": "Replaces the editable attributes. When no value differs from the stored one nothing is written.",
                 "tags": [
                     "Account"
                 ],
@@ -876,7 +631,7 @@ const docTemplate = `{
         },
         "/auth/me": {
             "get": {
-                "description": "The user with their store, active plugins and the branch they work in (X-Branch-Id, or their own).",
+                "description": "The user with their store and the branch they work in (X-Branch-Id, or their own).",
                 "tags": [
                     "Auth"
                 ],
@@ -1057,7 +812,7 @@ const docTemplate = `{
         },
         "/auth/register": {
             "post": {
-                "description": "Creates a store on a 14-day Pro trial with its head office, the owner account and default payment methods, and signs the owner in.",
+                "description": "Creates a store with its head office, the owner account and default payment methods, and signs the owner in. Public, so it works only while the server runs with REGISTRATION_ENABLED=1; otherwise it answers 403.",
                 "tags": [
                     "Auth"
                 ],
@@ -1092,884 +847,8 @@ const docTemplate = `{
                             ]
                         }
                     },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/billing/branch-renewals": {
-            "post": {
-                "description": "Creates an invoice that extends the subscription of the chosen branches by a month, a quarter or a year (15% off).",
-                "tags": [
-                    "Billing"
-                ],
-                "summary": "Renew branch subscriptions",
-                "parameters": [
-                    {
-                        "description": "branches, period and payment",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.BranchRenewalRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Invoice"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/billing/branches": {
-            "get": {
-                "tags": [
-                    "Billing"
-                ],
-                "summary": "List branch subscriptions",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.BranchBilling"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/billing/coin-top-ups": {
-            "post": {
-                "description": "Creates an invoice for premium coins (at least Rp 10,000); the coins arrive when the payment does.",
-                "tags": [
-                    "Billing"
-                ],
-                "summary": "Top up premium coins",
-                "parameters": [
-                    {
-                        "description": "amount and payment",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.CoinTopUpRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Invoice"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/billing/invoices": {
-            "get": {
-                "description": "The invoices of the store in a date range (today by default). The summary carries the plan and the premium coin balance.",
-                "tags": [
-                    "Billing"
-                ],
-                "summary": "List invoices",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "from this date (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "to this date (YYYY-MM-DD)",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "pending",
-                            "paid",
-                            "cancelled",
-                            "expired"
-                        ],
-                        "type": "string",
-                        "description": "only this status",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in invoice_number, description",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.Invoice"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.BillingSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/billing/invoices/export": {
-            "get": {
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Billing"
-                ],
-                "summary": "Export invoices",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "from this date (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "to this date (YYYY-MM-DD)",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "pending",
-                            "paid",
-                            "cancelled",
-                            "expired"
-                        ],
-                        "type": "string",
-                        "description": "only this status",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in invoice_number, description",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/billing/invoices/{id}/cancel": {
-            "post": {
-                "tags": [
-                    "Billing"
-                ],
-                "summary": "Cancel a pending invoice",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "invoice id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Invoice"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/billing/invoices/{id}/payment-proof": {
-            "post": {
-                "description": "Attaches a picture or PDF of a manual transfer to a pending invoice.",
-                "consumes": [
-                    "multipart/form-data"
-                ],
-                "tags": [
-                    "Billing"
-                ],
-                "summary": "Upload a payment proof",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "invoice id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "file",
-                        "description": "proof of the transfer",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "name on the sending account",
-                        "name": "sender_account_name",
-                        "in": "formData"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Invoice"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/billing/invoices/{id}/pdf": {
-            "get": {
-                "produces": [
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Billing"
-                ],
-                "summary": "Download an invoice",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "invoice id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/billing/subscriptions": {
-            "post": {
-                "description": "Creates an invoice for a Pro plan. Paid with premium coins it is settled at once; any other method returns how to pay and the plan starts when the payment arrives.",
-                "tags": [
-                    "Billing"
-                ],
-                "summary": "Buy a plan",
-                "parameters": [
-                    {
-                        "description": "plan and payment",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.SubscriptionRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Invoice"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/billing/vouchers/redeem": {
-            "post": {
-                "description": "Gives the reward of a voucher (premium coins, plan days or a plugin) to the store; a store can use a voucher once.",
-                "tags": [
-                    "Billing"
-                ],
-                "summary": "Redeem a voucher",
-                "parameters": [
-                    {
-                        "description": "voucher code",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.VoucherRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.VoucherRedemption"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "allOf": [
                                 {
@@ -2009,7 +888,7 @@ const docTemplate = `{
         },
         "/branch-products": {
             "get": {
-                "description": "The products of every branch of the store with the prices each branch sells them at. Needs the business plugin.",
+                "description": "The products of every branch of the store with the prices each branch sells them at.",
                 "tags": [
                     "Branch products"
                 ],
@@ -2130,24 +1009,6 @@ const docTemplate = `{
                                 }
                             ]
                         }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
                     }
                 }
             }
@@ -2250,31 +1111,13 @@ const docTemplate = `{
                                 }
                             ]
                         }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
                     }
                 }
             }
         },
         "/branch-products/sync-prices": {
             "post": {
-                "description": "Sets the selling price of the products of the chosen branches to the price of the matching head-office product (the product it was copied from, or the one with the same SKU). Products that already have that price are left alone.",
+                "description": "Sets the selling price of the products of the chosen branches to the price at the head office. Products that already have that price are left alone.",
                 "tags": [
                     "Branch products"
                 ],
@@ -2327,24 +1170,6 @@ const docTemplate = `{
                             ]
                         }
                     },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -2376,7 +1201,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "product id (UUID)",
+                        "description": "branch product id (UUID)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -2412,24 +1237,6 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
                         "schema": {
                             "allOf": [
                                 {
@@ -2507,7 +1314,6 @@ const docTemplate = `{
                             "email",
                             "address",
                             "is_head_office",
-                            "subscription_expires_at",
                             "created_at",
                             "updated_at"
                         ],
@@ -2598,7 +1404,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Only the owner or an administrator. The branch gets a login of its own (email and password), default payment methods, a cash drawer and the PPOB price list; its subscription follows the plan of the store.",
+                "description": "Every product of the store is added to the branch at the prices of the head office, without stock; the branch also gets payment methods and a cash drawer. Give it cashiers with POST /staff.",
                 "tags": [
                     "Branches"
                 ],
@@ -2763,7 +1569,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Only the owner or an administrator. Only the attributes present in the body are changed; a new email or password also changes the login of the branch. When no value differs from the stored one nothing is written.",
+                "description": "Only the attributes present in the body are changed.",
                 "tags": [
                     "Branches"
                 ],
@@ -2918,106 +1724,6 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/branches/{id}/copy-products": {
-            "post": {
-                "description": "Starts a background job that copies the categories and products the branch does not have yet (matched by name and SKU), optionally with their stock. The branch is notified when it is done.",
-                "tags": [
-                    "Branches"
-                ],
-                "summary": "Copy head-office products to a branch",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "branch id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "what to copy",
-                        "name": "request",
-                        "in": "body",
-                        "schema": {
-                            "$ref": "#/definitions/models.CopyProductsRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.JobResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
                         "schema": {
                             "allOf": [
                                 {
@@ -3538,1077 +2244,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/catalog/orders": {
-            "get": {
-                "description": "Orders of the online catalog of the active branch, newest first.",
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "List online orders",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in order number, customer name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "bank_transfer",
-                            "direct"
-                        ],
-                        "type": "string",
-                        "description": "only orders paid this way",
-                        "name": "payment_method",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "unpaid",
-                            "awaiting_confirmation",
-                            "payment_rejected",
-                            "processing",
-                            "shipped",
-                            "delivered",
-                            "completed",
-                            "returned",
-                            "cancelled"
-                        ],
-                        "type": "string",
-                        "description": "only orders with this status",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "orders on or after this date (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "orders on or before this date (YYYY-MM-DD)",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "grand_total"
-                        ],
-                        "type": "string",
-                        "description": "grand_total lists the biggest orders first",
-                        "name": "sort_by",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "created_at",
-                            "order_number",
-                            "customer_name",
-                            "payment_method",
-                            "subtotal",
-                            "shipping_fee",
-                            "grand_total",
-                            "status"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.Order"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "The items are priced at the selling price of products shown in the online store. An order with a payment proof starts awaiting confirmation, any other unpaid; the branch is notified. The number (ORD/YYYYMMDD/NNNN) is generated.",
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "Record an online order",
-                "parameters": [
-                    {
-                        "description": "order",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.OrderRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Order"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/catalog/orders/export": {
-            "get": {
-                "description": "The rows of the list (same filters and sorting, up to 50,000) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "Export online orders",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in order number, customer name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "bank_transfer",
-                            "direct"
-                        ],
-                        "type": "string",
-                        "description": "only orders paid this way",
-                        "name": "payment_method",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "unpaid",
-                            "awaiting_confirmation",
-                            "payment_rejected",
-                            "processing",
-                            "shipped",
-                            "delivered",
-                            "completed",
-                            "returned",
-                            "cancelled"
-                        ],
-                        "type": "string",
-                        "description": "only orders with this status",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "orders on or after this date (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "orders on or before this date (YYYY-MM-DD)",
-                        "name": "end_date",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/catalog/orders/{id}": {
-            "get": {
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "Show an online order",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "order id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Order"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/catalog/orders/{id}/invoice": {
-            "get": {
-                "produces": [
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "Print the invoice of an online order",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "order id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/catalog/orders/{id}/status": {
-            "patch": {
-                "description": "Allowed changes: unpaid → processing, cancelled; awaiting_confirmation → processing, payment_rejected, cancelled; payment_rejected → awaiting_confirmation, cancelled; processing → shipped, completed, cancelled; shipped → delivered, completed, returned; delivered → completed, returned. When the online store uses the physical stock, the stock is taken when the order starts being processed and given back when it is cancelled or returned. Cancelling and rejecting a payment need a reason.",
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "Change the status of an online order",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "order id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "new status",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.OrderStatusRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Order"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/catalog/payment-accounts": {
-            "get": {
-                "description": "Payout accounts of the active branch.",
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "List payout accounts",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in provider, account_name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "bank",
-                            "e_wallet",
-                            "qris"
-                        ],
-                        "type": "string",
-                        "description": "only rows with this type",
-                        "name": "type",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "type",
-                            "provider",
-                            "account_name",
-                            "account_number",
-                            "qris_image_url",
-                            "is_active",
-                            "created_at",
-                            "updated_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.PaymentAccount"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "Create a account",
-                "parameters": [
-                    {
-                        "description": "account",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PaymentAccountRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PaymentAccount"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/catalog/payment-accounts/{id}": {
-            "get": {
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "Get one account",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "account id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PaymentAccount"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was.",
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "Update a account",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "account id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PaymentAccountRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PaymentAccount"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "description": "A account that other records still use cannot be deleted (409).",
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "Delete a account",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "account id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/categories": {
             "get": {
-                "description": "Categories of the active branch.",
+                "description": "Categories of the store.",
                 "tags": [
                     "Categories"
                 ],
@@ -5185,2095 +2823,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/commissions": {
-            "get": {
-                "description": "Commissions of the active branch.",
-                "tags": [
-                    "Commissions"
-                ],
-                "summary": "List commissions",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "name",
-                            "basis",
-                            "type",
-                            "value",
-                            "staff_ids",
-                            "product_ids",
-                            "is_active",
-                            "created_at",
-                            "updated_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.Commission"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "tags": [
-                    "Commissions"
-                ],
-                "summary": "Create a commission rule",
-                "parameters": [
-                    {
-                        "description": "commission rule",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.CommissionRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Commission"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/commissions/{id}": {
-            "get": {
-                "tags": [
-                    "Commissions"
-                ],
-                "summary": "Get one commission rule",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "commission rule id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Commission"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was.",
-                "tags": [
-                    "Commissions"
-                ],
-                "summary": "Update a commission rule",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "commission rule id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.CommissionRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Commission"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "description": "A commission rule that other records still use cannot be deleted (409).",
-                "tags": [
-                    "Commissions"
-                ],
-                "summary": "Delete a commission rule",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "commission rule id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customer-types": {
-            "get": {
-                "description": "Customer types of the active branch.",
-                "tags": [
-                    "Customer types"
-                ],
-                "summary": "List customer types",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "name",
-                            "discount_type",
-                            "discount_value",
-                            "point_multiplier",
-                            "customer_count",
-                            "description",
-                            "created_at",
-                            "updated_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.CustomerType"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "tags": [
-                    "Customer types"
-                ],
-                "summary": "Create a customer type",
-                "parameters": [
-                    {
-                        "description": "customer type",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.CustomerTypeRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.CustomerType"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customer-types/{id}": {
-            "get": {
-                "tags": [
-                    "Customer types"
-                ],
-                "summary": "Get one customer type",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "customer type id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.CustomerType"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was.",
-                "tags": [
-                    "Customer types"
-                ],
-                "summary": "Update a customer type",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "customer type id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.CustomerTypeRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.CustomerType"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "description": "A customer type that other records still use cannot be deleted (409).",
-                "tags": [
-                    "Customer types"
-                ],
-                "summary": "Delete a customer type",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "customer type id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customers": {
-            "get": {
-                "description": "Customers of the active branch.",
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "List customers",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in name, phone, email, code",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only rows with this customer type id",
-                        "name": "customer_type_id",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "name",
-                            "phone",
-                            "email",
-                            "code",
-                            "customer_type_id",
-                            "birth_date",
-                            "points",
-                            "receivable_balance",
-                            "address",
-                            "note",
-                            "customer_type.name",
-                            "created_at",
-                            "updated_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.Customer"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "Create a customer",
-                "parameters": [
-                    {
-                        "description": "customer",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.CustomerRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Customer"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customers/bulk-delete": {
-            "post": {
-                "description": "All or nothing: an unknown id (404) or a customer still in use (409) deletes none.",
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "Delete several customers",
-                "parameters": [
-                    {
-                        "description": "ids to delete",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.BulkDeleteRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.DeletedResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customers/export": {
-            "get": {
-                "description": "The rows of the list (same filters and sorting, up to 50,000) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "Export customers",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in name, phone, email, code",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only rows with this customer type id",
-                        "name": "customer_type_id",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "name",
-                            "phone",
-                            "email",
-                            "code",
-                            "customer_type_id",
-                            "birth_date",
-                            "points",
-                            "receivable_balance",
-                            "address",
-                            "note",
-                            "customer_type.name",
-                            "created_at",
-                            "updated_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customers/import": {
-            "post": {
-                "description": "Upload an .xlsx or .csv file that follows the template. mode=create adds every row; mode=update changes the rows matched by code. Each row is saved on its own, so one bad row does not stop the others.",
-                "consumes": [
-                    "multipart/form-data"
-                ],
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "Import customers",
-                "parameters": [
-                    {
-                        "type": "file",
-                        "description": ".xlsx or .csv file",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    },
-                    {
-                        "enum": [
-                            "create",
-                            "update"
-                        ],
-                        "type": "string",
-                        "default": "create",
-                        "description": "create or update",
-                        "name": "mode",
-                        "in": "formData"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ImportResult"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customers/import-template": {
-            "get": {
-                "description": "An .xlsx file with one column per attribute; a * marks the required ones.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                ],
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "Download the customer import template",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customers/points/import": {
-            "post": {
-                "description": "Upload an .xlsx or .csv file with the columns code and points. mode=add (default) adds the points to each customer, mode=set makes them the balance. A row with an unknown code is reported and skipped.",
-                "consumes": [
-                    "multipart/form-data"
-                ],
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "Import customer points",
-                "parameters": [
-                    {
-                        "type": "file",
-                        "description": ".xlsx or .csv file",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    },
-                    {
-                        "enum": [
-                            "add",
-                            "set"
-                        ],
-                        "type": "string",
-                        "default": "add",
-                        "description": "add or set",
-                        "name": "mode",
-                        "in": "formData"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ImportResult"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customers/qr-codes": {
-            "get": {
-                "description": "A printable PDF with the QR code of each customer (their code, or one derived from their id), as a grid or as cards.",
-                "produces": [
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "Print customer QR cards",
-                "parameters": [
-                    {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "collectionFormat": "multi",
-                        "description": "customer ids (UUID); all customers when empty",
-                        "name": "customer_ids[]",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "grid",
-                            "card"
-                        ],
-                        "type": "string",
-                        "description": "grid (default) or card",
-                        "name": "layout",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customers/{id}": {
-            "get": {
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "Get one customer",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "customer id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Customer"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was.",
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "Update a customer",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "customer id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.CustomerRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Customer"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "description": "A customer that other records still use cannot be deleted (409).",
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "Delete a customer",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "customer id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customers/{id}/point-history": {
-            "get": {
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "List the point history of a customer",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "customer id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.PointEntry"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/customers/{id}/points": {
-            "post": {
-                "description": "Adds or subtracts points and records the change in the point history. The balance never goes below zero.",
-                "tags": [
-                    "Customers"
-                ],
-                "summary": "Adjust the points of a customer",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "customer id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "adjustment",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PointAdjustmentRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PointsResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/dashboard": {
             "get": {
-                "description": "The sales of a day of the active branch next to the day before, the sales per hour, the best sellers, the products low on stock and what needs the owner's attention (store location, subscription, storage).",
+                "description": "The sales of a day of the active branch next to the day before, the sales per hour, the best sellers, the products low on stock and what needs the owner's attention (store location).",
                 "tags": [
                     "Dashboard"
                 ],
@@ -7283,18 +2835,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "day (YYYY-MM-DD); today by default",
                         "name": "date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "count the unpaid part of credit sales as revenue",
-                        "name": "include_unpaid_revenue",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "count the profit of unpaid credit sales",
-                        "name": "include_unpaid_profit",
                         "in": "query"
                     }
                 ],
@@ -7358,7 +2898,7 @@ const docTemplate = `{
         },
         "/discounts": {
             "get": {
-                "description": "Discounts of the active branch.",
+                "description": "Discounts of the store.",
                 "tags": [
                     "Discounts"
                 ],
@@ -7956,21 +3496,9 @@ const docTemplate = `{
                     },
                     {
                         "enum": [
-                            "sale",
-                            "purchase",
-                            "both"
-                        ],
-                        "type": "string",
-                        "description": "only rows with this applies to",
-                        "name": "applies_to",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
                             "name",
                             "amount_type",
                             "amount",
-                            "applies_to",
                             "created_at",
                             "updated_at"
                         ],
@@ -9022,643 +4550,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/help-access": {
-            "get": {
-                "description": "The times Lestari support was allowed to sign in to an account of the store.",
-                "tags": [
-                    "Support access"
-                ],
-                "summary": "List support accesses",
-                "parameters": [
-                    {
-                        "enum": [
-                            "active",
-                            "expired",
-                            "revoked"
-                        ],
-                        "type": "string",
-                        "description": "only rows with this status",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "platform",
-                            "account_email",
-                            "duration_hours",
-                            "description",
-                            "status",
-                            "expires_at",
-                            "created_at",
-                            "updated_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.HelpAccess"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "Only the owner or an administrator. Lets Lestari support sign in to an account of the store for 1, 6, 24 or 72 hours. An access cannot be edited: revoke it and create a new one.",
-                "tags": [
-                    "Support access"
-                ],
-                "summary": "Grant support access",
-                "parameters": [
-                    {
-                        "description": "support access",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.HelpAccessRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.HelpAccess"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/help-access/accounts": {
-            "get": {
-                "tags": [
-                    "Support access"
-                ],
-                "summary": "List the accounts support access can be granted for",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/models.AccountOption"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/help-access/{id}": {
-            "get": {
-                "tags": [
-                    "Support access"
-                ],
-                "summary": "Get one support access",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "support access id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.HelpAccess"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/help-access/{id}/revoke": {
-            "post": {
-                "tags": [
-                    "Support access"
-                ],
-                "summary": "Revoke a support access",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "support access id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.HelpAccess"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/integrations": {
-            "get": {
-                "tags": [
-                    "Integrations"
-                ],
-                "summary": "List integrations",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/models.Integration"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/integrations/{code}/activate": {
-            "post": {
-                "description": "The terms of service must be accepted. Jurnal connects at once; the other partners confirm the connection, which stays pending until then.",
-                "tags": [
-                    "Integrations"
-                ],
-                "summary": "Connect an integration",
-                "parameters": [
-                    {
-                        "enum": [
-                            "dana",
-                            "jurnal",
-                            "qris_dynamic"
-                        ],
-                        "type": "string",
-                        "description": "integration code",
-                        "name": "code",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "consent and settings",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.IntegrationRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.IntegrationState"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/integrations/{code}/deactivate": {
-            "post": {
-                "tags": [
-                    "Integrations"
-                ],
-                "summary": "Disconnect an integration",
-                "parameters": [
-                    {
-                        "enum": [
-                            "dana",
-                            "jurnal",
-                            "qris_dynamic"
-                        ],
-                        "type": "string",
-                        "description": "integration code",
-                        "name": "code",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.IntegrationState"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/inventory/stocks": {
             "get": {
                 "description": "The stock, unit cost and stock value of every product of the active branch that tracks stock.",
@@ -10274,347 +5165,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/loans/applications": {
-            "get": {
-                "tags": [
-                    "Loans"
-                ],
-                "summary": "List loan applications",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/models.LoanApplication"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "Only the owner. The amount and tenor must fit the offer of the lending partner, and the owner must consent to sharing store and sales data with it.",
-                "tags": [
-                    "Loans"
-                ],
-                "summary": "Apply for a loan",
-                "parameters": [
-                    {
-                        "description": "loan application",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.LoanApplicationRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.LoanApplied"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/loans/providers": {
-            "get": {
-                "tags": [
-                    "Loans"
-                ],
-                "summary": "List lending partners",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/models.LoanProvider"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/missions": {
-            "get": {
-                "description": "Tasks that earn premium coins, with the progress of the store.",
-                "tags": [
-                    "Missions"
-                ],
-                "summary": "List missions",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/models.Mission"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/missions/{id}/claim": {
-            "post": {
-                "description": "Adds the reward of a completed mission to the premium coins of the store, once.",
-                "tags": [
-                    "Missions"
-                ],
-                "summary": "Claim the reward of a mission",
-                "parameters": [
-                    {
-                        "enum": [
-                            "add_products",
-                            "first_sale",
-                            "store_location",
-                            "add_staff",
-                            "verify_phone",
-                            "two_factor",
-                            "hundred_sales"
-                        ],
-                        "type": "string",
-                        "description": "mission code",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.MissionClaim"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/notifications": {
             "get": {
                 "description": "The notifications of the active branch and of the whole store, newest first, in the language of the request.",
@@ -10931,415 +5481,6 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/payables": {
-            "get": {
-                "description": "What the branch owes its suppliers, from credit purchases; unpaid first, by due date.",
-                "tags": [
-                    "Debts"
-                ],
-                "summary": "List payables",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in reference number, supplier name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this supplier (UUID)",
-                        "name": "supplier_id",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "unpaid",
-                            "paid"
-                        ],
-                        "type": "string",
-                        "description": "only rows with this status",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "only unpaid rows past their due date",
-                        "name": "overdue",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "reference_number",
-                            "supplier_name",
-                            "transaction_date",
-                            "due_date",
-                            "total_amount",
-                            "paid_amount",
-                            "remaining_amount",
-                            "status"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.Debt"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/payables/export": {
-            "get": {
-                "description": "The rows of the list (same filters and sorting, up to 50,000) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Debts"
-                ],
-                "summary": "Export payables",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in reference number, supplier name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this supplier (UUID)",
-                        "name": "supplier_id",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "unpaid",
-                            "paid"
-                        ],
-                        "type": "string",
-                        "description": "only rows with this status",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "only unpaid rows past their due date",
-                        "name": "overdue",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/payables/{id}": {
-            "get": {
-                "description": "A payable with the payments recorded against it.",
-                "tags": [
-                    "Debts"
-                ],
-                "summary": "Show a payable",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "payable id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Debt"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/payables/{id}/payments": {
-            "post": {
-                "description": "The amount may not exceed what remains. A payable paid in full completes the purchase it came from.",
-                "tags": [
-                    "Debts"
-                ],
-                "summary": "Record a payment of a payable",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "payable id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "payment",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.DebtPaymentRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.DebtPaymentResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
                         "schema": {
                             "allOf": [
                                 {
@@ -11850,1583 +5991,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/plugins": {
-            "get": {
-                "description": "The plugin catalog with prices and the state of the store's subscription to each.",
-                "tags": [
-                    "Plugins"
-                ],
-                "summary": "List plugins",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/models.Plugin"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/plugins/{code}/subscribe": {
-            "post": {
-                "description": "Creates an invoice for a month or a year (ten months' price) of a plugin.",
-                "tags": [
-                    "Plugins"
-                ],
-                "summary": "Subscribe to a plugin",
-                "parameters": [
-                    {
-                        "enum": [
-                            "business",
-                            "ingredients",
-                            "desktop",
-                            "server",
-                            "food_menu",
-                            "attendance"
-                        ],
-                        "type": "string",
-                        "description": "plugin code",
-                        "name": "code",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "period and payment",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PluginSubscriptionRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Invoice"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/plugins/{code}/trial": {
-            "post": {
-                "description": "Seven free days of a plugin, once per plugin.",
-                "tags": [
-                    "Plugins"
-                ],
-                "summary": "Start a plugin trial",
-                "parameters": [
-                    {
-                        "enum": [
-                            "business",
-                            "ingredients",
-                            "desktop",
-                            "server",
-                            "food_menu",
-                            "attendance"
-                        ],
-                        "type": "string",
-                        "description": "plugin code",
-                        "name": "code",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.StorePlugin"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/deposits": {
-            "get": {
-                "description": "The top-ups of the PPOB balance in a date range (today by default). The summary carries the balance and the total of the PPOB sales.",
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "List PPOB deposits",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "from this date (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "to this date (YYYY-MM-DD)",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in reference_id, payment_method",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.PPOBDeposit"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.PPOBSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "Creates a pending deposit of at least Rp 100,000 with payment instructions; the balance cannot exceed Rp 2,000,000. It is credited when the payment arrives.",
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Top up the PPOB balance",
-                "parameters": [
-                    {
-                        "description": "amount and payment",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PPOBDepositRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PPOBDeposit"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/deposits/{id}/cancel": {
-            "post": {
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Cancel a pending deposit",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "deposit id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PPOBDeposit"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/deposits/{id}/payment-proof": {
-            "post": {
-                "consumes": [
-                    "multipart/form-data"
-                ],
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Upload the payment proof of a deposit",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "deposit id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "file",
-                        "description": "proof of the transfer",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PPOBDeposit"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/prices/postpaid": {
-            "get": {
-                "description": "The postpaid products of the PPOB price list of the active branch (bills) with the admin fee the provider and the branch charge.",
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "List postpaid PPOB prices",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in provider, product_code, product_name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only rows with this category",
-                        "name": "category",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "category",
-                            "provider",
-                            "product_code",
-                            "product_name",
-                            "is_active",
-                            "base_admin_fee",
-                            "admin_fee",
-                            "created_at",
-                            "updated_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.PPOBPrice"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/prices/postpaid/export": {
-            "get": {
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Export postpaid PPOB prices",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in provider, product_code, product_name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only rows with this category",
-                        "name": "category",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/prices/postpaid/import": {
-            "post": {
-                "description": "Upload an .xlsx or .csv file that follows the template with mode=update: rows are matched by product_code. New PPOB products come from the provider catalog, so mode=create rejects every row.",
-                "consumes": [
-                    "multipart/form-data"
-                ],
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Import postpaid PPOB prices",
-                "parameters": [
-                    {
-                        "type": "file",
-                        "description": ".xlsx or .csv file",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    },
-                    {
-                        "enum": [
-                            "create",
-                            "update"
-                        ],
-                        "type": "string",
-                        "default": "create",
-                        "description": "create or update",
-                        "name": "mode",
-                        "in": "formData"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ImportResult"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/prices/postpaid/import-template": {
-            "get": {
-                "description": "An .xlsx file with the columns product_code*, is_active and admin_fee*.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                ],
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Download the postpaid PPOB price import template",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/prices/postpaid/{id}": {
-            "put": {
-                "description": "Changes admin_fee or is_active. When no value differs from the stored one nothing is written.",
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Update a postpaid PPOB price",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "price id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PPOBPriceRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PPOBPrice"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/prices/prepaid": {
-            "get": {
-                "description": "The prepaid products of the PPOB price list of the active branch (pulsa, data, tokens, vouchers) with their cost and selling price.",
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "List prepaid PPOB prices",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in provider, product_code, product_name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only rows with this category",
-                        "name": "category",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "category",
-                            "provider",
-                            "product_code",
-                            "product_name",
-                            "is_active",
-                            "base_price",
-                            "selling_price",
-                            "created_at",
-                            "updated_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.PPOBPrice"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/prices/prepaid/export": {
-            "get": {
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Export prepaid PPOB prices",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in provider, product_code, product_name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only rows with this category",
-                        "name": "category",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/prices/prepaid/import": {
-            "post": {
-                "description": "Upload an .xlsx or .csv file that follows the template with mode=update: rows are matched by product_code. New PPOB products come from the provider catalog, so mode=create rejects every row.",
-                "consumes": [
-                    "multipart/form-data"
-                ],
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Import prepaid PPOB prices",
-                "parameters": [
-                    {
-                        "type": "file",
-                        "description": ".xlsx or .csv file",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    },
-                    {
-                        "enum": [
-                            "create",
-                            "update"
-                        ],
-                        "type": "string",
-                        "default": "create",
-                        "description": "create or update",
-                        "name": "mode",
-                        "in": "formData"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ImportResult"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/prices/prepaid/import-template": {
-            "get": {
-                "description": "An .xlsx file with the columns product_code*, is_active and selling_price*.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                ],
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Download the prepaid PPOB price import template",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/prices/prepaid/{id}": {
-            "put": {
-                "description": "Changes selling_price or is_active. The selling price cannot be below the cost. When no value differs from the stored one nothing is written.",
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Update a prepaid PPOB price",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "price id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PPOBPriceRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PPOBPrice"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/ppob/transactions": {
-            "post": {
-                "description": "Used by the cashier app. The cost of the product is charged to the PPOB balance of the branch (402 when it is too low). A postpaid product needs the bill amount.",
-                "tags": [
-                    "PPOB"
-                ],
-                "summary": "Record a PPOB sale",
-                "parameters": [
-                    {
-                        "description": "product and customer",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PPOBSaleRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PPOBTransaction"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/products": {
             "get": {
                 "description": "Products of the active branch.",
@@ -13469,6 +6033,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "boolean",
+                        "description": "true lists what is sold and has stock: products without variants, and each variant of the others",
+                        "name": "sellable",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
                             "image_url",
                             "name",
@@ -13484,7 +6054,6 @@ const docTemplate = `{
                             "discount_type",
                             "discount_value",
                             "wholesale_prices",
-                            "customer_type_prices",
                             "track_stock",
                             "stock",
                             "minimum_stock",
@@ -13494,11 +6063,7 @@ const docTemplate = `{
                             "units",
                             "variants",
                             "ingredients",
-                            "points_earned",
-                            "points_to_redeem",
-                            "show_in_online_store",
                             "description",
-                            "online_description",
                             "category.name",
                             "tax.name",
                             "created_at",
@@ -13714,11 +6279,12 @@ const docTemplate = `{
                     },
                     {
                         "enum": [
+                            "auto",
                             "code128",
                             "qr"
                         ],
                         "type": "string",
-                        "default": "code128",
+                        "default": "auto",
                         "description": "code type",
                         "name": "symbology",
                         "in": "query"
@@ -14021,6 +6587,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "boolean",
+                        "description": "true lists what is sold and has stock: products without variants, and each variant of the others",
+                        "name": "sellable",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
                             "image_url",
                             "name",
@@ -14036,7 +6608,6 @@ const docTemplate = `{
                             "discount_type",
                             "discount_value",
                             "wholesale_prices",
-                            "customer_type_prices",
                             "track_stock",
                             "stock",
                             "minimum_stock",
@@ -14046,11 +6617,7 @@ const docTemplate = `{
                             "units",
                             "variants",
                             "ingredients",
-                            "points_earned",
-                            "points_to_redeem",
-                            "show_in_online_store",
                             "description",
-                            "online_description",
                             "category.name",
                             "tax.name",
                             "created_at",
@@ -14397,7 +6964,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was.",
+                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was. With variants, or with the parent_id of another product, it creates variants: products with their own SKU, barcode, price, cost and stock. variants, when sent, is the whole list: an entry with an id changes that variant, one without adds a variant, and a variant left out is removed unless sales or stock records use it (send is_available false instead). Without a barcode it gets one for use in the shop: an EAN-13 that starts with 200.",
                 "tags": [
                     "Products"
                 ],
@@ -14644,2029 +7211,6 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/promotions": {
-            "get": {
-                "description": "Promotions of the active branch.",
-                "tags": [
-                    "Promotions"
-                ],
-                "summary": "List promotions",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "active",
-                            "scheduled",
-                            "ended"
-                        ],
-                        "type": "string",
-                        "description": "active, scheduled or ended",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "name",
-                            "type",
-                            "start_date",
-                            "end_date",
-                            "start_time",
-                            "end_time",
-                            "days",
-                            "customer_type_ids",
-                            "discount_type",
-                            "discount_value",
-                            "minimum_purchase",
-                            "buy_quantity",
-                            "get_quantity",
-                            "products",
-                            "is_active",
-                            "description",
-                            "created_at",
-                            "updated_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.Promotion"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "tags": [
-                    "Promotions"
-                ],
-                "summary": "Create a promotion",
-                "parameters": [
-                    {
-                        "description": "promotion",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PromotionRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Promotion"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/promotions/{id}": {
-            "get": {
-                "tags": [
-                    "Promotions"
-                ],
-                "summary": "Get one promotion",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "promotion id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Promotion"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was.",
-                "tags": [
-                    "Promotions"
-                ],
-                "summary": "Update a promotion",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "promotion id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PromotionRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Promotion"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "description": "A promotion that other records still use cannot be deleted (409).",
-                "tags": [
-                    "Promotions"
-                ],
-                "summary": "Delete a promotion",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "promotion id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/purchase-returns": {
-            "get": {
-                "description": "Goods returned to suppliers, newest first.",
-                "tags": [
-                    "Purchases"
-                ],
-                "summary": "List purchase returns",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in return number, purchase number",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "returns on or after this date (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "returns on or before this date (YYYY-MM-DD)",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "created_at",
-                            "return_number",
-                            "refund_method",
-                            "refund_amount",
-                            "cashier_name",
-                            "item_count"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.Return"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/purchase-returns/export": {
-            "get": {
-                "description": "The rows of the list (same filters and sorting, up to 50,000) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Purchases"
-                ],
-                "summary": "Export purchase returns",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in return number, purchase number",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "returns on or after this date (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "returns on or before this date (YYYY-MM-DD)",
-                        "name": "end_date",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/purchase-returns/{id}": {
-            "get": {
-                "tags": [
-                    "Purchases"
-                ],
-                "summary": "Show a purchase return",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "return id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Return"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/purchases": {
-            "get": {
-                "description": "Purchases of the active branch, newest first.",
-                "tags": [
-                    "Purchases"
-                ],
-                "summary": "List purchases",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in number, supplier name, invoice number",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this supplier (UUID)",
-                        "name": "supplier_id",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "cash",
-                            "credit"
-                        ],
-                        "type": "string",
-                        "description": "only cash or only credit purchases",
-                        "name": "payment_type",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "purchases on or after this date (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "purchases on or before this date (YYYY-MM-DD)",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "purchase_date",
-                            "receipt_number",
-                            "supplier_name",
-                            "invoice_number",
-                            "payment_type",
-                            "due_date",
-                            "subtotal",
-                            "grand_total",
-                            "paid_amount",
-                            "staff_name",
-                            "status",
-                            "created_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.Purchase"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "description": "The number (PO/YYYYMMDD/NNNN) is generated. The stock of every item comes in at its cost after discount and the purchase price of the product becomes the weighted average. A credit purchase needs a supplier and, unless paid in full, becomes a payable.",
-                "tags": [
-                    "Purchases"
-                ],
-                "summary": "Record a purchase",
-                "parameters": [
-                    {
-                        "description": "purchase",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PurchaseRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Purchase"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/purchases/export": {
-            "get": {
-                "description": "The rows of the list (same filters and sorting, up to 50,000) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Purchases"
-                ],
-                "summary": "Export purchases",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in number, supplier name, invoice number",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this supplier (UUID)",
-                        "name": "supplier_id",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "cash",
-                            "credit"
-                        ],
-                        "type": "string",
-                        "description": "only cash or only credit purchases",
-                        "name": "payment_type",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "purchases on or after this date (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "purchases on or before this date (YYYY-MM-DD)",
-                        "name": "end_date",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/purchases/{id}": {
-            "get": {
-                "tags": [
-                    "Purchases"
-                ],
-                "summary": "Show a purchase",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "purchase id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Purchase"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes sent are changed, and only those that differ are written. Sending items replaces every line: the stock of the old lines is taken back and the new lines are received. The totals and the payable follow.",
-                "tags": [
-                    "Purchases"
-                ],
-                "summary": "Update a purchase",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "purchase id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PurchaseRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Purchase"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "description": "The stock of its items is taken back.",
-                "tags": [
-                    "Purchases"
-                ],
-                "summary": "Delete a purchase",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "purchase id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No Content"
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/purchases/{id}/returns": {
-            "post": {
-                "description": "Every item must be on the purchase, for no more than what was bought and not yet returned; its stock goes out and the refund is worked out from what was paid for it. With refund_method reduce_payable the payable of the purchase is lowered. The number (RB/YYYYMMDD/NNNN) is generated.",
-                "tags": [
-                    "Purchases"
-                ],
-                "summary": "Return items of a purchase",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "purchase id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "items to return",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.ReturnRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Return"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/receivables": {
-            "get": {
-                "description": "What the branch is owed by its customers, from credit sales; unpaid first, by due date.",
-                "tags": [
-                    "Debts"
-                ],
-                "summary": "List receivables",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "search in reference number, customer name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this customer (UUID)",
-                        "name": "customer_id",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "unpaid",
-                            "paid"
-                        ],
-                        "type": "string",
-                        "description": "only rows with this status",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "only unpaid rows past their due date",
-                        "name": "overdue",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "reference_number",
-                            "customer_name",
-                            "transaction_date",
-                            "due_date",
-                            "total_amount",
-                            "paid_amount",
-                            "remaining_amount",
-                            "status"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.Debt"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/receivables/export": {
-            "get": {
-                "description": "The rows of the list (same filters and sorting, up to 50,000) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Debts"
-                ],
-                "summary": "Export receivables",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in reference number, customer name",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this customer (UUID)",
-                        "name": "customer_id",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "unpaid",
-                            "paid"
-                        ],
-                        "type": "string",
-                        "description": "only rows with this status",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "only unpaid rows past their due date",
-                        "name": "overdue",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/receivables/{id}": {
-            "get": {
-                "description": "A receivable with the payments recorded against it.",
-                "tags": [
-                    "Debts"
-                ],
-                "summary": "Show a receivable",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "receivable id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Debt"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/receivables/{id}/payments": {
-            "post": {
-                "description": "The amount may not exceed what remains. A receivable paid in full completes the sale it came from.",
-                "tags": [
-                    "Debts"
-                ],
-                "summary": "Record a payment on a receivable",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "receivable id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "payment",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.DebtPaymentRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.DebtPaymentResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/referrals": {
-            "get": {
-                "description": "The referral code of the store, the stores that registered with it and the rewards earned.",
-                "tags": [
-                    "Referrals"
-                ],
-                "summary": "Get the referral programme",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Referral"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/referrals/code": {
-            "post": {
-                "description": "Only the owner, and only once. The code has 4–16 letters or numbers; without one a code is generated.",
-                "tags": [
-                    "Referrals"
-                ],
-                "summary": "Create the referral code",
-                "parameters": [
-                    {
-                        "description": "code",
-                        "name": "request",
-                        "in": "body",
-                        "schema": {
-                            "$ref": "#/definitions/models.ReferralCodeRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ReferralCode"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/referrals/rewards/transfer-to-coin": {
-            "post": {
-                "tags": [
-                    "Referrals"
-                ],
-                "summary": "Move referral rewards to premium coins",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.RewardTransfer"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
                         "schema": {
                             "allOf": [
                                 {
@@ -17195,7 +7739,7 @@ const docTemplate = `{
         },
         "/reports/cash-flow": {
             "get": {
-                "description": "Every movement of money in the period: sales, purchases, debt payments, cash entries and refunds.",
+                "description": "Every movement of money in the period: sales, cash entries and refunds.",
                 "tags": [
                     "Reports"
                 ],
@@ -17366,490 +7910,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "only income or only expense",
                         "name": "type",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/customer-points": {
-            "get": {
-                "description": "The points every customer earned and redeemed in the period.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Points by customer",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this customer (UUID)",
-                        "name": "customer_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.CustomerPointsRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.CustomerPointsSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/customer-points/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: points by customer",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this customer (UUID)",
-                        "name": "customer_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/customer-points/{customer_id}": {
-            "get": {
-                "description": "Up to 500 sales of the period on which the customer earned or redeemed points; the last year when no start_date is given.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "List the point sales of a customer",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "customer id (UUID)",
-                        "name": "customer_id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ReportSales"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/daily-purchases": {
-            "get": {
-                "description": "The purchases of every day with a purchase in the period.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Purchases per day",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.DailyPurchasesRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.DailyPurchasesSummary"
-                                                        },
-                                                        "totals": {
-                                                            "$ref": "#/definitions/models.DailyPurchasesSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/daily-purchases/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file; a totals row closes it.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: purchases per day",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
                         "in": "query"
                     },
                     {
@@ -18091,7 +8151,7 @@ const docTemplate = `{
         },
         "/reports/daily-sales/rebuild": {
             "post": {
-                "description": "Starts a background job. The daily totals are worked out from the transactions on every read, so the job only confirms the period; poll GET /jobs/{id}.",
+                "description": "Starts a background job. The daily totals are worked out from the transactions on every read, so the job only confirms the period.",
                 "tags": [
                     "Reports"
                 ],
@@ -18198,458 +8258,6 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/fees/mdr": {
-            "get": {
-                "description": "What the payment providers charged on the sales of the period.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "MDR fees",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this cashier (UUID)",
-                        "name": "cashier_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only sales paid with this method",
-                        "name": "payment_method",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.MDRFeeRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.FeeSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/fees/mdr/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: mDR fees",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this cashier (UUID)",
-                        "name": "cashier_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only sales paid with this method",
-                        "name": "payment_method",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/fees/purchases": {
-            "get": {
-                "description": "The fees of every purchase of the period.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Fees paid on purchases",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only recorded by this staff member (UUID)",
-                        "name": "staff_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.FeeRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.FeeSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/fees/purchases/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: fees paid on purchases",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only recorded by this staff member (UUID)",
-                        "name": "staff_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
                         "schema": {
                             "allOf": [
                                 {
@@ -18901,793 +8509,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/reports/point-earnings": {
-            "get": {
-                "description": "The products sold with points earned in the period.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Point-earning sales by product",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.PointEarningsRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.PointEarningsSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/point-earnings/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: point-earning sales by product",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/point-earnings/{product_id}": {
-            "get": {
-                "description": "Up to 500 sales of the period; the last year when no start_date is given.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "List the sales that earned points on a product",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "product id (UUID)",
-                        "name": "product_id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ReportSales"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/point-redemptions": {
-            "get": {
-                "description": "The products sold with points redeemed in the period.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Point redemptions by product",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.PointRedemptionsRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.PointRedemptionsSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/point-redemptions/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: point redemptions by product",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/point-redemptions/{product_id}": {
-            "get": {
-                "description": "Up to 500 sales of the period; the last year when no start_date is given.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "List the sales that redeemed points on a product",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "product id (UUID)",
-                        "name": "product_id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ReportSales"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/ppob": {
-            "get": {
-                "description": "The top-ups and bill payments of the period; the summary counts successful ones.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "PPOB sales",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this cashier (UUID)",
-                        "name": "cashier_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only rows with this status",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.PPOBReportRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.PPOBReportSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/ppob/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: pPOB sales",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this cashier (UUID)",
-                        "name": "cashier_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only rows with this status",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/reports/profit-loss": {
             "get": {
-                "description": "Sales, cost of goods, other income and expenses of every day of the period. Unpaid credit sales count only with include_unpaid.",
+                "description": "Sales, cost of goods, other income and expenses of every day of the period.",
                 "tags": [
                     "Reports"
                 ],
@@ -19703,12 +8527,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "last day of the period (YYYY-MM-DD); today by default",
                         "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "count unpaid credit sales too",
-                        "name": "include_unpaid",
                         "in": "query"
                     }
                 ],
@@ -19826,828 +8644,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "last day of the period (YYYY-MM-DD); today by default",
                         "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "boolean",
-                        "description": "count unpaid credit sales too",
-                        "name": "include_unpaid",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/promotions/products": {
-            "get": {
-                "description": "The products sold with a promotion in the period.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Products sold on promotion",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this promotion (UUID)",
-                        "name": "promotion_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.PromotionProductsRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.PromotionProductsSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/promotions/products/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: products sold on promotion",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this promotion (UUID)",
-                        "name": "promotion_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/promotions/products/{product_id}": {
-            "get": {
-                "description": "Up to 500 sales of the period that sold the product on a promotion; the last year when no start_date is given.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "List the promotion sales of a product",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "product id (UUID)",
-                        "name": "product_id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ReportSales"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/promotions/transactions": {
-            "get": {
-                "description": "How often every promotion was used in the period and what it gave away.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Sales per promotion",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.PromotionTransactionsRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.PromotionTransactionsSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/promotions/transactions/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: sales per promotion",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/promotions/transactions/{promotion_id}": {
-            "get": {
-                "description": "Up to 500 sales of the period that used the promotion; the last year when no start_date is given.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "List the sales of a promotion",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "promotion id (UUID)",
-                        "name": "promotion_id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ReportSales"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/purchase-transactions": {
-            "get": {
-                "description": "Every purchase of the period.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Purchase transactions",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "cash",
-                            "credit"
-                        ],
-                        "type": "string",
-                        "description": "only cash or only credit",
-                        "name": "payment_type",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only recorded by this staff member (UUID)",
-                        "name": "staff_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this supplier (UUID)",
-                        "name": "supplier_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.PurchaseTransactionsRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.PurchaseTransactionsSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/purchase-transactions/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: purchase transactions",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "cash",
-                            "credit"
-                        ],
-                        "type": "string",
-                        "description": "only cash or only credit",
-                        "name": "payment_type",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only recorded by this staff member (UUID)",
-                        "name": "staff_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this supplier (UUID)",
-                        "name": "supplier_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search text",
-                        "name": "q",
                         "in": "query"
                     }
                 ],
@@ -20895,7 +8891,7 @@ const docTemplate = `{
         },
         "/reports/sales-by-product": {
             "get": {
-                "description": "What every product sold in the period.",
+                "description": "What every product sold in the period: a row per variant, or per product with group_by=product.",
                 "tags": [
                     "Reports"
                 ],
@@ -20917,6 +8913,15 @@ const docTemplate = `{
                         "type": "string",
                         "description": "only this category (UUID)",
                         "name": "category_id",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "product"
+                        ],
+                        "type": "string",
+                        "description": "product adds the variants of a product up",
+                        "name": "group_by",
                         "in": "query"
                     },
                     {
@@ -21058,6 +9063,15 @@ const docTemplate = `{
                         "type": "string",
                         "description": "only this category (UUID)",
                         "name": "category_id",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "product"
+                        ],
+                        "type": "string",
+                        "description": "product adds the variants of a product up",
+                        "name": "group_by",
                         "in": "query"
                     },
                     {
@@ -21208,16 +9222,6 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
-                        "enum": [
-                            "cash",
-                            "credit"
-                        ],
-                        "type": "string",
-                        "description": "only cash or only credit",
-                        "name": "payment_type",
-                        "in": "query"
-                    },
-                    {
                         "type": "string",
                         "description": "only this cashier (UUID)",
                         "name": "cashier_id",
@@ -21362,16 +9366,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "only sales paid with this method",
                         "name": "payment_method",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "cash",
-                            "credit"
-                        ],
-                        "type": "string",
-                        "description": "only cash or only credit",
-                        "name": "payment_type",
                         "in": "query"
                     },
                     {
@@ -21652,7 +9646,7 @@ const docTemplate = `{
         },
         "/reports/shifts/{id}": {
             "get": {
-                "description": "A shift with its cash movements and its sales per payment method.",
+                "description": "A shift with its counted notes and coins, its expenses and its sales per payment method.",
                 "tags": [
                     "Reports"
                 ],
@@ -21925,7 +9919,7 @@ const docTemplate = `{
         },
         "/reports/stock-transfers/confirmations": {
             "get": {
-                "description": "The transfers of the period that the receiving branch has to confirm (business plugin).",
+                "description": "The transfers of the period that the receiving branch has to confirm.",
                 "tags": [
                     "Reports"
                 ],
@@ -22326,291 +10320,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/reports/store-ratings": {
-            "get": {
-                "description": "The reviews customers left in the period; the summary covers every rating of the period.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Store ratings",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 5,
-                        "minimum": 1,
-                        "type": "integer",
-                        "description": "only reviews with this rating",
-                        "name": "rating",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.StoreRatingRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.StoreRatingSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/store-ratings/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: store ratings",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 5,
-                        "minimum": 1,
-                        "type": "integer",
-                        "description": "only reviews with this rating",
-                        "name": "rating",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/store-ratings/{id}": {
-            "get": {
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Show a store rating",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "rating id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.StoreRatingRow"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/reports/taxes": {
             "get": {
                 "description": "The tax collected per day and tax.",
@@ -22807,216 +10516,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/reports/visitors": {
-            "get": {
-                "description": "How many sales were made per hour of the day, weekday, date or month.",
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Visitors per period",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "hour",
-                            "weekday",
-                            "date",
-                            "month"
-                        ],
-                        "type": "string",
-                        "default": "hour",
-                        "description": "period of a row",
-                        "name": "group_by",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.VisitorsRow"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.VisitorsSummary"
-                                                        },
-                                                        "totals": {
-                                                            "$ref": "#/definitions/models.VisitorsSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/reports/visitors/export": {
-            "get": {
-                "description": "Every row of the report (same filters) as a file; a totals row closes it.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Reports"
-                ],
-                "summary": "Export: visitors per period",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "first day of the period (YYYY-MM-DD); today by default",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "last day of the period (YYYY-MM-DD); today by default",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "hour",
-                            "weekday",
-                            "date",
-                            "month"
-                        ],
-                        "type": "string",
-                        "default": "hour",
-                        "description": "period of a row",
-                        "name": "group_by",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/sales": {
             "get": {
                 "description": "Sales of the active branch, newest first.",
@@ -23027,7 +10526,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "search in receipt number, customer name, label",
+                        "description": "search in receipt number, label",
                         "name": "q",
                         "in": "query"
                     },
@@ -23035,12 +10534,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "only this cashier (UUID)",
                         "name": "cashier_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this customer (UUID)",
-                        "name": "customer_id",
                         "in": "query"
                     },
                     {
@@ -23056,26 +10549,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "only sales paid with this method",
                         "name": "payment_method",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "cash",
-                            "credit"
-                        ],
-                        "type": "string",
-                        "description": "only cash or only credit sales",
-                        "name": "payment_type",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "completed",
-                            "unpaid"
-                        ],
-                        "type": "string",
-                        "description": "only sales with this status",
-                        "name": "status",
                         "in": "query"
                     },
                     {
@@ -23095,17 +10568,13 @@ const docTemplate = `{
                             "created_at",
                             "receipt_number",
                             "cashier_name",
-                            "customer_name",
                             "payment_method",
-                            "payment_type",
                             "subtotal",
                             "discount_total",
                             "tax_total",
                             "grand_total",
                             "paid_amount",
-                            "profit",
-                            "status",
-                            "due_date"
+                            "profit"
                         ],
                         "type": "string",
                         "description": "sort field",
@@ -23194,7 +10663,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Used by cashier apps. The price of every line follows the product (variant, wholesale tier, customer-type price) unless unit_price is sent; product and customer-type discounts, running promotions, redeemed points, the service charge, the tax (tax_id or the default tax of the branch), fees and rounding are applied, the stock is taken (ingredients for a recipe), points are earned and a credit sale that is not paid in full becomes a receivable.",
+                "description": "Used by cashier apps. The price of every line follows the product (variant, wholesale tier) unless unit_price is sent; the discount of the product and of the sale, the service charge, the tax (tax_id or the default tax of the branch), fees and rounding are applied and the stock is taken (ingredients for a recipe). Sales are paid in full.",
                 "tags": [
                     "Sales"
                 ],
@@ -23580,7 +11049,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "search in receipt number, customer name, label",
+                        "description": "search in receipt number, label",
                         "name": "q",
                         "in": "query"
                     },
@@ -23592,34 +11061,8 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only this customer (UUID)",
-                        "name": "customer_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
                         "description": "only sales paid with this method",
                         "name": "payment_method",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "cash",
-                            "credit"
-                        ],
-                        "type": "string",
-                        "description": "only cash or only credit sales",
-                        "name": "payment_type",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "completed",
-                            "unpaid"
-                        ],
-                        "type": "string",
-                        "description": "only sales with this status",
-                        "name": "status",
                         "in": "query"
                     },
                     {
@@ -23736,7 +11179,7 @@ const docTemplate = `{
                 }
             },
             "delete": {
-                "description": "Voids the sale: the stock and the points go back and the deletion is written to the activity log. Cashiers cannot delete sales.",
+                "description": "Voids the sale: the stock goes back and the deletion is written to the activity log. Cashiers cannot delete sales.",
                 "tags": [
                     "Sales"
                 ],
@@ -23813,7 +11256,7 @@ const docTemplate = `{
         },
         "/sales/{id}/delivery-note": {
             "get": {
-                "description": "An A4 PDF listing the items to deliver, with the customer's address and signature lines.",
+                "description": "An A4 PDF listing the items to deliver, with room for the address and signature lines.",
                 "produces": [
                     "application/pdf"
                 ],
@@ -24005,145 +11448,6 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/catalog": {
-            "get": {
-                "description": "How online orders are paid and delivered.",
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "Show the online catalog settings",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.CatalogSetting"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes sent are changed. Cashiers cannot change settings.",
-                "tags": [
-                    "Online catalog"
-                ],
-                "summary": "Update the online catalog settings",
-                "parameters": [
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.CatalogSetting"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.CatalogSetting"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
                         "schema": {
                             "allOf": [
                                 {
@@ -24457,748 +11761,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/settings/link-page": {
-            "get": {
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Get the settings of the link page",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.LinkPageSetting"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes present in the body are changed; null clears an optional one. When no value differs from the stored one nothing is written. Cashiers cannot change settings. The username must be free.",
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Update the settings of the link page",
-                "parameters": [
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.LinkPageSetting"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.LinkPageSetting"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/link-page/username-availability": {
-            "get": {
-                "description": "Available means well-formed (3–40 lowercase letters, numbers or dashes) and not used by another branch.",
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Check a link-page username",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "username to check",
-                        "name": "username",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.AvailabilityResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/link-page/visitors": {
-            "get": {
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "List the visits of the link page",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.LinkPageVisit"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/online-store": {
-            "get": {
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Get the settings of the online store",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.OnlineStoreSetting"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes present in the body are changed; null clears an optional one. When no value differs from the stored one nothing is written. Cashiers cannot change settings. The subdomain must be free.",
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Update the settings of the online store",
-                "parameters": [
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.OnlineStoreSetting"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.OnlineStoreSetting"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/points": {
-            "get": {
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Get the settings of loyalty points",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PointsSetting"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes present in the body are changed; null clears an optional one. When no value differs from the stored one nothing is written. Cashiers cannot change settings. Needs the business plugin.",
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Update the settings of loyalty points",
-                "parameters": [
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PointsSetting"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PointsSetting"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/qr-order": {
-            "get": {
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Get the settings of QR ordering",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.QROrderSetting"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes present in the body are changed; null clears an optional one. When no value differs from the stored one nothing is written. Cashiers cannot change settings.",
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Update the settings of QR ordering",
-                "parameters": [
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.QROrderSetting"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.QROrderSetting"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/qr-order/menu-book": {
-            "get": {
-                "description": "A printable PDF of the products shown online, grouped by category (the categories chosen in the QR ordering settings, or all).",
-                "produces": [
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Download the menu book",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/settings/receipt": {
             "get": {
                 "tags": [
@@ -25339,7 +11901,7 @@ const docTemplate = `{
         },
         "/settings/reset-data": {
             "post": {
-                "description": "Deletes the chosen kinds of data of the active branch in a background job, after the owner confirms with the code of POST /settings/reset-data/otp. Dated data (sales, purchases, shifts, online orders) can be limited to a year or a month. This cannot be undone.",
+                "description": "Deletes the chosen kinds of data of the active branch in a background job, after the owner confirms with the code of POST /settings/reset-data/otp. Dated data (sales, shifts) can be limited to a year or a month. This cannot be undone.",
                 "tags": [
                     "Settings"
                 ],
@@ -25433,21 +11995,11 @@ const docTemplate = `{
         },
         "/settings/reset-data/otp": {
             "post": {
-                "description": "Only the owner can reset data. The code goes to the owner's email, or to their phone by WhatsApp when asked and a number is on file.",
+                "description": "Only the owner can reset data. The code goes to the owner's email.",
                 "tags": [
                     "Settings"
                 ],
                 "summary": "Send the data-reset code",
-                "parameters": [
-                    {
-                        "description": "where to send the code",
-                        "name": "request",
-                        "in": "body",
-                        "schema": {
-                            "$ref": "#/definitions/models.ResetOTPRequest"
-                        }
-                    }
-                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -25520,6 +12072,24 @@ const docTemplate = `{
                                 }
                             ]
                         }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
                     }
                 }
             }
@@ -25570,7 +12140,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Only the attributes present in the body are changed; null clears an optional one. When no value differs from the stored one nothing is written. Cashiers cannot change settings. Needs the business plugin.",
+                "description": "Only the attributes present in the body are changed; null clears an optional one. When no value differs from the stored one nothing is written. Cashiers cannot change settings.",
                 "tags": [
                     "Settings"
                 ],
@@ -25607,24 +12177,6 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
                         "schema": {
                             "allOf": [
                                 {
@@ -25726,7 +12278,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Only the attributes present in the body are changed; null clears an optional one. When no value differs from the stored one nothing is written. Cashiers cannot change settings. Needs the business plugin.",
+                "description": "Only the attributes present in the body are changed; null clears an optional one. When no value differs from the stored one nothing is written. Cashiers cannot change settings.",
                 "tags": [
                     "Settings"
                 ],
@@ -25779,166 +12331,8 @@ const docTemplate = `{
                             ]
                         }
                     },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
                     "403": {
                         "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/storage": {
-            "get": {
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Get storage usage",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Storage"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/storage/purchases": {
-            "post": {
-                "description": "Adds a storage package for 30 days, paid with premium coins (402 when the balance is too low).",
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Buy storage",
-                "parameters": [
-                    {
-                        "description": "package",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.StoragePurchaseRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.StoragePurchase"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
                         "schema": {
                             "allOf": [
                                 {
@@ -26114,47 +12508,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/settings/store/qr-code": {
-            "get": {
-                "description": "A PNG that opens the link page of the branch, or its online store, or its public page.",
-                "produces": [
-                    "image/png"
-                ],
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Download the store QR code",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/shifts": {
             "post": {
-                "description": "Used by cashier apps. A cash drawer has one open shift at a time.",
+                "description": "Used by cashier apps. The notes and coins must add up to the opening cash. A cash drawer has one open shift at a time.",
                 "tags": [
                     "Sales"
                 ],
@@ -26248,7 +12604,7 @@ const docTemplate = `{
         },
         "/shifts/{id}/close": {
             "post": {
-                "description": "Used by cashier apps: records the counted cash and the cash put in and taken out, and answers the shift with its expected cash and its sales per payment method.",
+                "description": "Used by cashier apps: records the counted cash. The notes and coins must add up to it, and when it is not the expected cash (opening cash + cash sales - cash refunds - expenses) the reason is required. Answers the shift with its totals and its sales per payment method.",
                 "tags": [
                     "Sales"
                 ],
@@ -26308,6 +12664,260 @@ const docTemplate = `{
                             ]
                         }
                     },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/shifts/{id}/expenses": {
+            "post": {
+                "description": "Used by cashier apps: something paid with cash from the drawer. It is taken from the expected cash, and also appears among the finance entries, in the cash flow and in profit and loss. Answers the shift with its totals.",
+                "tags": [
+                    "Sales"
+                ],
+                "summary": "Record a shift expense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "shift id (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "amount and description",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.ShiftExpenseRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.Shift"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/shifts/{id}/expenses/{expense_id}": {
+            "delete": {
+                "description": "Used by cashier apps. Only while the shift is open. Answers the shift with its totals.",
+                "tags": [
+                    "Sales"
+                ],
+                "summary": "Delete a shift expense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "shift id (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "expense id (UUID)",
+                        "name": "expense_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.Shift"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
                     "409": {
                         "description": "Conflict",
                         "schema": {
@@ -26345,8 +12955,6 @@ const docTemplate = `{
                     },
                     {
                         "enum": [
-                            "administrator",
-                            "manager",
                             "cashier"
                         ],
                         "type": "string",
@@ -26472,7 +13080,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Only the owner or an administrator. The account starts as invited with the default access rights of its role, in the active branch unless another is named. The password travels base64-encoded.",
+                "description": "Adds a cashier. The account starts as invited, in the active branch unless another is named. The password travels base64-encoded.",
                 "tags": [
                     "Staff"
                 ],
@@ -26545,528 +13153,6 @@ const docTemplate = `{
                     },
                     "422": {
                         "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/staff-attendances": {
-            "get": {
-                "description": "The attendance of the active branch in a date range (today by default), with totals in the summary. Needs the attendance plugin.",
-                "tags": [
-                    "Attendance"
-                ],
-                "summary": "List staff attendance",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "from this date (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "to this date (YYYY-MM-DD)",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this staff member (UUID)",
-                        "name": "staff_id",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 50,
-                        "description": "rows per page",
-                        "name": "per_page",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.Attendance"
-                                                            }
-                                                        },
-                                                        "summary": {
-                                                            "$ref": "#/definitions/models.AttendanceSummary"
-                                                        }
-                                                    }
-                                                }
-                                            ]
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/staff-attendances/clock-in": {
-            "post": {
-                "description": "Used by the cashier app: starts the working day of the signed-in staff member. More than ten minutes after shift_start counts as late.",
-                "tags": [
-                    "Attendance"
-                ],
-                "summary": "Clock in",
-                "parameters": [
-                    {
-                        "description": "shift start, photo and location",
-                        "name": "request",
-                        "in": "body",
-                        "schema": {
-                            "$ref": "#/definitions/models.ClockInRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Clocking"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/staff-attendances/clock-out": {
-            "post": {
-                "description": "Used by the cashier app: ends the open working day of the signed-in staff member.",
-                "tags": [
-                    "Attendance"
-                ],
-                "summary": "Clock out",
-                "parameters": [
-                    {
-                        "description": "photo",
-                        "name": "request",
-                        "in": "body",
-                        "schema": {
-                            "$ref": "#/definitions/models.ClockOutRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Clocking"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/staff-attendances/export": {
-            "get": {
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Attendance"
-                ],
-                "summary": "Export staff attendance",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "from this date (YYYY-MM-DD)",
-                        "name": "start_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "to this date (YYYY-MM-DD)",
-                        "name": "end_date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "only this staff member (UUID)",
-                        "name": "staff_id",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/staff-attendances/{id}": {
-            "get": {
-                "tags": [
-                    "Attendance"
-                ],
-                "summary": "Get one attendance",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "attendance id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Attendance"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "402": {
-                        "description": "Payment Required",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/staff/billing-estimate": {
-            "get": {
-                "description": "Two staff accounts are included; each one more costs Rp 15,000 a month.",
-                "tags": [
-                    "Staff"
-                ],
-                "summary": "Estimate the cost of staff accounts",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "accounts about to be added",
-                        "name": "additional_staff",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.StaffBillingEstimate"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
                         "schema": {
                             "allOf": [
                                 {
@@ -27289,7 +13375,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Only the owner or an administrator. Only the attributes present in the body are changed. A new role gives its default access rights to a staff member who has none, or to anyone with reset_permissions.",
+                "description": "Only the attributes present in the body are changed.",
                 "tags": [
                     "Staff"
                 ],
@@ -27406,7 +13492,7 @@ const docTemplate = `{
                 }
             },
             "delete": {
-                "description": "Only the owner or an administrator, and not their own account. The sessions of the staff member end.",
+                "description": "Not your own account. The sessions of the staff member end.",
                 "tags": [
                     "Staff"
                 ],
@@ -27584,198 +13670,9 @@ const docTemplate = `{
                 }
             }
         },
-        "/staff/{id}/permissions": {
-            "get": {
-                "tags": [
-                    "Staff"
-                ],
-                "summary": "Get the access rights of a staff member",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "staff id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.StaffPermissions"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the owner or an administrator.",
-                "tags": [
-                    "Staff"
-                ],
-                "summary": "Replace the access rights of a staff member",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "staff id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "access rights",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PermissionsRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.StaffPermissions"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/staff/{id}/resend-invitation": {
             "post": {
+                "description": "Queues the email with the invitation; when sending fails it is tried again for about five minutes.",
                 "tags": [
                     "Staff"
                 ],
@@ -29469,137 +15366,18 @@ const docTemplate = `{
                 }
             }
         },
-        "/store-ratings": {
-            "post": {
-                "description": "Feedback of a customer, collected by the cashier app or the link on a receipt.",
-                "tags": [
-                    "Store ratings"
-                ],
-                "summary": "Record a store rating",
-                "parameters": [
-                    {
-                        "description": "rating",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.StoreRatingRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.StoreRating"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/suppliers": {
+        "/sync": {
             "get": {
-                "description": "Suppliers of the active branch.",
+                "description": "Products with their prices and stock in the active branch, categories, taxes, discounts, sales fees, payment methods, cash drawers and settings. The first download, without since, holds every product; later ones only the products changed or deleted since then, while the short lists and the settings always come whole. Cost prices are never included. Upload first, then download, so the stock counts the sales of the phone.",
                 "tags": [
-                    "Suppliers"
+                    "Sync"
                 ],
-                "summary": "List suppliers",
+                "summary": "Download what the cashier app needs offline",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "search in name, contact_person, phone, email, code",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "name",
-                            "contact_person",
-                            "phone",
-                            "email",
-                            "code",
-                            "payable_balance",
-                            "address",
-                            "created_at",
-                            "updated_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 1,
-                        "description": "page, from 1",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "maximum": 1000,
-                        "type": "integer",
-                        "default": 25,
-                        "description": "rows per page",
-                        "name": "per_page",
+                        "description": "synced_at of the last download (ISO 8601)",
+                        "name": "since",
                         "in": "query"
                     }
                 ],
@@ -29615,22 +15393,7 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/definitions/helper.Pagination"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "rows": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "$ref": "#/definitions/models.Supplier"
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            ]
+                                            "$ref": "#/definitions/models.SyncDownload"
                                         }
                                     }
                                 }
@@ -29639,595 +15402,6 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "tags": [
-                    "Suppliers"
-                ],
-                "summary": "Create a supplier",
-                "parameters": [
-                    {
-                        "description": "supplier",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.SupplierRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Supplier"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/suppliers/bulk-delete": {
-            "post": {
-                "description": "All or nothing: an unknown id (404) or a supplier still in use (409) deletes none.",
-                "tags": [
-                    "Suppliers"
-                ],
-                "summary": "Delete several suppliers",
-                "parameters": [
-                    {
-                        "description": "ids to delete",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.BulkDeleteRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.DeletedResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/suppliers/export": {
-            "get": {
-                "description": "The rows of the list (same filters and sorting, up to 50,000) as a file.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "text/csv",
-                    "application/pdf"
-                ],
-                "tags": [
-                    "Suppliers"
-                ],
-                "summary": "Export suppliers",
-                "parameters": [
-                    {
-                        "enum": [
-                            "xlsx",
-                            "csv",
-                            "pdf"
-                        ],
-                        "type": "string",
-                        "default": "xlsx",
-                        "description": "file format",
-                        "name": "format",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "search in name, contact_person, phone, email, code",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "name",
-                            "contact_person",
-                            "phone",
-                            "email",
-                            "code",
-                            "payable_balance",
-                            "address",
-                            "created_at",
-                            "updated_at"
-                        ],
-                        "type": "string",
-                        "description": "sort field",
-                        "name": "sort",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "asc",
-                            "desc"
-                        ],
-                        "type": "string",
-                        "default": "asc",
-                        "description": "sort direction",
-                        "name": "order",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/suppliers/import": {
-            "post": {
-                "description": "Upload an .xlsx or .csv file that follows the template. mode=create adds every row; mode=update changes the rows matched by code. Each row is saved on its own, so one bad row does not stop the others.",
-                "consumes": [
-                    "multipart/form-data"
-                ],
-                "tags": [
-                    "Suppliers"
-                ],
-                "summary": "Import suppliers",
-                "parameters": [
-                    {
-                        "type": "file",
-                        "description": ".xlsx or .csv file",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    },
-                    {
-                        "enum": [
-                            "create",
-                            "update"
-                        ],
-                        "type": "string",
-                        "default": "create",
-                        "description": "create or update",
-                        "name": "mode",
-                        "in": "formData"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.ImportResult"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/suppliers/import-template": {
-            "get": {
-                "description": "An .xlsx file with one column per attribute; a * marks the required ones.",
-                "produces": [
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                ],
-                "tags": [
-                    "Suppliers"
-                ],
-                "summary": "Download the supplier import template",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/suppliers/{id}": {
-            "get": {
-                "tags": [
-                    "Suppliers"
-                ],
-                "summary": "Get one supplier",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "supplier id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Supplier"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "put": {
-                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was.",
-                "tags": [
-                    "Suppliers"
-                ],
-                "summary": "Update a supplier",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "supplier id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "attributes to change",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.SupplierRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.Supplier"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
                         "schema": {
                             "allOf": [
                                 {
@@ -30264,24 +15438,59 @@ const docTemplate = `{
                     }
                 }
             },
-            "delete": {
-                "description": "A supplier that other records still use cannot be deleted (409).",
+            "post": {
+                "description": "Shifts, sales and returns, at most 500 records at a time. Every record carries an id made on the phone (UUID v7), so sending it again answers \"duplicate\" and stores nothing. Each record is saved on its own: a failed one says why and does not stop the others. A sale is stored with the amounts of its receipt, which must add up, and is accepted even when the stock does not cover it; the store is then notified. A shift is sent when it opens, and again with all its expenses when they change and when it closes.",
                 "tags": [
-                    "Suppliers"
+                    "Sync"
                 ],
-                "summary": "Delete a supplier",
+                "summary": "Upload what the cashier app recorded offline",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "supplier id (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
+                        "description": "records of the phone",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.SyncUpload"
+                        }
                     }
                 ],
                 "responses": {
-                    "204": {
-                        "description": "No Content"
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.SyncUploadResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
                     },
                     "401": {
                         "description": "Unauthorized",
@@ -30301,26 +15510,8 @@ const docTemplate = `{
                             ]
                         }
                     },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
+                    "422": {
+                        "description": "Unprocessable Entity",
                         "schema": {
                             "allOf": [
                                 {
@@ -30342,7 +15533,7 @@ const docTemplate = `{
         },
         "/taxes": {
             "get": {
-                "description": "Taxes of the active branch.",
+                "description": "Taxes of the store.",
                 "tags": [
                     "Taxes"
                 ],
@@ -31006,71 +16197,6 @@ const docTemplate = `{
                     }
                 }
             }
-        },
-        "/webhooks/payments": {
-            "post": {
-                "description": "Called by the payment provider when an invoice or a PPOB deposit is paid. The body is signed: X-Signature is the hex HMAC-SHA256 of the raw body with the webhook secret.",
-                "tags": [
-                    "Billing"
-                ],
-                "summary": "Receive a payment callback",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "hex HMAC-SHA256 of the body",
-                        "name": "X-Signature",
-                        "in": "header",
-                        "required": true
-                    },
-                    {
-                        "description": "payment",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PaymentWebhookRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.HandledResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
         }
     },
     "definitions": {
@@ -31187,40 +16313,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.Account": {
-            "type": "object",
-            "properties": {
-                "email": {
-                    "type": "string",
-                    "example": "demo@lestari.id"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
-                }
-            }
-        },
-        "models.AccountOption": {
-            "type": "object",
-            "properties": {
-                "email": {
-                    "type": "string",
-                    "example": "demo@lestari.id"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
-                },
-                "label": {
-                    "type": "string",
-                    "example": "Owner (demo@lestari.id)"
-                },
-                "role": {
-                    "type": "string",
-                    "example": "owner"
-                }
-            }
-        },
         "models.Activity": {
             "type": "object",
             "properties": {
@@ -31250,104 +16342,12 @@ const docTemplate = `{
                 }
             }
         },
-        "models.Attendance": {
-            "type": "object",
-            "properties": {
-                "clock_in_at": {
-                    "type": "string",
-                    "example": "2026-11-08T08:02:00+07:00"
-                },
-                "clock_in_photo_url": {
-                    "type": "string",
-                    "example": "/uploads/in.jpg"
-                },
-                "clock_out_at": {
-                    "type": "string",
-                    "example": "2026-11-08T16:05:00+07:00"
-                },
-                "clock_out_photo_url": {
-                    "type": "string",
-                    "example": "/uploads/out.jpg"
-                },
-                "date": {
-                    "type": "string",
-                    "example": "2026-11-08"
-                },
-                "hours": {
-                    "type": "number",
-                    "example": 8.05
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "location": {
-                    "type": "string",
-                    "example": "2.3333,99.0667"
-                },
-                "note": {
-                    "type": "string",
-                    "example": "Opening shift"
-                },
-                "staff_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
-                },
-                "staff_name": {
-                    "type": "string",
-                    "example": "Vina Pazary"
-                },
-                "status": {
-                    "description": "late when the staff member clocked in more than ten minutes after the start of their shift",
-                    "type": "string",
-                    "enum": [
-                        "present",
-                        "late"
-                    ],
-                    "example": "present"
-                }
-            }
-        },
-        "models.AttendanceSummary": {
-            "type": "object",
-            "properties": {
-                "attendance_count": {
-                    "type": "integer",
-                    "example": 42
-                },
-                "late_count": {
-                    "type": "integer",
-                    "example": 3
-                },
-                "total_hours": {
-                    "type": "number",
-                    "example": 331.5
-                }
-            }
-        },
         "models.AvailabilityResponse": {
             "type": "object",
             "properties": {
                 "available": {
                     "type": "boolean",
                     "example": true
-                }
-            }
-        },
-        "models.BillingSummary": {
-            "type": "object",
-            "properties": {
-                "coin_balance": {
-                    "type": "number",
-                    "example": 250000
-                },
-                "plan_expires_at": {
-                    "type": "string",
-                    "example": "2027-11-08T10:32:00+07:00"
-                },
-                "plan_name": {
-                    "type": "string",
-                    "example": "Pro"
                 }
             }
         },
@@ -31390,51 +16390,9 @@ const docTemplate = `{
                     "type": "string",
                     "example": "+6281277770000"
                 },
-                "subscription_expires_at": {
-                    "type": "string",
-                    "example": "2027-11-08T10:32:00+07:00"
-                },
                 "updated_at": {
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.BranchBilling": {
-            "type": "object",
-            "properties": {
-                "branch_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "branch_name": {
-                    "type": "string",
-                    "example": "Lestari Laguboti"
-                },
-                "expires_at": {
-                    "type": "string",
-                    "example": "2027-11-08T10:32:00+07:00"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "plan": {
-                    "type": "string",
-                    "example": "pro"
-                },
-                "renewal_price": {
-                    "type": "number",
-                    "example": 99000
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "active",
-                        "expiring",
-                        "expired"
-                    ],
-                    "example": "active"
                 }
             }
         },
@@ -31452,7 +16410,7 @@ const docTemplate = `{
                     ]
                 },
                 "product_ids": {
-                    "description": "products to sync (ids of the head office or of the branch); all products when empty",
+                    "description": "products to sync ; all products when empty",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -31489,6 +16447,10 @@ const docTemplate = `{
                 "is_available": {
                     "type": "boolean",
                     "example": true
+                },
+                "product_id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
                 },
                 "product_name": {
                     "type": "string",
@@ -31532,46 +16494,6 @@ const docTemplate = `{
                     "type": "number",
                     "minimum": 0,
                     "example": 18000
-                }
-            }
-        },
-        "models.BranchRenewalRequest": {
-            "type": "object",
-            "properties": {
-                "branch_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                    ]
-                },
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "coin",
-                        "virtual_account",
-                        "qris",
-                        "e_wallet",
-                        "credit_card",
-                        "convenience_store",
-                        "manual_transfer"
-                    ],
-                    "example": "qris"
-                },
-                "period": {
-                    "type": "string",
-                    "enum": [
-                        "monthly",
-                        "quarterly",
-                        "yearly"
-                    ],
-                    "example": "monthly"
-                },
-                "promo_code": {
-                    "type": "string",
-                    "example": "HEMAT10"
                 }
             }
         },
@@ -31643,11 +16565,6 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "Lestari Laguboti"
-                },
-                "password": {
-                    "description": "base64 of the password, at least 8 characters; required on create",
-                    "type": "string",
-                    "example": "Y2FiYW5nMTIzNDU="
                 },
                 "phone": {
                     "type": "string",
@@ -31804,67 +16721,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.CatalogSetting": {
-            "type": "object",
-            "properties": {
-                "bank_transfer_enabled": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "cod_enabled": {
-                    "type": "boolean",
-                    "example": false
-                },
-                "courier_enabled": {
-                    "type": "boolean",
-                    "example": false
-                },
-                "couriers": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "jne",
-                        "sicepat"
-                    ]
-                },
-                "direct_payment_enabled": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "own_courier_city_rates": {
-                    "description": "[{\"city_id\": \"…\", \"rate\": 10000}]",
-                    "type": "array",
-                    "items": {
-                        "type": "object"
-                    }
-                },
-                "own_courier_enabled": {
-                    "type": "boolean",
-                    "example": false
-                },
-                "own_courier_mode": {
-                    "type": "string",
-                    "enum": [
-                        "city",
-                        "radius"
-                    ],
-                    "example": "city"
-                },
-                "own_courier_radius_rates": {
-                    "description": "[{\"max_km\": 5, \"rate\": 8000}]",
-                    "type": "array",
-                    "items": {
-                        "type": "object"
-                    }
-                },
-                "takeaway_enabled": {
-                    "type": "boolean",
-                    "example": true
-                }
-            }
-        },
         "models.Category": {
             "type": "object",
             "properties": {
@@ -31932,66 +16788,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.ClockInRequest": {
-            "type": "object",
-            "properties": {
-                "location": {
-                    "type": "string",
-                    "example": "2.3333,99.0667"
-                },
-                "note": {
-                    "type": "string",
-                    "example": "Opening shift"
-                },
-                "photo_url": {
-                    "type": "string",
-                    "example": "/uploads/in.jpg"
-                },
-                "shift_start": {
-                    "description": "when the shift starts (HH:mm); later than ten minutes after it is \"late\"",
-                    "type": "string",
-                    "example": "08:00"
-                }
-            }
-        },
-        "models.ClockOutRequest": {
-            "type": "object",
-            "properties": {
-                "photo_url": {
-                    "type": "string",
-                    "example": "/uploads/out.jpg"
-                }
-            }
-        },
-        "models.Clocking": {
-            "type": "object",
-            "properties": {
-                "clock_in_at": {
-                    "type": "string",
-                    "example": "2026-11-08T08:02:00+07:00"
-                },
-                "clock_out_at": {
-                    "type": "string",
-                    "example": "2026-11-08T16:05:00+07:00"
-                },
-                "date": {
-                    "type": "string",
-                    "example": "2026-11-08"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "present",
-                        "late"
-                    ],
-                    "example": "present"
-                }
-            }
-        },
         "models.CodeRequest": {
             "type": "object",
             "properties": {
@@ -32001,440 +16797,10 @@ const docTemplate = `{
                 }
             }
         },
-        "models.CoinTopUpRequest": {
-            "type": "object",
-            "properties": {
-                "amount": {
-                    "type": "number",
-                    "minimum": 10000,
-                    "example": 50000
-                },
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "virtual_account",
-                        "qris",
-                        "e_wallet",
-                        "credit_card",
-                        "convenience_store",
-                        "manual_transfer"
-                    ],
-                    "example": "qris"
-                },
-                "promo_code": {
-                    "type": "string",
-                    "example": "HEMAT10"
-                }
-            }
-        },
-        "models.Commission": {
-            "type": "object",
-            "properties": {
-                "basis": {
-                    "type": "string",
-                    "enum": [
-                        "product",
-                        "transaction"
-                    ],
-                    "example": "product"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "is_active": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Barista bonus"
-                },
-                "product_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                    ]
-                },
-                "staff_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                    ]
-                },
-                "type": {
-                    "type": "string",
-                    "enum": [
-                        "percent",
-                        "amount"
-                    ],
-                    "example": "percent"
-                },
-                "updated_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "value": {
-                    "type": "number",
-                    "example": 2
-                }
-            }
-        },
-        "models.CommissionRequest": {
-            "type": "object",
-            "properties": {
-                "basis": {
-                    "type": "string",
-                    "enum": [
-                        "product",
-                        "transaction"
-                    ],
-                    "example": "product"
-                },
-                "is_active": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Barista bonus"
-                },
-                "product_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                    ]
-                },
-                "staff_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                    ]
-                },
-                "type": {
-                    "type": "string",
-                    "enum": [
-                        "percent",
-                        "amount"
-                    ],
-                    "example": "percent"
-                },
-                "value": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 2
-                }
-            }
-        },
-        "models.CopyProductsRequest": {
-            "type": "object",
-            "properties": {
-                "category_ids": {
-                    "description": "categories to copy; all when empty",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                    ]
-                },
-                "include_stock": {
-                    "description": "true: the copies start with the stock of the head office",
-                    "type": "boolean",
-                    "example": false
-                }
-            }
-        },
         "models.CountResponse": {
             "type": "object",
             "properties": {
                 "count": {
-                    "type": "integer",
-                    "example": 3
-                }
-            }
-        },
-        "models.Customer": {
-            "type": "object",
-            "properties": {
-                "address": {
-                    "type": "string",
-                    "example": "Jl. Sudirman No. 5, Medan"
-                },
-                "birth_date": {
-                    "type": "string",
-                    "example": "1990-05-17"
-                },
-                "code": {
-                    "type": "string",
-                    "example": "CUS-001"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "customer_type": {
-                    "$ref": "#/definitions/models.Reference"
-                },
-                "customer_type_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "email": {
-                    "type": "string",
-                    "example": "siti@example.com"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Siti Aminah"
-                },
-                "note": {
-                    "type": "string",
-                    "example": "Prefers WhatsApp"
-                },
-                "phone": {
-                    "type": "string",
-                    "example": "+6281234567890"
-                },
-                "points": {
-                    "type": "integer",
-                    "example": 120
-                },
-                "receivable_balance": {
-                    "type": "number",
-                    "example": 75000
-                },
-                "updated_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.CustomerPointsRow": {
-            "type": "object",
-            "properties": {
-                "customer_code": {
-                    "type": "string",
-                    "example": "CUS-001"
-                },
-                "customer_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "customer_name": {
-                    "type": "string",
-                    "example": "Ruth Simanjuntak"
-                },
-                "points_balance": {
-                    "type": "integer",
-                    "example": 120
-                },
-                "points_earned": {
-                    "type": "integer",
-                    "example": 14
-                },
-                "points_redeemed": {
-                    "type": "integer",
-                    "example": 0
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 3
-                }
-            }
-        },
-        "models.CustomerPointsSummary": {
-            "type": "object",
-            "properties": {
-                "points_earned": {
-                    "type": "integer",
-                    "example": 14
-                },
-                "points_redeemed": {
-                    "type": "integer",
-                    "example": 0
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 3
-                }
-            }
-        },
-        "models.CustomerRequest": {
-            "type": "object",
-            "properties": {
-                "address": {
-                    "type": "string",
-                    "example": "Jl. Sudirman No. 5, Medan"
-                },
-                "birth_date": {
-                    "type": "string",
-                    "example": "1990-05-17"
-                },
-                "code": {
-                    "type": "string",
-                    "example": "CUS-001"
-                },
-                "customer_type_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "email": {
-                    "type": "string",
-                    "example": "siti@example.com"
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Siti Aminah"
-                },
-                "note": {
-                    "type": "string",
-                    "example": "Prefers WhatsApp"
-                },
-                "phone": {
-                    "type": "string",
-                    "example": "+6281234567890"
-                }
-            }
-        },
-        "models.CustomerType": {
-            "type": "object",
-            "properties": {
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "customer_count": {
-                    "type": "integer",
-                    "example": 40
-                },
-                "description": {
-                    "type": "string",
-                    "example": "Loyal customers"
-                },
-                "discount_type": {
-                    "type": "string",
-                    "enum": [
-                        "percent",
-                        "amount"
-                    ],
-                    "example": "percent"
-                },
-                "discount_value": {
-                    "type": "number",
-                    "example": 5
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Member"
-                },
-                "point_multiplier": {
-                    "type": "number",
-                    "example": 2
-                },
-                "updated_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.CustomerTypeRequest": {
-            "type": "object",
-            "properties": {
-                "description": {
-                    "type": "string",
-                    "example": "Loyal customers"
-                },
-                "discount_type": {
-                    "type": "string",
-                    "enum": [
-                        "percent",
-                        "amount"
-                    ],
-                    "example": "percent"
-                },
-                "discount_value": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 5
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Member"
-                },
-                "point_multiplier": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 2
-                }
-            }
-        },
-        "models.DailyPurchasesRow": {
-            "type": "object",
-            "properties": {
-                "date": {
-                    "type": "string",
-                    "example": "2026-11-08"
-                },
-                "grand_total": {
-                    "type": "number",
-                    "example": 1925000
-                },
-                "item_quantity": {
-                    "type": "number",
-                    "example": 60
-                },
-                "paid_amount": {
-                    "type": "number",
-                    "example": 500000
-                },
-                "purchase_count": {
-                    "type": "integer",
-                    "example": 3
-                }
-            }
-        },
-        "models.DailyPurchasesSummary": {
-            "type": "object",
-            "properties": {
-                "grand_total": {
-                    "type": "number",
-                    "example": 1925000
-                },
-                "item_quantity": {
-                    "type": "number",
-                    "example": 60
-                },
-                "paid_amount": {
-                    "type": "number",
-                    "example": 500000
-                },
-                "purchase_count": {
                     "type": "integer",
                     "example": 3
                 }
@@ -32543,24 +16909,22 @@ const docTemplate = `{
             "properties": {
                 "action_label": {
                     "type": "string",
-                    "example": "Renew"
+                    "example": "Set location"
                 },
                 "action_route": {
                     "type": "string",
-                    "example": "billing"
+                    "example": "store"
                 },
                 "message": {
                     "type": "string",
-                    "example": "Your subscription ends on 15-11-2026."
+                    "example": "Your store has no map location yet."
                 },
                 "type": {
                     "type": "string",
                     "enum": [
-                        "store_location",
-                        "subscription",
-                        "storage"
+                        "store_location"
                     ],
-                    "example": "subscription"
+                    "example": "store_location"
                 }
             }
         },
@@ -32664,166 +17028,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.Debt": {
-            "type": "object",
-            "properties": {
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "customer": {
-                    "$ref": "#/definitions/models.Reference"
-                },
-                "customer_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
-                },
-                "customer_name": {
-                    "type": "string",
-                    "example": "Ruth Simanjuntak"
-                },
-                "due_date": {
-                    "type": "string",
-                    "example": "2026-12-08"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d90"
-                },
-                "paid_amount": {
-                    "type": "number",
-                    "example": 500000
-                },
-                "payments": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.DebtPayment"
-                    }
-                },
-                "reference_number": {
-                    "type": "string",
-                    "example": "PO/20261108/0003"
-                },
-                "remaining_amount": {
-                    "type": "number",
-                    "example": 1425000
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "unpaid",
-                        "paid"
-                    ],
-                    "example": "unpaid"
-                },
-                "supplier": {
-                    "$ref": "#/definitions/models.Reference"
-                },
-                "supplier_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d81"
-                },
-                "supplier_name": {
-                    "type": "string",
-                    "example": "PT Sumber Makmur"
-                },
-                "total_amount": {
-                    "type": "number",
-                    "example": 1925000
-                },
-                "transaction_date": {
-                    "type": "string",
-                    "example": "2026-11-08"
-                },
-                "updated_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.DebtPayment": {
-            "type": "object",
-            "properties": {
-                "amount": {
-                    "type": "number",
-                    "example": 500000
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d91"
-                },
-                "note": {
-                    "type": "string",
-                    "example": "first instalment"
-                },
-                "payment_date": {
-                    "type": "string",
-                    "example": "2026-11-20"
-                },
-                "payment_method": {
-                    "type": "string",
-                    "example": "bank_transfer"
-                }
-            }
-        },
-        "models.DebtPaymentRequest": {
-            "type": "object",
-            "properties": {
-                "amount": {
-                    "type": "number",
-                    "example": 500000
-                },
-                "note": {
-                    "type": "string",
-                    "example": "first instalment"
-                },
-                "payment_date": {
-                    "type": "string",
-                    "example": "2026-11-20"
-                },
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "cash",
-                        "debit",
-                        "credit_card",
-                        "qris",
-                        "e_wallet",
-                        "bank_transfer",
-                        "other"
-                    ],
-                    "example": "bank_transfer"
-                }
-            }
-        },
-        "models.DebtPaymentResponse": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d90"
-                },
-                "paid_amount": {
-                    "type": "number",
-                    "example": 1000000
-                },
-                "payment": {
-                    "$ref": "#/definitions/models.DebtPayment"
-                },
-                "remaining_amount": {
-                    "type": "number",
-                    "example": 925000
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "unpaid",
-                        "paid"
-                    ],
-                    "example": "unpaid"
-                }
-            }
-        },
         "models.DefaultTaxSetting": {
             "type": "object",
             "properties": {
@@ -32849,6 +17053,31 @@ const docTemplate = `{
                 "deleted": {
                     "type": "integer",
                     "example": 3
+                }
+            }
+        },
+        "models.Denomination": {
+            "type": "object",
+            "properties": {
+                "quantity": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "value": {
+                    "type": "integer",
+                    "enum": [
+                        100000,
+                        50000,
+                        20000,
+                        10000,
+                        5000,
+                        2000,
+                        1000,
+                        500,
+                        200,
+                        100
+                    ],
+                    "example": 100000
                 }
             }
         },
@@ -32941,6 +17170,16 @@ const docTemplate = `{
                 }
             }
         },
+        "models.Features": {
+            "type": "object",
+            "properties": {
+                "branches": {
+                    "description": "several branches: branches, branch products, stock transfers and their reports",
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
         "models.Fee": {
             "type": "object",
             "properties": {
@@ -32955,15 +17194,6 @@ const docTemplate = `{
                         "amount"
                     ],
                     "example": "amount"
-                },
-                "applies_to": {
-                    "type": "string",
-                    "enum": [
-                        "sale",
-                        "purchase",
-                        "both"
-                    ],
-                    "example": "sale"
                 },
                 "created_at": {
                     "type": "string",
@@ -32998,15 +17228,6 @@ const docTemplate = `{
                         "amount"
                     ],
                     "example": "amount"
-                },
-                "applies_to": {
-                    "type": "string",
-                    "enum": [
-                        "sale",
-                        "purchase",
-                        "both"
-                    ],
-                    "example": "sale"
                 },
                 "name": {
                     "type": "string",
@@ -33103,6 +17324,11 @@ const docTemplate = `{
                     ],
                     "example": "cash"
                 },
+                "shift_id": {
+                    "description": "the shift the expense was paid in; such an entry only changes in its shift",
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"
+                },
                 "type": {
                     "type": "string",
                     "enum": [
@@ -33168,109 +17394,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.HandledResponse": {
-            "type": "object",
-            "properties": {
-                "handled": {
-                    "type": "boolean",
-                    "example": true
-                }
-            }
-        },
-        "models.HelpAccess": {
-            "type": "object",
-            "properties": {
-                "account": {
-                    "$ref": "#/definitions/models.Account"
-                },
-                "account_email": {
-                    "type": "string",
-                    "example": "demo@lestari.id"
-                },
-                "account_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "description": {
-                    "type": "string",
-                    "example": "Receipt printer does not print the logo"
-                },
-                "duration_hours": {
-                    "type": "integer",
-                    "enum": [
-                        1,
-                        6,
-                        24,
-                        72
-                    ],
-                    "example": 24
-                },
-                "expires_at": {
-                    "type": "string",
-                    "example": "2026-11-09T10:32:00+07:00"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "platform": {
-                    "type": "string",
-                    "enum": [
-                        "web",
-                        "app"
-                    ],
-                    "example": "web"
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "active",
-                        "expired",
-                        "revoked"
-                    ],
-                    "example": "active"
-                },
-                "updated_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.HelpAccessRequest": {
-            "type": "object",
-            "properties": {
-                "account_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
-                },
-                "description": {
-                    "type": "string",
-                    "example": "Receipt printer does not print the logo"
-                },
-                "duration_hours": {
-                    "type": "integer",
-                    "enum": [
-                        1,
-                        6,
-                        24,
-                        72
-                    ],
-                    "example": 24
-                },
-                "platform": {
-                    "type": "string",
-                    "enum": [
-                        "web",
-                        "app"
-                    ],
-                    "example": "web"
-                }
-            }
-        },
         "models.ImportError": {
             "type": "object",
             "properties": {
@@ -33307,167 +17430,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.Integration": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "jurnal"
-                },
-                "connected_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "description": {
-                    "type": "string",
-                    "example": "Send sales, purchases and expenses to your accounting books automatically."
-                },
-                "logo_url": {
-                    "type": "string",
-                    "example": ""
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Jurnal by Mekari"
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "inactive",
-                        "pending",
-                        "active"
-                    ],
-                    "example": "inactive"
-                },
-                "terms_url": {
-                    "type": "string",
-                    "example": "https://www.jurnal.id/terms"
-                }
-            }
-        },
-        "models.IntegrationRequest": {
-            "type": "object",
-            "properties": {
-                "accept_terms": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "settings": {
-                    "type": "object"
-                }
-            }
-        },
-        "models.IntegrationState": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "jurnal"
-                },
-                "redirect_url": {
-                    "type": "string",
-                    "example": ""
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "inactive",
-                        "pending",
-                        "active"
-                    ],
-                    "example": "active"
-                }
-            }
-        },
-        "models.Invoice": {
-            "type": "object",
-            "properties": {
-                "admin_fee": {
-                    "type": "number",
-                    "example": 4000
-                },
-                "amount": {
-                    "type": "number",
-                    "example": 99000
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "description": {
-                    "type": "string",
-                    "example": "Pro plan, 1 month(s)"
-                },
-                "expires_at": {
-                    "type": "string",
-                    "example": "2026-11-09T10:32:00+07:00"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "invoice_id": {
-                    "description": "the id again, for clients that open the payment page from the answer of a purchase",
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "invoice_number": {
-                    "type": "string",
-                    "example": "INV/20261108/0001"
-                },
-                "kind": {
-                    "type": "string",
-                    "enum": [
-                        "subscription",
-                        "plugin",
-                        "coin_topup",
-                        "branch_renewal",
-                        "storage"
-                    ],
-                    "example": "subscription"
-                },
-                "paid_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:40:00+07:00"
-                },
-                "payment_instructions": {
-                    "description": "how to pay, in the language of the request",
-                    "type": "string",
-                    "example": "Pay Rp 103000 via QRIS and include reference INV/20261108/0001."
-                },
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "coin",
-                        "virtual_account",
-                        "qris",
-                        "e_wallet",
-                        "credit_card",
-                        "convenience_store",
-                        "manual_transfer"
-                    ],
-                    "example": "qris"
-                },
-                "payment_proof_url": {
-                    "type": "string",
-                    "example": "/uploads/proof.jpg"
-                },
-                "payment_url": {
-                    "type": "string",
-                    "example": "https://pay.example.com/INV-20261108-0001"
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "pending",
-                        "paid",
-                        "cancelled",
-                        "expired"
-                    ],
-                    "example": "pending"
-                }
-            }
-        },
         "models.JobResponse": {
             "type": "object",
             "properties": {
@@ -33478,185 +17440,6 @@ const docTemplate = `{
                 "status": {
                     "type": "string",
                     "example": "queued"
-                }
-            }
-        },
-        "models.LinkPageSetting": {
-            "type": "object",
-            "properties": {
-                "background_color": {
-                    "type": "string",
-                    "example": "#0f9d76"
-                },
-                "is_enabled": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "links": {
-                    "description": "[{\"title\": \"WhatsApp\", \"url\": \"https://wa.me/6281234567890\"}]",
-                    "type": "array",
-                    "items": {
-                        "type": "object"
-                    }
-                },
-                "show_watermark": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "slogan": {
-                    "type": "string",
-                    "example": "Apotek keluarga di Balige"
-                },
-                "username": {
-                    "description": "3–40 lowercase letters, numbers or dashes; unique across all stores",
-                    "type": "string",
-                    "example": "apotiklestari"
-                }
-            }
-        },
-        "models.LinkPageVisit": {
-            "type": "object",
-            "properties": {
-                "ip_address": {
-                    "type": "string",
-                    "example": "203.0.113.7"
-                },
-                "referrer": {
-                    "type": "string",
-                    "example": "https://instagram.com/"
-                },
-                "visited_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.LoanApplication": {
-            "type": "object",
-            "properties": {
-                "amount": {
-                    "type": "number",
-                    "example": 10000000
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "provider_code": {
-                    "type": "string",
-                    "example": "modalrakyat"
-                },
-                "purpose": {
-                    "type": "string",
-                    "example": "Stock for the holiday season"
-                },
-                "status": {
-                    "type": "string",
-                    "example": "submitted"
-                },
-                "tenor_months": {
-                    "type": "integer",
-                    "example": 12
-                }
-            }
-        },
-        "models.LoanApplicationRequest": {
-            "type": "object",
-            "properties": {
-                "amount": {
-                    "type": "number",
-                    "example": 10000000
-                },
-                "consent": {
-                    "description": "agreeing that store and sales data are shared with the partner",
-                    "type": "boolean",
-                    "example": true
-                },
-                "provider_code": {
-                    "type": "string",
-                    "enum": [
-                        "modalrakyat",
-                        "komunal",
-                        "koinworks"
-                    ],
-                    "example": "modalrakyat"
-                },
-                "purpose": {
-                    "type": "string",
-                    "example": "Stock for the holiday season"
-                },
-                "tenor_months": {
-                    "type": "integer",
-                    "example": 12
-                }
-            }
-        },
-        "models.LoanApplied": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "redirect_url": {
-                    "type": "string",
-                    "example": "http://bit.ly/koinbisniskw"
-                },
-                "status": {
-                    "type": "string",
-                    "example": "submitted"
-                }
-            }
-        },
-        "models.LoanProvider": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "modalrakyat"
-                },
-                "description": {
-                    "type": "string",
-                    "example": "Working-capital loans for small shops, decided from your sales history."
-                },
-                "info_url": {
-                    "type": "string",
-                    "example": "http://bit.ly/koinbisniskw"
-                },
-                "interest_info": {
-                    "type": "string",
-                    "example": "From 1.5% per month"
-                },
-                "logo_url": {
-                    "type": "string",
-                    "example": ""
-                },
-                "max_amount": {
-                    "type": "number",
-                    "example": 50000000
-                },
-                "min_amount": {
-                    "type": "number",
-                    "example": 1000000
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Modal Rakyat"
-                },
-                "tenors_months": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    },
-                    "example": [
-                        3,
-                        6,
-                        12
-                    ]
                 }
             }
         },
@@ -33701,116 +17484,6 @@ const docTemplate = `{
                 "stock": {
                     "type": "number",
                     "example": 2
-                }
-            }
-        },
-        "models.MDRFeeRow": {
-            "type": "object",
-            "properties": {
-                "amount": {
-                    "type": "number",
-                    "example": 1050
-                },
-                "cashier_name": {
-                    "type": "string",
-                    "example": "Abigael Lestari"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "mdr_rate": {
-                    "type": "number",
-                    "example": 0.7
-                },
-                "payment_method": {
-                    "type": "string",
-                    "example": "qris"
-                },
-                "receipt_number": {
-                    "type": "string",
-                    "example": "S/20261108/0007"
-                },
-                "transaction_amount": {
-                    "type": "number",
-                    "example": 150000
-                }
-            }
-        },
-        "models.Mission": {
-            "type": "object",
-            "properties": {
-                "action_route": {
-                    "description": "the back-office page where the mission is done",
-                    "type": "string",
-                    "example": "products"
-                },
-                "code": {
-                    "type": "string",
-                    "example": "add_products"
-                },
-                "description": {
-                    "type": "string",
-                    "example": "Build your catalog so the cashier can sell quickly."
-                },
-                "expires_at": {
-                    "type": "string",
-                    "example": ""
-                },
-                "id": {
-                    "description": "missions are a fixed catalogue, so the id is the code",
-                    "type": "string",
-                    "example": "add_products"
-                },
-                "progress": {
-                    "type": "integer",
-                    "example": 7
-                },
-                "reward_amount": {
-                    "type": "number",
-                    "example": 5000
-                },
-                "reward_type": {
-                    "type": "string",
-                    "example": "coin"
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "in_progress",
-                        "completed",
-                        "claimed"
-                    ],
-                    "example": "in_progress"
-                },
-                "target": {
-                    "type": "integer",
-                    "example": 10
-                },
-                "title": {
-                    "type": "string",
-                    "example": "Add 10 products"
-                }
-            }
-        },
-        "models.MissionClaim": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string",
-                    "example": "add_products"
-                },
-                "reward_amount": {
-                    "type": "number",
-                    "example": 5000
-                },
-                "reward_type": {
-                    "type": "string",
-                    "example": "coin"
-                },
-                "status": {
-                    "type": "string",
-                    "example": "claimed"
                 }
             }
         },
@@ -33865,591 +17538,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.OnlineStoreSetting": {
-            "type": "object",
-            "properties": {
-                "description": {
-                    "type": "string",
-                    "example": "Apotek keluarga di Balige"
-                },
-                "facebook": {
-                    "type": "string",
-                    "example": "apotiklestari"
-                },
-                "instagram": {
-                    "type": "string",
-                    "example": "apotiklestari"
-                },
-                "is_enabled": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "notify_owner": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "notify_staff_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                    ]
-                },
-                "pwa_enabled": {
-                    "type": "boolean",
-                    "example": false
-                },
-                "seo_enabled": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "store_email": {
-                    "type": "string",
-                    "example": "halo@lestari.id"
-                },
-                "subdomain": {
-                    "description": "3–40 lowercase letters, numbers or dashes; unique across all stores",
-                    "type": "string",
-                    "example": "apotiklestari"
-                },
-                "twitter": {
-                    "type": "string",
-                    "example": "apotiklestari"
-                },
-                "use_physical_stock": {
-                    "type": "boolean",
-                    "example": true
-                }
-            }
-        },
-        "models.Order": {
-            "type": "object",
-            "properties": {
-                "courier": {
-                    "type": "string",
-                    "example": "jne"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "customer_name": {
-                    "type": "string",
-                    "example": "Ruth Simanjuntak"
-                },
-                "customer_note": {
-                    "type": "string",
-                    "example": "please pack well"
-                },
-                "customer_phone": {
-                    "type": "string",
-                    "example": "+6281234567890"
-                },
-                "grand_total": {
-                    "type": "number",
-                    "example": 46000
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4db0"
-                },
-                "items": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.OrderItem"
-                    }
-                },
-                "order_number": {
-                    "type": "string",
-                    "example": "ORD/20261108/0002"
-                },
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "bank_transfer",
-                        "direct"
-                    ],
-                    "example": "bank_transfer"
-                },
-                "payment_proof_url": {
-                    "type": "string",
-                    "example": "/uploads/proof.jpg"
-                },
-                "shipping_address": {
-                    "type": "string",
-                    "example": "Jl. Sudirman No. 5, Medan"
-                },
-                "shipping_fee": {
-                    "type": "number",
-                    "example": 10000
-                },
-                "shipping_method": {
-                    "type": "string",
-                    "enum": [
-                        "takeaway",
-                        "cod",
-                        "courier",
-                        "own_courier"
-                    ],
-                    "example": "courier"
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "unpaid",
-                        "awaiting_confirmation",
-                        "payment_rejected",
-                        "processing",
-                        "shipped",
-                        "delivered",
-                        "completed",
-                        "returned",
-                        "cancelled"
-                    ],
-                    "example": "awaiting_confirmation"
-                },
-                "status_reason": {
-                    "type": "string",
-                    "example": ""
-                },
-                "subtotal": {
-                    "type": "number",
-                    "example": 36000
-                },
-                "tracking_number": {
-                    "type": "string",
-                    "example": "JNE0012345678"
-                },
-                "updated_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.OrderItem": {
-            "type": "object",
-            "properties": {
-                "product_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e"
-                },
-                "product_name": {
-                    "type": "string",
-                    "example": "Kopi Susu Gula Aren"
-                },
-                "quantity": {
-                    "type": "number",
-                    "example": 2
-                },
-                "subtotal": {
-                    "type": "number",
-                    "example": 36000
-                },
-                "unit_price": {
-                    "type": "number",
-                    "example": 18000
-                }
-            }
-        },
-        "models.OrderRequest": {
-            "type": "object",
-            "properties": {
-                "courier": {
-                    "type": "string",
-                    "example": "jne"
-                },
-                "customer_name": {
-                    "type": "string",
-                    "example": "Ruth Simanjuntak"
-                },
-                "customer_note": {
-                    "type": "string",
-                    "example": "please pack well"
-                },
-                "customer_phone": {
-                    "type": "string",
-                    "example": "+6281234567890"
-                },
-                "items": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.ReturnItemRequest"
-                    }
-                },
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "bank_transfer",
-                        "direct"
-                    ],
-                    "example": "bank_transfer"
-                },
-                "payment_proof_url": {
-                    "type": "string",
-                    "example": "/uploads/proof.jpg"
-                },
-                "shipping_address": {
-                    "type": "string",
-                    "example": "Jl. Sudirman No. 5, Medan"
-                },
-                "shipping_fee": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 10000
-                },
-                "shipping_method": {
-                    "type": "string",
-                    "enum": [
-                        "takeaway",
-                        "cod",
-                        "courier",
-                        "own_courier"
-                    ],
-                    "example": "courier"
-                }
-            }
-        },
-        "models.OrderStatusRequest": {
-            "type": "object",
-            "properties": {
-                "courier": {
-                    "type": "string",
-                    "example": "jne"
-                },
-                "reason": {
-                    "description": "required when cancelling an order or rejecting its payment",
-                    "type": "string",
-                    "example": ""
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "awaiting_confirmation",
-                        "payment_rejected",
-                        "processing",
-                        "shipped",
-                        "delivered",
-                        "completed",
-                        "returned",
-                        "cancelled"
-                    ],
-                    "example": "shipped"
-                },
-                "tracking_number": {
-                    "type": "string",
-                    "example": "JNE0012345678"
-                }
-            }
-        },
-        "models.PPOBDeposit": {
-            "type": "object",
-            "properties": {
-                "admin_fee": {
-                    "type": "number",
-                    "example": 4000
-                },
-                "amount": {
-                    "type": "number",
-                    "example": 200000
-                },
-                "balance_after": {
-                    "type": "number",
-                    "example": 350000
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "expires_at": {
-                    "type": "string",
-                    "example": "2026-11-09T10:32:00+07:00"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "payment_instructions": {
-                    "type": "string",
-                    "example": "Pay Rp 204000 via QRIS and include reference PPOB-261108-482913."
-                },
-                "payment_method": {
-                    "type": "string",
-                    "example": "qris"
-                },
-                "payment_proof_url": {
-                    "type": "string",
-                    "example": "/uploads/proof.jpg"
-                },
-                "payment_url": {
-                    "type": "string",
-                    "example": "https://pay.example.com/PPOB-261108-482913"
-                },
-                "reference_id": {
-                    "type": "string",
-                    "example": "PPOB-261108-482913"
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "pending",
-                        "success",
-                        "cancelled",
-                        "expired"
-                    ],
-                    "example": "pending"
-                },
-                "type": {
-                    "type": "string",
-                    "example": "top_up"
-                }
-            }
-        },
-        "models.PPOBDepositRequest": {
-            "type": "object",
-            "properties": {
-                "amount": {
-                    "type": "number",
-                    "minimum": 100000,
-                    "example": 200000
-                },
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "virtual_account",
-                        "qris",
-                        "e_wallet",
-                        "credit_card",
-                        "convenience_store",
-                        "manual_transfer"
-                    ],
-                    "example": "qris"
-                },
-                "voucher_code": {
-                    "description": "a voucher that waives the admin fee",
-                    "type": "string",
-                    "example": "PPOBGRATIS"
-                }
-            }
-        },
-        "models.PPOBPinRequest": {
-            "type": "object",
-            "properties": {
-                "new_pin": {
-                    "type": "string",
-                    "example": "123456"
-                },
-                "password": {
-                    "description": "base64 of the account password",
-                    "type": "string",
-                    "example": "ZGVtbzEyMzQ1"
-                }
-            }
-        },
-        "models.PPOBPrice": {
-            "type": "object",
-            "properties": {
-                "admin_fee": {
-                    "type": "number",
-                    "example": 3500
-                },
-                "base_admin_fee": {
-                    "type": "number",
-                    "example": 2500
-                },
-                "base_price": {
-                    "type": "number",
-                    "example": 10250
-                },
-                "category": {
-                    "type": "string",
-                    "example": "pulsa"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "is_active": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "product_code": {
-                    "type": "string",
-                    "example": "TSEL10"
-                },
-                "product_name": {
-                    "type": "string",
-                    "example": "Telkomsel 10.000"
-                },
-                "provider": {
-                    "type": "string",
-                    "example": "Telkomsel"
-                },
-                "selling_price": {
-                    "type": "number",
-                    "example": 12000
-                },
-                "updated_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.PPOBPriceRequest": {
-            "type": "object",
-            "properties": {
-                "admin_fee": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 3500
-                },
-                "is_active": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "selling_price": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 12000
-                }
-            }
-        },
-        "models.PPOBReportRow": {
-            "type": "object",
-            "properties": {
-                "base_price": {
-                    "type": "number",
-                    "example": 10150
-                },
-                "cashier_name": {
-                    "type": "string",
-                    "example": "Abigael Lestari"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "customer_number": {
-                    "type": "string",
-                    "example": "081234567890"
-                },
-                "product_name": {
-                    "type": "string",
-                    "example": "Telkomsel_10.000"
-                },
-                "profit": {
-                    "type": "number",
-                    "example": 1850
-                },
-                "reference_id": {
-                    "type": "string",
-                    "example": "PP2611080001"
-                },
-                "selling_price": {
-                    "type": "number",
-                    "example": 12000
-                },
-                "status": {
-                    "type": "string",
-                    "example": "success"
-                }
-            }
-        },
-        "models.PPOBReportSummary": {
-            "type": "object",
-            "properties": {
-                "profit": {
-                    "type": "number",
-                    "example": 37000
-                },
-                "selling_total": {
-                    "type": "number",
-                    "example": 240000
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 12
-                }
-            }
-        },
-        "models.PPOBSaleRequest": {
-            "type": "object",
-            "properties": {
-                "bill_amount": {
-                    "description": "the bill of a postpaid product, as the biller reports it",
-                    "type": "number",
-                    "example": 152000
-                },
-                "customer_number": {
-                    "type": "string",
-                    "example": "081234567890"
-                },
-                "price_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                }
-            }
-        },
-        "models.PPOBSummary": {
-            "type": "object",
-            "properties": {
-                "balance": {
-                    "description": "deposits that arrived minus the cost of the PPOB sales",
-                    "type": "number",
-                    "example": 350000
-                },
-                "transaction_total": {
-                    "type": "number",
-                    "example": 1250000
-                }
-            }
-        },
-        "models.PPOBTransaction": {
-            "type": "object",
-            "properties": {
-                "base_price": {
-                    "type": "number",
-                    "example": 10250
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "customer_number": {
-                    "type": "string",
-                    "example": "081234567890"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "product_name": {
-                    "type": "string",
-                    "example": "Telkomsel 10.000"
-                },
-                "profit": {
-                    "type": "number",
-                    "example": 1750
-                },
-                "reference_id": {
-                    "type": "string",
-                    "example": "TRX261108103200123"
-                },
-                "selling_price": {
-                    "type": "number",
-                    "example": 12000
-                },
-                "status": {
-                    "type": "string",
-                    "example": "success"
-                }
-            }
-        },
         "models.PasswordConfirmRequest": {
             "type": "object",
             "properties": {
@@ -34473,86 +17561,6 @@ const docTemplate = `{
                 "new_password_confirmation": {
                     "type": "string",
                     "example": "cmFoYXNpYTEyMw=="
-                }
-            }
-        },
-        "models.PaymentAccount": {
-            "type": "object",
-            "properties": {
-                "account_name": {
-                    "type": "string",
-                    "example": "Apotik Lestari"
-                },
-                "account_number": {
-                    "type": "string",
-                    "example": "1234567890"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "is_active": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "provider": {
-                    "type": "string",
-                    "example": "BCA"
-                },
-                "qris_image_url": {
-                    "type": "string",
-                    "example": "/uploads/qris.png"
-                },
-                "type": {
-                    "type": "string",
-                    "enum": [
-                        "bank",
-                        "e_wallet",
-                        "qris"
-                    ],
-                    "example": "bank"
-                },
-                "updated_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.PaymentAccountRequest": {
-            "type": "object",
-            "properties": {
-                "account_name": {
-                    "type": "string",
-                    "example": "Apotik Lestari"
-                },
-                "account_number": {
-                    "type": "string",
-                    "example": "1234567890"
-                },
-                "is_active": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "provider": {
-                    "type": "string",
-                    "example": "BCA"
-                },
-                "qris_image_url": {
-                    "type": "string",
-                    "example": "/uploads/qris.png"
-                },
-                "type": {
-                    "type": "string",
-                    "enum": [
-                        "bank",
-                        "e_wallet",
-                        "qris"
-                    ],
-                    "example": "bank"
                 }
             }
         },
@@ -34673,376 +17681,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.PaymentWebhookRequest": {
-            "type": "object",
-            "properties": {
-                "reference": {
-                    "description": "invoice number or PPOB deposit reference",
-                    "type": "string",
-                    "example": "INV/20261108/0001"
-                },
-                "status": {
-                    "type": "string",
-                    "example": "paid"
-                }
-            }
-        },
-        "models.PermissionOption": {
-            "type": "object",
-            "properties": {
-                "label": {
-                    "type": "string",
-                    "example": "void transaction"
-                },
-                "value": {
-                    "type": "string",
-                    "example": "void_transaction"
-                }
-            }
-        },
-        "models.PermissionsRequest": {
-            "type": "object",
-            "properties": {
-                "permissions": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "sales",
-                        "customers",
-                        "give_discount"
-                    ]
-                }
-            }
-        },
-        "models.PhoneConfirmationRequest": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "123456"
-                },
-                "phone": {
-                    "type": "string",
-                    "example": "+6281234567890"
-                }
-            }
-        },
-        "models.PhoneVerificationRequest": {
-            "type": "object",
-            "properties": {
-                "channel": {
-                    "type": "string",
-                    "enum": [
-                        "whatsapp",
-                        "sms"
-                    ],
-                    "example": "whatsapp"
-                },
-                "phone": {
-                    "type": "string",
-                    "example": "+6281234567890"
-                }
-            }
-        },
-        "models.PhoneVerifiedResponse": {
-            "type": "object",
-            "properties": {
-                "phone_verified": {
-                    "type": "boolean",
-                    "example": true
-                }
-            }
-        },
-        "models.Plugin": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "business"
-                },
-                "description": {
-                    "type": "string",
-                    "example": "Customer types, promotions, points, commissions, service charge, rounding and multi-branch tools."
-                },
-                "expires_at": {
-                    "type": "string",
-                    "example": "2026-11-15T10:32:00+07:00"
-                },
-                "features": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "Customer types \u0026 special prices",
-                        "Promotions \u0026 loyalty points"
-                    ]
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Business"
-                },
-                "price_monthly": {
-                    "type": "number",
-                    "example": 49000
-                },
-                "price_yearly": {
-                    "type": "number",
-                    "example": 490000
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "inactive",
-                        "trial",
-                        "active",
-                        "expired"
-                    ],
-                    "example": "inactive"
-                },
-                "trial_available": {
-                    "type": "boolean",
-                    "example": true
-                }
-            }
-        },
-        "models.PluginSubscriptionRequest": {
-            "type": "object",
-            "properties": {
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "coin",
-                        "virtual_account",
-                        "qris",
-                        "e_wallet",
-                        "credit_card",
-                        "convenience_store",
-                        "manual_transfer"
-                    ],
-                    "example": "coin"
-                },
-                "period": {
-                    "type": "string",
-                    "enum": [
-                        "monthly",
-                        "yearly"
-                    ],
-                    "example": "monthly"
-                }
-            }
-        },
-        "models.PointAdjustmentRequest": {
-            "type": "object",
-            "properties": {
-                "mode": {
-                    "type": "string",
-                    "enum": [
-                        "add",
-                        "subtract"
-                    ],
-                    "example": "add"
-                },
-                "note": {
-                    "type": "string",
-                    "example": "Birthday bonus"
-                },
-                "points": {
-                    "type": "number",
-                    "minimum": 1,
-                    "example": 50
-                }
-            }
-        },
-        "models.PointEarningsRow": {
-            "type": "object",
-            "properties": {
-                "points_earned": {
-                    "type": "integer",
-                    "example": 14
-                },
-                "product_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "product_name": {
-                    "type": "string",
-                    "example": "Kopi Susu Gula Aren"
-                },
-                "profit": {
-                    "type": "number",
-                    "example": 42000
-                },
-                "quantity": {
-                    "type": "number",
-                    "example": 6
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 3
-                }
-            }
-        },
-        "models.PointEarningsSummary": {
-            "type": "object",
-            "properties": {
-                "points_earned": {
-                    "type": "integer",
-                    "example": 14
-                },
-                "profit": {
-                    "type": "number",
-                    "example": 42000
-                },
-                "quantity": {
-                    "type": "number",
-                    "example": 6
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 3
-                }
-            }
-        },
-        "models.PointEntry": {
-            "type": "object",
-            "properties": {
-                "balance_after": {
-                    "type": "integer",
-                    "example": 132
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "note": {
-                    "type": "string",
-                    "example": "Birthday bonus"
-                },
-                "points": {
-                    "type": "integer",
-                    "example": 12
-                },
-                "reference": {
-                    "type": "string",
-                    "example": "S/20261108/0007"
-                },
-                "type": {
-                    "type": "string",
-                    "enum": [
-                        "earned",
-                        "redeemed",
-                        "adjusted"
-                    ],
-                    "example": "earned"
-                }
-            }
-        },
-        "models.PointRedemptionsRow": {
-            "type": "object",
-            "properties": {
-                "points_redeemed": {
-                    "type": "integer",
-                    "example": 14
-                },
-                "product_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "product_name": {
-                    "type": "string",
-                    "example": "Kopi Susu Gula Aren"
-                },
-                "profit": {
-                    "type": "number",
-                    "example": 42000
-                },
-                "quantity": {
-                    "type": "number",
-                    "example": 6
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 3
-                }
-            }
-        },
-        "models.PointRedemptionsSummary": {
-            "type": "object",
-            "properties": {
-                "points_redeemed": {
-                    "type": "integer",
-                    "example": 14
-                },
-                "profit": {
-                    "type": "number",
-                    "example": 42000
-                },
-                "quantity": {
-                    "type": "number",
-                    "example": 6
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 3
-                }
-            }
-        },
-        "models.PointsResponse": {
-            "type": "object",
-            "properties": {
-                "points": {
-                    "type": "integer",
-                    "example": 170
-                }
-            }
-        },
-        "models.PointsSetting": {
-            "type": "object",
-            "properties": {
-                "earn_on_credit_sales": {
-                    "type": "boolean",
-                    "example": false
-                },
-                "earn_points": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 1
-                },
-                "earn_spend_amount": {
-                    "description": "earn_points points for every earn_spend_amount spent",
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 10000
-                },
-                "expiry_days": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 0
-                },
-                "is_enabled": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "minimum_redeem_points": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 0
-                },
-                "redeem_point_value": {
-                    "description": "what one redeemed point is worth",
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 100
-                }
-            }
-        },
         "models.Product": {
             "type": "object",
             "properties": {
@@ -35061,12 +17699,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
                 },
-                "customer_type_prices": {
-                    "type": "array",
-                    "items": {
-                        "type": "object"
-                    }
-                },
                 "description": {
                     "type": "string",
                     "example": "Iced milk coffee with palm sugar"
@@ -35083,6 +17715,15 @@ const docTemplate = `{
                     "type": "number",
                     "example": 10
                 },
+                "display_name": {
+                    "description": "name, and the variant after it",
+                    "type": "string",
+                    "example": "Kopi Susu Gula Aren / Large"
+                },
+                "has_variants": {
+                    "type": "boolean",
+                    "example": false
+                },
                 "id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
@@ -35096,6 +17737,10 @@ const docTemplate = `{
                     "items": {
                         "type": "object"
                     }
+                },
+                "is_available": {
+                    "type": "boolean",
+                    "example": true
                 },
                 "item_type": {
                     "type": "string",
@@ -35113,24 +17758,15 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Kopi Susu Gula Aren"
                 },
-                "online_description": {
+                "parent_id": {
                     "type": "string",
-                    "example": "Best seller"
-                },
-                "points_earned": {
-                    "type": "number",
-                    "example": 1
-                },
-                "points_to_redeem": {
-                    "type": "number",
-                    "example": 20
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"
                 },
                 "price_type": {
                     "type": "string",
                     "enum": [
                         "single",
-                        "wholesale",
-                        "customer_type"
+                        "wholesale"
                     ],
                     "example": "single"
                 },
@@ -35145,10 +17781,6 @@ const docTemplate = `{
                 "shelf_location": {
                     "type": "string",
                     "example": "A-3"
-                },
-                "show_in_online_store": {
-                    "type": "boolean",
-                    "example": true
                 },
                 "sku": {
                     "type": "string",
@@ -35187,10 +17819,14 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
                 },
+                "variant_name": {
+                    "type": "string",
+                    "example": "Large"
+                },
                 "variants": {
                     "type": "array",
                     "items": {
-                        "type": "object"
+                        "$ref": "#/definitions/models.ProductVariant"
                     }
                 },
                 "weight_grams": {
@@ -35215,12 +17851,6 @@ const docTemplate = `{
                 "category_id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "customer_type_prices": {
-                    "type": "array",
-                    "items": {
-                        "type": "object"
-                    }
                 },
                 "description": {
                     "type": "string",
@@ -35249,6 +17879,10 @@ const docTemplate = `{
                         "type": "object"
                     }
                 },
+                "is_available": {
+                    "type": "boolean",
+                    "example": true
+                },
                 "item_type": {
                     "type": "string",
                     "enum": [
@@ -35266,26 +17900,16 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Kopi Susu Gula Aren"
                 },
-                "online_description": {
+                "parent_id": {
+                    "description": "makes the product a variant of another one; it cannot be changed later",
                     "type": "string",
-                    "example": "Best seller"
-                },
-                "points_earned": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 1
-                },
-                "points_to_redeem": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 20
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"
                 },
                 "price_type": {
                     "type": "string",
                     "enum": [
                         "single",
-                        "wholesale",
-                        "customer_type"
+                        "wholesale"
                     ],
                     "example": "single"
                 },
@@ -35303,15 +17927,17 @@ const docTemplate = `{
                     "type": "string",
                     "example": "A-3"
                 },
-                "show_in_online_store": {
-                    "type": "boolean",
-                    "example": true
-                },
                 "sku": {
                     "type": "string",
                     "example": "P000001"
                 },
                 "stock": {
+                    "description": "the stock; a change is recorded in the stock history. Ignored for a product with variants",
+                    "type": "number",
+                    "example": 24
+                },
+                "stock_shown": {
+                    "description": "the stock shown when it was edited: sales made since then keep counting",
                     "type": "number",
                     "example": 24
                 },
@@ -35337,10 +17963,15 @@ const docTemplate = `{
                         "type": "object"
                     }
                 },
+                "variant_name": {
+                    "type": "string",
+                    "example": "Large"
+                },
                 "variants": {
+                    "description": "the variants of a parent, all of them: one that is left out is removed",
                     "type": "array",
                     "items": {
-                        "type": "object"
+                        "$ref": "#/definitions/models.ProductVariantRequest"
                     }
                 },
                 "weight_grams": {
@@ -35353,6 +17984,97 @@ const docTemplate = `{
                     "items": {
                         "type": "object"
                     }
+                }
+            }
+        },
+        "models.ProductVariant": {
+            "type": "object",
+            "properties": {
+                "barcode": {
+                    "type": "string",
+                    "example": "8991234567891"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
+                },
+                "is_available": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "minimum_stock": {
+                    "type": "number",
+                    "example": 2
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Large"
+                },
+                "purchase_price": {
+                    "type": "number",
+                    "example": 11500
+                },
+                "selling_price": {
+                    "type": "number",
+                    "example": 22000
+                },
+                "sku": {
+                    "type": "string",
+                    "example": "P000001-LARGE"
+                },
+                "stock": {
+                    "type": "number",
+                    "example": 8
+                }
+            }
+        },
+        "models.ProductVariantRequest": {
+            "type": "object",
+            "properties": {
+                "barcode": {
+                    "type": "string",
+                    "example": "8991234567891"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
+                },
+                "is_available": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "minimum_stock": {
+                    "type": "number",
+                    "minimum": 0,
+                    "example": 2
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Large"
+                },
+                "purchase_price": {
+                    "type": "number",
+                    "minimum": 0,
+                    "example": 11500
+                },
+                "selling_price": {
+                    "type": "number",
+                    "minimum": 0,
+                    "example": 22000
+                },
+                "sku": {
+                    "type": "string",
+                    "example": "P000001-LARGE"
+                },
+                "stock": {
+                    "description": "the stock of the variant; a change is recorded in its stock history",
+                    "type": "number",
+                    "example": 8
+                },
+                "stock_shown": {
+                    "description": "the stock shown when it was edited: sales made since then keep counting",
+                    "type": "number",
+                    "example": 8
                 }
             }
         },
@@ -35388,16 +18110,12 @@ const docTemplate = `{
                     "example": "Abigael Lestari"
                 },
                 "notifications": {
-                    "description": "which messages arrive on which channel: {\"app\": {\"billing\": true, …}, \"email\": {…}, \"whatsapp\": {…}}",
+                    "description": "which messages arrive on which channel: {\"app\": {\"promotions\": true, …}, \"email\": {…}, \"whatsapp\": {…}}",
                     "type": "object"
                 },
                 "phone": {
                     "type": "string",
                     "example": "+6281234567890"
-                },
-                "phone_verified": {
-                    "type": "boolean",
-                    "example": true
                 },
                 "two_factor_enabled": {
                     "type": "boolean",
@@ -35452,10 +18170,6 @@ const docTemplate = `{
         "models.ProfitLossRow": {
             "type": "object",
             "properties": {
-                "commissions": {
-                    "type": "number",
-                    "example": 3000
-                },
                 "cost_of_goods_sold": {
                     "type": "number",
                     "example": 90000
@@ -35497,10 +18211,6 @@ const docTemplate = `{
         "models.ProfitLossSummary": {
             "type": "object",
             "properties": {
-                "commissions": {
-                    "type": "number",
-                    "example": 3000
-                },
                 "cost_of_goods_sold": {
                     "type": "number",
                     "example": 90000
@@ -35532,684 +18242,6 @@ const docTemplate = `{
                 "other_income": {
                     "type": "number",
                     "example": 0
-                },
-                "purchase_total": {
-                    "type": "number",
-                    "example": 1925000
-                }
-            }
-        },
-        "models.Promotion": {
-            "type": "object",
-            "properties": {
-                "buy_quantity": {
-                    "type": "number",
-                    "example": 2
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "customer_type_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                    ]
-                },
-                "days": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "saturday",
-                        "sunday"
-                    ]
-                },
-                "description": {
-                    "type": "string",
-                    "example": "10% off on weekends"
-                },
-                "discount_type": {
-                    "type": "string",
-                    "enum": [
-                        "percent",
-                        "amount"
-                    ],
-                    "example": "percent"
-                },
-                "discount_value": {
-                    "type": "number",
-                    "example": 10
-                },
-                "end_date": {
-                    "type": "string",
-                    "example": "2026-11-30"
-                },
-                "end_time": {
-                    "type": "string",
-                    "example": "21:00"
-                },
-                "get_quantity": {
-                    "type": "number",
-                    "example": 1
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "is_active": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "minimum_purchase": {
-                    "type": "number",
-                    "example": 50000
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Weekend deal"
-                },
-                "products": {
-                    "type": "array",
-                    "items": {
-                        "type": "object"
-                    }
-                },
-                "start_date": {
-                    "type": "string",
-                    "example": "2026-11-01"
-                },
-                "start_time": {
-                    "type": "string",
-                    "example": "09:00"
-                },
-                "type": {
-                    "type": "string",
-                    "enum": [
-                        "product_discount",
-                        "buy_x_get_y",
-                        "minimum_purchase"
-                    ],
-                    "example": "product_discount"
-                },
-                "updated_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.PromotionProductsRow": {
-            "type": "object",
-            "properties": {
-                "discount_total": {
-                    "type": "number",
-                    "example": 10800
-                },
-                "net_sales": {
-                    "type": "number",
-                    "example": 97200
-                },
-                "product_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "product_name": {
-                    "type": "string",
-                    "example": "Kopi Susu Gula Aren"
-                },
-                "profit": {
-                    "type": "number",
-                    "example": 40200
-                },
-                "promotion_name": {
-                    "type": "string",
-                    "example": "Weekend deal"
-                },
-                "quantity": {
-                    "type": "number",
-                    "example": 6
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 3
-                }
-            }
-        },
-        "models.PromotionProductsSummary": {
-            "type": "object",
-            "properties": {
-                "net_sales": {
-                    "type": "number",
-                    "example": 97200
-                },
-                "profit": {
-                    "type": "number",
-                    "example": 40200
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 3
-                }
-            }
-        },
-        "models.PromotionRequest": {
-            "type": "object",
-            "properties": {
-                "buy_quantity": {
-                    "type": "number",
-                    "minimum": 1,
-                    "example": 2
-                },
-                "customer_type_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                    ]
-                },
-                "days": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "saturday",
-                        "sunday"
-                    ]
-                },
-                "description": {
-                    "type": "string",
-                    "example": "10% off on weekends"
-                },
-                "discount_type": {
-                    "type": "string",
-                    "enum": [
-                        "percent",
-                        "amount"
-                    ],
-                    "example": "percent"
-                },
-                "discount_value": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 10
-                },
-                "end_date": {
-                    "type": "string",
-                    "example": "2026-11-30"
-                },
-                "end_time": {
-                    "type": "string",
-                    "example": "21:00"
-                },
-                "get_quantity": {
-                    "type": "number",
-                    "minimum": 1,
-                    "example": 1
-                },
-                "is_active": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "minimum_purchase": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 50000
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Weekend deal"
-                },
-                "products": {
-                    "type": "array",
-                    "items": {
-                        "type": "object"
-                    }
-                },
-                "start_date": {
-                    "type": "string",
-                    "example": "2026-11-01"
-                },
-                "start_time": {
-                    "type": "string",
-                    "example": "09:00"
-                },
-                "type": {
-                    "type": "string",
-                    "enum": [
-                        "product_discount",
-                        "buy_x_get_y",
-                        "minimum_purchase"
-                    ],
-                    "example": "product_discount"
-                }
-            }
-        },
-        "models.PromotionTransactionsRow": {
-            "type": "object",
-            "properties": {
-                "discount_total": {
-                    "type": "number",
-                    "example": 45000
-                },
-                "net_sales": {
-                    "type": "number",
-                    "example": 900000
-                },
-                "profit": {
-                    "type": "number",
-                    "example": 310000
-                },
-                "promotion_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "promotion_name": {
-                    "type": "string",
-                    "example": "Weekend deal"
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 12
-                }
-            }
-        },
-        "models.PromotionTransactionsSummary": {
-            "type": "object",
-            "properties": {
-                "discount_total": {
-                    "type": "number",
-                    "example": 45000
-                },
-                "net_sales": {
-                    "type": "number",
-                    "example": 900000
-                },
-                "profit": {
-                    "type": "number",
-                    "example": 310000
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 12
-                }
-            }
-        },
-        "models.Purchase": {
-            "type": "object",
-            "properties": {
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "discount_total": {
-                    "type": "number",
-                    "example": 0
-                },
-                "due_date": {
-                    "type": "string",
-                    "example": "2026-12-08"
-                },
-                "fee_total": {
-                    "type": "number",
-                    "example": 25000
-                },
-                "grand_total": {
-                    "type": "number",
-                    "example": 1925000
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d80"
-                },
-                "invoice_number": {
-                    "type": "string",
-                    "example": "INV-88213"
-                },
-                "items": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.PurchaseItem"
-                    }
-                },
-                "note": {
-                    "type": "string",
-                    "example": "monthly restock"
-                },
-                "paid_amount": {
-                    "type": "number",
-                    "example": 500000
-                },
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "cash",
-                        "debit",
-                        "credit_card",
-                        "qris",
-                        "e_wallet",
-                        "bank_transfer",
-                        "other"
-                    ],
-                    "example": "bank_transfer"
-                },
-                "payment_type": {
-                    "type": "string",
-                    "enum": [
-                        "cash",
-                        "credit"
-                    ],
-                    "example": "credit"
-                },
-                "purchase_date": {
-                    "type": "string",
-                    "example": "2026-11-08"
-                },
-                "receipt_number": {
-                    "type": "string",
-                    "example": "PO/20261108/0003"
-                },
-                "staff_name": {
-                    "type": "string",
-                    "example": "Abigael Lestari"
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "completed",
-                        "unpaid"
-                    ],
-                    "example": "unpaid"
-                },
-                "subtotal": {
-                    "type": "number",
-                    "example": 1900000
-                },
-                "supplier": {
-                    "$ref": "#/definitions/models.Reference"
-                },
-                "supplier_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d81"
-                },
-                "supplier_name": {
-                    "type": "string",
-                    "example": "PT Sumber Makmur"
-                },
-                "tax_total": {
-                    "type": "number",
-                    "example": 0
-                },
-                "updated_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.PurchaseItem": {
-            "type": "object",
-            "properties": {
-                "discount_amount": {
-                    "type": "number",
-                    "example": 0
-                },
-                "product_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e"
-                },
-                "product_name": {
-                    "type": "string",
-                    "example": "Gula Aren 1 kg"
-                },
-                "quantity": {
-                    "type": "number",
-                    "example": 20
-                },
-                "subtotal": {
-                    "type": "number",
-                    "example": 1900000
-                },
-                "unit": {
-                    "type": "string",
-                    "example": "kg"
-                },
-                "unit_cost": {
-                    "type": "number",
-                    "example": 95000
-                }
-            }
-        },
-        "models.PurchaseItemRequest": {
-            "type": "object",
-            "properties": {
-                "discount_amount": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 0
-                },
-                "product_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e"
-                },
-                "quantity": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 20
-                },
-                "unit": {
-                    "type": "string",
-                    "example": "kg"
-                },
-                "unit_cost": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 95000
-                }
-            }
-        },
-        "models.PurchaseRequest": {
-            "type": "object",
-            "properties": {
-                "discount_total": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 0
-                },
-                "due_date": {
-                    "type": "string",
-                    "example": "2026-12-08"
-                },
-                "fee_total": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 25000
-                },
-                "invoice_number": {
-                    "type": "string",
-                    "example": "INV-88213"
-                },
-                "items": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.PurchaseItemRequest"
-                    }
-                },
-                "note": {
-                    "type": "string",
-                    "example": "monthly restock"
-                },
-                "paid_amount": {
-                    "description": "with a credit purchase: the down payment",
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 500000
-                },
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "cash",
-                        "debit",
-                        "credit_card",
-                        "qris",
-                        "e_wallet",
-                        "bank_transfer",
-                        "other"
-                    ],
-                    "example": "bank_transfer"
-                },
-                "payment_type": {
-                    "type": "string",
-                    "enum": [
-                        "cash",
-                        "credit"
-                    ],
-                    "example": "credit"
-                },
-                "purchase_date": {
-                    "type": "string",
-                    "example": "2026-11-08"
-                },
-                "supplier_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d81"
-                },
-                "tax_total": {
-                    "type": "number",
-                    "minimum": 0,
-                    "example": 0
-                }
-            }
-        },
-        "models.PurchaseTransactionsRow": {
-            "type": "object",
-            "properties": {
-                "grand_total": {
-                    "type": "number",
-                    "example": 1925000
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "paid_amount": {
-                    "type": "number",
-                    "example": 500000
-                },
-                "payment_type": {
-                    "type": "string",
-                    "example": "credit"
-                },
-                "purchase_date": {
-                    "type": "string",
-                    "example": "2026-11-08"
-                },
-                "receipt_number": {
-                    "type": "string",
-                    "example": "PO/20261108/0003"
-                },
-                "staff_name": {
-                    "type": "string",
-                    "example": "Abigael Lestari"
-                },
-                "supplier_name": {
-                    "type": "string",
-                    "example": "PT Sumber Makmur"
-                }
-            }
-        },
-        "models.PurchaseTransactionsSummary": {
-            "type": "object",
-            "properties": {
-                "grand_total": {
-                    "type": "number",
-                    "example": 1925000
-                },
-                "purchase_count": {
-                    "type": "integer",
-                    "example": 3
-                }
-            }
-        },
-        "models.QROrderSetting": {
-            "type": "object",
-            "properties": {
-                "addons_enabled": {
-                    "type": "boolean",
-                    "example": false
-                },
-                "cashier_payment_enabled": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "category_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                    ]
-                },
-                "is_enabled": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "kiosk_enabled": {
-                    "type": "boolean",
-                    "example": false
-                },
-                "menu_layout": {
-                    "type": "string",
-                    "enum": [
-                        "tabs",
-                        "by_category"
-                    ],
-                    "example": "tabs"
-                },
-                "notify_owner": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "notify_staff_ids": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                    ]
-                },
-                "order_expiry_hours": {
-                    "type": "number",
-                    "enum": [
-                        3,
-                        6,
-                        12,
-                        24
-                    ],
-                    "example": 3
-                },
-                "payment_timing": {
-                    "type": "string",
-                    "enum": [
-                        "pay_later",
-                        "pay_now"
-                    ],
-                    "example": "pay_later"
-                },
-                "qris_enabled": {
-                    "type": "boolean",
-                    "example": false
-                },
-                "table_ordering_enabled": {
-                    "type": "boolean",
-                    "example": false
                 }
             }
         },
@@ -36240,21 +18272,9 @@ const docTemplate = `{
                     "type": "boolean",
                     "example": false
                 },
-                "show_customer_address": {
-                    "type": "boolean",
-                    "example": false
-                },
-                "show_feedback_link": {
-                    "type": "boolean",
-                    "example": false
-                },
                 "show_logo": {
                     "type": "boolean",
                     "example": true
-                },
-                "show_points": {
-                    "type": "boolean",
-                    "example": false
                 },
                 "show_price_type": {
                     "type": "boolean",
@@ -36300,80 +18320,6 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "Member"
-                }
-            }
-        },
-        "models.Referral": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "LESTARI"
-                },
-                "referred_businesses": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.ReferredBusiness"
-                    }
-                },
-                "referred_count": {
-                    "type": "integer",
-                    "example": 3
-                },
-                "reward_balance": {
-                    "type": "number",
-                    "example": 50000
-                },
-                "share_url": {
-                    "type": "string",
-                    "example": "https://backoffice.example.com/register?ref=LESTARI"
-                }
-            }
-        },
-        "models.ReferralCode": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "LESTARI"
-                },
-                "share_url": {
-                    "type": "string",
-                    "example": "https://backoffice.example.com/register?ref=LESTARI"
-                }
-            }
-        },
-        "models.ReferralCodeRequest": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "LESTARI"
-                }
-            }
-        },
-        "models.ReferredBusiness": {
-            "type": "object",
-            "properties": {
-                "joined_at": {
-                    "type": "string",
-                    "example": "2026-10-02T09:15:00+07:00"
-                },
-                "reward_amount": {
-                    "type": "number",
-                    "example": 25000
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "registered",
-                        "subscribed"
-                    ],
-                    "example": "subscribed"
-                },
-                "store_name": {
-                    "type": "string",
-                    "example": "Toko Maju"
                 }
             }
         },
@@ -36440,10 +18386,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "+6281234567890"
                 },
-                "referral_code": {
-                    "type": "string",
-                    "example": "LESTARI"
-                },
                 "store_name": {
                     "type": "string",
                     "example": "Apotik Lestari"
@@ -36460,14 +18402,6 @@ const docTemplate = `{
                 "created_at": {
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
-                },
-                "customer_name": {
-                    "type": "string",
-                    "example": "Ruth Simanjuntak"
-                },
-                "customer_type": {
-                    "type": "string",
-                    "example": "Member"
                 },
                 "grand_total": {
                     "type": "number",
@@ -36489,18 +18423,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "cash"
                 },
-                "payment_type": {
-                    "type": "string",
-                    "example": "cash"
-                },
-                "points_earned": {
-                    "type": "integer",
-                    "example": 14
-                },
-                "points_redeemed": {
-                    "type": "integer",
-                    "example": 0
-                },
                 "profit": {
                     "type": "number",
                     "example": 42000
@@ -36520,10 +18442,6 @@ const docTemplate = `{
                 "staff_email": {
                     "type": "string",
                     "example": "abigael@lestari.id"
-                },
-                "status": {
-                    "type": "string",
-                    "example": "completed"
                 }
             }
         },
@@ -36579,19 +18497,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.ResetOTPRequest": {
-            "type": "object",
-            "properties": {
-                "channel": {
-                    "type": "string",
-                    "enum": [
-                        "email",
-                        "whatsapp"
-                    ],
-                    "example": "email"
-                }
-            }
-        },
         "models.Return": {
             "type": "object",
             "properties": {
@@ -36602,9 +18507,6 @@ const docTemplate = `{
                 "created_at": {
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
-                },
-                "customer": {
-                    "$ref": "#/definitions/models.Reference"
                 },
                 "id": {
                     "type": "string",
@@ -36619,14 +18521,6 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/models.ReturnItem"
                     }
-                },
-                "purchase_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d80"
-                },
-                "purchase_number": {
-                    "type": "string",
-                    "example": "PO/20261108/0003"
                 },
                 "reason": {
                     "type": "string",
@@ -36651,9 +18545,6 @@ const docTemplate = `{
                 "sale_id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "supplier": {
-                    "$ref": "#/definitions/models.Reference"
                 }
             }
         },
@@ -36713,26 +18604,14 @@ const docTemplate = `{
                     "example": "wrong size"
                 },
                 "refund_method": {
-                    "description": "cash by default; a purchase return may also reduce the payable (reduce_payable)",
+                    "description": "how the money went back, cash by default",
                     "type": "string",
                     "example": "cash"
-                }
-            }
-        },
-        "models.RewardTransfer": {
-            "type": "object",
-            "properties": {
-                "coin_balance": {
-                    "type": "number",
-                    "example": 300000
                 },
-                "reward_balance": {
-                    "type": "number",
-                    "example": 0
-                },
-                "transferred": {
-                    "type": "number",
-                    "example": 50000
+                "shift_id": {
+                    "description": "the open shift whose drawer paid the refund",
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"
                 }
             }
         },
@@ -36792,28 +18671,9 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
                 },
-                "customer": {
-                    "$ref": "#/definitions/models.Reference"
-                },
-                "customer_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
-                },
-                "customer_name": {
-                    "type": "string",
-                    "example": "Ruth Simanjuntak"
-                },
-                "customer_type": {
-                    "type": "string",
-                    "example": "Member"
-                },
                 "discount_total": {
                     "type": "number",
                     "example": 5000
-                },
-                "due_date": {
-                    "type": "string",
-                    "example": "2026-12-08"
                 },
                 "fee_total": {
                     "type": "number",
@@ -36864,23 +18724,8 @@ const docTemplate = `{
                     ],
                     "example": "cash"
                 },
-                "payment_type": {
-                    "type": "string",
-                    "enum": [
-                        "cash",
-                        "credit"
-                    ],
-                    "example": "cash"
-                },
-                "points_earned": {
-                    "type": "integer",
-                    "example": 14
-                },
-                "points_redeemed": {
-                    "type": "integer",
-                    "example": 0
-                },
                 "profit": {
+                    "description": "null for cashiers",
                     "type": "number",
                     "example": 42000
                 },
@@ -36895,14 +18740,6 @@ const docTemplate = `{
                 "service_charge": {
                     "type": "number",
                     "example": 0
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "completed",
-                        "unpaid"
-                    ],
-                    "example": "completed"
                 },
                 "subtotal": {
                     "type": "number",
@@ -36946,14 +18783,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6d"
                 },
-                "points_earned": {
-                    "type": "integer",
-                    "example": 2
-                },
-                "points_redeemed": {
-                    "type": "integer",
-                    "example": 0
-                },
                 "product_id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e"
@@ -36988,10 +18817,6 @@ const docTemplate = `{
                     "type": "number",
                     "example": 0
                 },
-                "points_redeemed": {
-                    "type": "integer",
-                    "example": 0
-                },
                 "product_id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e"
@@ -37001,13 +18826,9 @@ const docTemplate = `{
                     "example": 2
                 },
                 "unit_price": {
-                    "description": "overrides the price worked out from the product (variant, wholesale and customer-type prices)",
+                    "description": "overrides the price worked out from the product (its wholesale prices)",
                     "type": "number",
                     "example": 18000
-                },
-                "variant_name": {
-                    "type": "string",
-                    "example": "Large"
                 }
             }
         },
@@ -37019,18 +18840,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
                 },
-                "customer_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
-                },
                 "discount_total": {
                     "description": "manual discount on the whole sale",
                     "type": "number",
                     "example": 5000
-                },
-                "due_date": {
-                    "type": "string",
-                    "example": ""
                 },
                 "fee_ids": {
                     "type": "array",
@@ -37056,7 +18869,7 @@ const docTemplate = `{
                     "example": "no sugar"
                 },
                 "paid_amount": {
-                    "description": "the grand total when empty; a credit sale may pay less",
+                    "description": "what the customer handed over; the grand total when empty",
                     "type": "number",
                     "example": 200000
                 },
@@ -37072,19 +18885,6 @@ const docTemplate = `{
                         "other"
                     ],
                     "example": "cash"
-                },
-                "payment_type": {
-                    "type": "string",
-                    "enum": [
-                        "cash",
-                        "credit"
-                    ],
-                    "example": "cash"
-                },
-                "points_redeemed": {
-                    "description": "points redeemed as a discount on the whole sale",
-                    "type": "integer",
-                    "example": 0
                 },
                 "receipt_number": {
                     "description": "generated (S/YYYYMMDD/NNNN) when empty",
@@ -37292,7 +19092,7 @@ const docTemplate = `{
             "properties": {
                 "actual_cash": {
                     "type": "number",
-                    "example": 1400000
+                    "example": 1398000
                 },
                 "cash_drawer_id": {
                     "type": "string",
@@ -37302,13 +19102,9 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Front counter"
                 },
-                "cash_in": {
+                "cash_refunds": {
                     "type": "number",
-                    "example": 0
-                },
-                "cash_out": {
-                    "type": "number",
-                    "example": 50000
+                    "example": 35000
                 },
                 "cash_sales": {
                     "type": "number",
@@ -37326,13 +19122,33 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2026-11-08T16:00:00+07:00"
                 },
+                "closing_denominations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
+                },
                 "difference": {
                     "type": "number",
-                    "example": 0
+                    "example": -2000
+                },
+                "difference_reason": {
+                    "type": "string",
+                    "example": "Wrong change"
                 },
                 "expected_cash": {
                     "type": "number",
                     "example": 1400000
+                },
+                "expense_total": {
+                    "type": "number",
+                    "example": 15000
+                },
+                "expenses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ShiftExpense"
+                    }
                 },
                 "id": {
                     "type": "string",
@@ -37345,6 +19161,12 @@ const docTemplate = `{
                 "opening_cash": {
                     "type": "number",
                     "example": 200000
+                },
+                "opening_denominations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
                 },
                 "payments": {
                     "type": "array",
@@ -37359,15 +19181,51 @@ const docTemplate = `{
             "properties": {
                 "actual_cash": {
                     "type": "number",
-                    "example": 1400000
+                    "example": 1398000
                 },
-                "cash_in": {
-                    "type": "number",
-                    "example": 0
+                "closing_denominations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
                 },
-                "cash_out": {
+                "difference_reason": {
+                    "type": "string",
+                    "example": "Wrong change"
+                }
+            }
+        },
+        "models.ShiftExpense": {
+            "type": "object",
+            "properties": {
+                "amount": {
                     "type": "number",
-                    "example": 50000
+                    "example": 15000
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-11-08T12:10:00+07:00"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Ice"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d73"
+                }
+            }
+        },
+        "models.ShiftExpenseRequest": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number",
+                    "example": 15000
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Ice"
                 }
             }
         },
@@ -37381,6 +19239,12 @@ const docTemplate = `{
                 "opening_cash": {
                     "type": "number",
                     "example": 200000
+                },
+                "opening_denominations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
                 }
             }
         },
@@ -37442,8 +19306,6 @@ const docTemplate = `{
                 "role": {
                     "type": "string",
                     "enum": [
-                        "administrator",
-                        "manager",
                         "cashier"
                     ],
                     "example": "cashier"
@@ -37460,48 +19322,6 @@ const docTemplate = `{
                 "updated_at": {
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.StaffBillingEstimate": {
-            "type": "object",
-            "properties": {
-                "currency": {
-                    "type": "string",
-                    "example": "IDR"
-                },
-                "current_staff": {
-                    "type": "integer",
-                    "example": 2
-                },
-                "included_staff": {
-                    "type": "integer",
-                    "example": 2
-                },
-                "monthly_cost": {
-                    "type": "number",
-                    "example": 15000
-                }
-            }
-        },
-        "models.StaffPermissions": {
-            "type": "object",
-            "properties": {
-                "available": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.PermissionOption"
-                    }
-                },
-                "permissions": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "sales",
-                        "customers"
-                    ]
                 }
             }
         },
@@ -37534,21 +19354,9 @@ const docTemplate = `{
                     "type": "string",
                     "example": "+6281299990001"
                 },
-                "ppob_pin": {
-                    "description": "six digits that confirm PPOB sales",
-                    "type": "string",
-                    "example": "123456"
-                },
-                "reset_permissions": {
-                    "description": "with a role on update: give the default access rights of that role",
-                    "type": "boolean",
-                    "example": false
-                },
                 "role": {
                     "type": "string",
                     "enum": [
-                        "administrator",
-                        "manager",
                         "cashier"
                     ],
                     "example": "cashier"
@@ -37690,7 +19498,6 @@ const docTemplate = `{
                         "adjustment",
                         "opname",
                         "sale",
-                        "purchase",
                         "return",
                         "transfer_in",
                         "transfer_out"
@@ -37749,8 +19556,6 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "owner",
-                        "administrator",
-                        "manager",
                         "cashier"
                     ],
                     "example": "owner"
@@ -37864,8 +19669,6 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "owner",
-                        "administrator",
-                        "manager",
                         "cashier"
                     ],
                     "example": "owner"
@@ -38119,216 +19922,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.Storage": {
-            "type": "object",
-            "properties": {
-                "expires_at": {
-                    "description": "until when bought storage lasts (YYYY-MM-DD)",
-                    "type": "string",
-                    "example": "2026-12-08"
-                },
-                "plan": {
-                    "type": "string",
-                    "example": "pro"
-                },
-                "quota_mb": {
-                    "type": "number",
-                    "example": 500
-                },
-                "transaction_count": {
-                    "type": "integer",
-                    "example": 1840
-                },
-                "used_mb": {
-                    "type": "number",
-                    "example": 12.4
-                }
-            }
-        },
-        "models.StoragePurchase": {
-            "type": "object",
-            "properties": {
-                "coin_balance": {
-                    "type": "number",
-                    "example": 235000
-                },
-                "expires_at": {
-                    "type": "string",
-                    "example": "2026-12-08"
-                },
-                "quota_mb": {
-                    "type": "number",
-                    "example": 1524
-                }
-            }
-        },
-        "models.StoragePurchaseRequest": {
-            "type": "object",
-            "properties": {
-                "package": {
-                    "type": "string",
-                    "enum": [
-                        "1gb_monthly",
-                        "5gb_monthly",
-                        "10gb_monthly"
-                    ],
-                    "example": "1gb_monthly"
-                },
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "coin"
-                    ],
-                    "example": "coin"
-                }
-            }
-        },
-        "models.StorePlugin": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "business"
-                },
-                "expires_at": {
-                    "type": "string",
-                    "example": "2026-11-15T10:32:00+07:00"
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "active",
-                        "trial"
-                    ],
-                    "example": "trial"
-                }
-            }
-        },
-        "models.StoreRating": {
-            "type": "object",
-            "properties": {
-                "comment": {
-                    "type": "string",
-                    "example": "Fast and friendly"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "rating": {
-                    "type": "integer",
-                    "maximum": 5,
-                    "minimum": 1,
-                    "example": 5
-                },
-                "tags": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "service",
-                        "price"
-                    ]
-                }
-            }
-        },
-        "models.StoreRatingRequest": {
-            "type": "object",
-            "properties": {
-                "comment": {
-                    "type": "string",
-                    "example": "Fast and friendly"
-                },
-                "customer_name": {
-                    "type": "string",
-                    "example": "Siti"
-                },
-                "rating": {
-                    "type": "integer",
-                    "maximum": 5,
-                    "minimum": 1,
-                    "example": 5
-                },
-                "sale_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "tags": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "service",
-                        "price"
-                    ]
-                }
-            }
-        },
-        "models.StoreRatingRow": {
-            "type": "object",
-            "properties": {
-                "comment": {
-                    "type": "string",
-                    "example": "Friendly service"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
-                "customer_name": {
-                    "type": "string",
-                    "example": "Ruth Simanjuntak"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
-                },
-                "rating": {
-                    "type": "integer",
-                    "example": 5
-                },
-                "receipt_number": {
-                    "type": "string",
-                    "example": "S/20261108/0007"
-                },
-                "tags": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "friendly",
-                        "fast"
-                    ]
-                }
-            }
-        },
-        "models.StoreRatingSummary": {
-            "type": "object",
-            "properties": {
-                "average_rating": {
-                    "type": "number",
-                    "example": 4.6
-                },
-                "rating_breakdown": {
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "integer",
-                        "format": "int64"
-                    }
-                },
-                "review_count": {
-                    "type": "integer",
-                    "example": 12
-                }
-            }
-        },
         "models.StoreSetting": {
             "type": "object",
             "properties": {
@@ -38419,16 +20012,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
                 },
-                "stock_valuation_method": {
-                    "type": "string",
-                    "enum": [
-                        "default",
-                        "fifo",
-                        "lifo",
-                        "average"
-                    ],
-                    "example": "average"
-                },
                 "timezone": {
                     "type": "string",
                     "enum": [
@@ -38440,108 +20023,626 @@ const docTemplate = `{
                 }
             }
         },
-        "models.SubscriptionRequest": {
+        "models.SyncCashDrawer": {
             "type": "object",
             "properties": {
-                "payment_method": {
+                "id": {
                     "type": "string",
-                    "enum": [
-                        "coin",
-                        "virtual_account",
-                        "qris",
-                        "e_wallet",
-                        "credit_card",
-                        "convenience_store",
-                        "manual_transfer"
-                    ],
-                    "example": "qris"
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d72"
                 },
-                "plan": {
+                "name": {
                     "type": "string",
-                    "enum": [
-                        "pro_monthly",
-                        "pro_quarterly",
-                        "pro_yearly"
-                    ],
-                    "example": "pro_monthly"
-                },
-                "promo_code": {
-                    "type": "string",
-                    "example": "HEMAT10"
+                    "example": "Main drawer"
                 }
             }
         },
-        "models.Supplier": {
+        "models.SyncCategory": {
             "type": "object",
             "properties": {
-                "address": {
+                "color": {
                     "type": "string",
-                    "example": "Jl. Merdeka No. 1, Medan"
+                    "example": "#198754"
                 },
-                "code": {
+                "id": {
                     "type": "string",
-                    "example": "SUP-001"
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"
                 },
-                "contact_person": {
+                "name": {
                     "type": "string",
-                    "example": "Budi"
+                    "example": "Beverages"
                 },
-                "created_at": {
+                "sort_order": {
+                    "type": "integer",
+                    "example": 1
+                }
+            }
+        },
+        "models.SyncDiscount": {
+            "type": "object",
+            "properties": {
+                "id": {
                     "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6d"
                 },
-                "email": {
+                "name": {
                     "type": "string",
-                    "example": "sales@sumbermakmur.co.id"
+                    "example": "Rp 2.000 off"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "percent",
+                        "amount"
+                    ],
+                    "example": "amount"
+                },
+                "value": {
+                    "type": "number",
+                    "example": 2000
+                }
+            }
+        },
+        "models.SyncDownload": {
+            "type": "object",
+            "properties": {
+                "cash_drawers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncCashDrawer"
+                    }
+                },
+                "categories": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncCategory"
+                    }
+                },
+                "deleted_product_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d70"
+                    ]
+                },
+                "discounts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncDiscount"
+                    }
+                },
+                "fees": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncFee"
+                    }
+                },
+                "is_full": {
+                    "description": "true: products holds every product, so the phone drops the ones it does not find there",
+                    "type": "boolean",
+                    "example": false
+                },
+                "payment_methods": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncPaymentMethod"
+                    }
+                },
+                "products": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncProduct"
+                    }
+                },
+                "settings": {
+                    "$ref": "#/definitions/models.SyncSettings"
+                },
+                "synced_at": {
+                    "description": "send it as ?since= of the next download",
+                    "type": "string",
+                    "example": "2026-11-08T10:32:00.123456+07:00"
+                },
+                "taxes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncTax"
+                    }
+                }
+            }
+        },
+        "models.SyncFee": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number",
+                    "example": 1000
+                },
+                "amount_type": {
+                    "type": "string",
+                    "enum": [
+                        "percent",
+                        "amount"
+                    ],
+                    "example": "amount"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Packaging"
+                }
+            }
+        },
+        "models.SyncPaymentMethod": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "QRIS"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "cash",
+                        "debit",
+                        "credit_card",
+                        "qris",
+                        "e_wallet",
+                        "bank_transfer",
+                        "other"
+                    ],
+                    "example": "qris"
+                }
+            }
+        },
+        "models.SyncProduct": {
+            "type": "object",
+            "properties": {
+                "barcode": {
+                    "type": "string",
+                    "example": "8991234567890"
+                },
+                "category_id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"
+                },
+                "discount_type": {
+                    "type": "string",
+                    "enum": [
+                        "percent",
+                        "amount"
+                    ],
+                    "example": "percent"
+                },
+                "discount_value": {
+                    "type": "number",
+                    "example": 10
+                },
+                "has_variants": {
+                    "description": "a parent is not sold: the cashier chooses one of its variants. Its own price and stock mean nothing",
+                    "type": "boolean",
+                    "example": false
                 },
                 "id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
                 },
+                "image_url": {
+                    "type": "string",
+                    "example": "/uploads/kopi-susu.jpg"
+                },
+                "is_available": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "item_type": {
+                    "type": "string",
+                    "enum": [
+                        "product",
+                        "service"
+                    ],
+                    "example": "product"
+                },
+                "minimum_stock": {
+                    "type": "number",
+                    "example": 5
+                },
                 "name": {
                     "type": "string",
-                    "example": "PT Sumber Makmur"
+                    "example": "Kopi Susu Gula Aren"
                 },
-                "payable_balance": {
-                    "type": "number",
-                    "example": 250000
-                },
-                "phone": {
+                "parent_id": {
+                    "description": "a variant has the id of its parent and the name of the parent in name",
                     "type": "string",
-                    "example": "+6281234567890"
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"
+                },
+                "price_type": {
+                    "type": "string",
+                    "enum": [
+                        "single",
+                        "wholesale"
+                    ],
+                    "example": "single"
+                },
+                "selling_price": {
+                    "type": "number",
+                    "example": 18000
+                },
+                "sku": {
+                    "type": "string",
+                    "example": "P000001"
+                },
+                "stock": {
+                    "type": "number",
+                    "example": 24
+                },
+                "tax_id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
+                },
+                "track_stock": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "unit": {
+                    "type": "string",
+                    "example": "cup"
                 },
                 "updated_at": {
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
+                },
+                "variant_name": {
+                    "type": "string",
+                    "example": "Large"
+                },
+                "wholesale_prices": {
+                    "description": "[{\"min_quantity\": 12, \"price\": 17000}]",
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
                 }
             }
         },
-        "models.SupplierRequest": {
+        "models.SyncResult": {
             "type": "object",
             "properties": {
-                "address": {
+                "id": {
                     "type": "string",
-                    "example": "Jl. Merdeka No. 1, Medan"
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74"
                 },
-                "code": {
+                "kind": {
                     "type": "string",
-                    "example": "SUP-001"
+                    "enum": [
+                        "shift",
+                        "sale",
+                        "return"
+                    ],
+                    "example": "sale"
                 },
-                "contact_person": {
+                "message": {
                     "type": "string",
-                    "example": "Budi"
+                    "example": ""
                 },
-                "email": {
+                "status": {
                     "type": "string",
-                    "example": "sales@sumbermakmur.co.id"
+                    "enum": [
+                        "created",
+                        "duplicate",
+                        "failed"
+                    ],
+                    "example": "created"
+                }
+            }
+        },
+        "models.SyncReturn": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-11-08T11:05:00+07:00"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d75"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ReturnItemRequest"
+                    }
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "wrong size"
+                },
+                "refund_method": {
+                    "type": "string",
+                    "example": "cash"
+                },
+                "sale_id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74"
+                },
+                "shift_id": {
+                    "description": "the shift whose drawer paid the refund",
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"
+                }
+            }
+        },
+        "models.SyncSale": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-11-08T10:32:00+07:00"
+                },
+                "discount_total": {
+                    "description": "discount on the whole sale",
+                    "type": "number",
+                    "example": 1000
+                },
+                "fees": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SaleFee"
+                    }
+                },
+                "grand_total": {
+                    "type": "number",
+                    "example": 37000
+                },
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncSaleItem"
+                    }
+                },
+                "label": {
+                    "type": "string",
+                    "example": ""
+                },
+                "note": {
+                    "type": "string",
+                    "example": ""
+                },
+                "paid_amount": {
+                    "description": "what the customer handed over",
+                    "type": "number",
+                    "example": 50000
+                },
+                "payment_method": {
+                    "type": "string",
+                    "enum": [
+                        "cash",
+                        "debit",
+                        "credit_card",
+                        "qris",
+                        "e_wallet",
+                        "bank_transfer",
+                        "other"
+                    ],
+                    "example": "cash"
+                },
+                "receipt_number": {
+                    "description": "unique in the branch; give every phone its own prefix",
+                    "type": "string",
+                    "example": "S/20261108/A7K2-0001"
+                },
+                "rounding": {
+                    "type": "number",
+                    "example": 0
+                },
+                "service_charge": {
+                    "type": "number",
+                    "example": 0
+                },
+                "shift_id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"
+                },
+                "tax_id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
+                },
+                "tax_is_inclusive": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "tax_name": {
+                    "type": "string",
+                    "example": "PPN"
+                },
+                "tax_rate": {
+                    "type": "number",
+                    "example": 0
+                },
+                "tax_total": {
+                    "type": "number",
+                    "example": 0
+                }
+            }
+        },
+        "models.SyncSaleItem": {
+            "type": "object",
+            "properties": {
+                "discount_amount": {
+                    "description": "discount of the whole line",
+                    "type": "number",
+                    "example": 0
+                },
+                "product_id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
+                },
+                "product_name": {
+                    "type": "string",
+                    "example": "Kopi Susu Gula Aren"
+                },
+                "quantity": {
+                    "type": "number",
+                    "example": 2
+                },
+                "unit_price": {
+                    "type": "number",
+                    "example": 18000
+                },
+                "variant_name": {
+                    "type": "string",
+                    "example": ""
+                }
+            }
+        },
+        "models.SyncSettings": {
+            "type": "object",
+            "properties": {
+                "default_tax": {
+                    "$ref": "#/definitions/models.DefaultTaxSetting"
+                },
+                "receipt": {
+                    "$ref": "#/definitions/models.ReceiptSetting"
+                },
+                "rounding": {
+                    "$ref": "#/definitions/models.RoundingSetting"
+                },
+                "service_charge": {
+                    "$ref": "#/definitions/models.ServiceChargeSetting"
+                },
+                "store": {
+                    "$ref": "#/definitions/models.StoreSetting"
+                }
+            }
+        },
+        "models.SyncShift": {
+            "type": "object",
+            "properties": {
+                "actual_cash": {
+                    "type": "number",
+                    "example": 1398000
+                },
+                "cash_drawer_id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d72"
+                },
+                "closed_at": {
+                    "description": "empty while the shift is open, like everything below",
+                    "type": "string",
+                    "example": "2026-11-08T16:00:00+07:00"
+                },
+                "closing_denominations": {
+                    "description": "must add up to actual_cash",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
+                },
+                "difference_reason": {
+                    "description": "required when actual_cash is not expected_cash",
+                    "type": "string",
+                    "example": "Wrong change"
+                },
+                "expected_cash": {
+                    "description": "the expected cash the cashier saw",
+                    "type": "number",
+                    "example": 1400000
+                },
+                "expenses": {
+                    "description": "all expenses of the shift so far: they replace what was sent before, until the shift is closed",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ShiftExpense"
+                    }
+                },
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"
+                },
+                "opened_at": {
+                    "type": "string",
+                    "example": "2026-11-08T08:00:00+07:00"
+                },
+                "opening_cash": {
+                    "type": "number",
+                    "example": 200000
+                },
+                "opening_denominations": {
+                    "description": "must add up to opening_cash",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
+                }
+            }
+        },
+        "models.SyncTax": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
+                },
+                "is_inclusive": {
+                    "type": "boolean",
+                    "example": false
                 },
                 "name": {
                     "type": "string",
-                    "example": "PT Sumber Makmur"
+                    "example": "PPN"
                 },
-                "phone": {
-                    "type": "string",
-                    "example": "+6281234567890"
+                "rate": {
+                    "type": "number",
+                    "example": 11
+                }
+            }
+        },
+        "models.SyncUpload": {
+            "type": "object",
+            "properties": {
+                "returns": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncReturn"
+                    }
+                },
+                "sales": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncSale"
+                    }
+                },
+                "shifts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncShift"
+                    }
+                }
+            }
+        },
+        "models.SyncUploadResponse": {
+            "type": "object",
+            "properties": {
+                "failed": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SyncResult"
+                    }
                 }
             }
         },
@@ -38713,16 +20814,6 @@ const docTemplate = `{
         "models.User": {
             "type": "object",
             "properties": {
-                "active_plugins": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "attendance",
-                        "business"
-                    ]
-                },
                 "avatar_url": {
                     "type": "string",
                     "example": "/uploads/avatar.jpg"
@@ -38734,6 +20825,9 @@ const docTemplate = `{
                     "type": "string",
                     "example": "demo@lestari.id"
                 },
+                "features": {
+                    "$ref": "#/definitions/models.Features"
+                },
                 "id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
@@ -38742,31 +20836,14 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Abigael Lestari"
                 },
-                "permissions": {
-                    "description": "owners and administrators have [\"*\"]",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "products",
-                        "sales"
-                    ]
-                },
                 "phone": {
                     "type": "string",
                     "example": "+6281234567890"
-                },
-                "phone_verified": {
-                    "type": "boolean",
-                    "example": true
                 },
                 "role": {
                     "type": "string",
                     "enum": [
                         "owner",
-                        "administrator",
-                        "manager",
                         "cashier"
                     ],
                     "example": "owner"
@@ -38811,84 +20888,6 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "Apotik Lestari"
-                },
-                "plan": {
-                    "type": "string",
-                    "example": "pro"
-                },
-                "plan_expires_at": {
-                    "type": "string",
-                    "example": "2027-11-08T10:32:00+07:00"
-                }
-            }
-        },
-        "models.VisitorsRow": {
-            "type": "object",
-            "properties": {
-                "net_sales": {
-                    "type": "number",
-                    "example": 145000
-                },
-                "period": {
-                    "type": "string",
-                    "example": "10:00"
-                },
-                "visitor_count": {
-                    "type": "integer",
-                    "example": 12
-                }
-            }
-        },
-        "models.VisitorsSummary": {
-            "type": "object",
-            "properties": {
-                "average_per_period": {
-                    "type": "number",
-                    "example": 8.5
-                },
-                "net_sales": {
-                    "type": "number",
-                    "example": 145000
-                },
-                "visitor_count": {
-                    "type": "integer",
-                    "example": 12
-                }
-            }
-        },
-        "models.VoucherRedemption": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "WELCOME50K"
-                },
-                "coin_balance": {
-                    "type": "number",
-                    "example": 300000
-                },
-                "reward_amount": {
-                    "type": "number",
-                    "example": 50000
-                },
-                "reward_type": {
-                    "type": "string",
-                    "enum": [
-                        "coin",
-                        "subscription_days",
-                        "plugin",
-                        "ppob_free_fee"
-                    ],
-                    "example": "coin"
-                }
-            }
-        },
-        "models.VoucherRequest": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "WELCOME50K"
                 }
             }
         }
@@ -38915,7 +20914,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/api/v1",
 	Schemes:          []string{"http", "https"},
 	Title:            "Lestari API",
-	Description:      "Back-office API of the Lestari point of sale. Every response uses the same envelope; lists put a page of rows in data, errors put a code (and field messages) there.",
+	Description:      "API of the Lestari point of sale: the back office of the owner and the sync of the cashier app. Every response uses the same envelope; lists put a page of rows in data, errors put a code (and field messages) there.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

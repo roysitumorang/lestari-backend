@@ -64,7 +64,6 @@ const feeColumns = `t.id
 	, t.name
 	, t.amount_type
 	, t.amount::float8
-	, t.applies_to
 	, t.created_at
 	, t.updated_at`
 
@@ -76,7 +75,6 @@ var feeSortings = map[string]string{
 	"name":        "t.name",
 	"amount_type": "t.amount_type",
 	"amount":      "t.amount",
-	"applies_to":  "t.applies_to",
 }
 
 func scanFee(row pgx.Row) (*models.Fee, error) {
@@ -87,7 +85,6 @@ func scanFee(row pgx.Row) (*models.Fee, error) {
 		&response.Name,
 		&response.AmountType,
 		&response.Amount,
-		&response.AppliesTo,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 	)
@@ -108,7 +105,7 @@ func (q *feeRepository) FindFees(
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	response := []*models.Fee{}
 	if total == 0 {
@@ -132,20 +129,20 @@ func (q *feeRepository) FindFees(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		fee, err := scanFee(rows)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, err
+			return nil, 0, helper.Unexpected(err)
 		}
 		response = append(response, fee)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	return response, total, nil
 }
@@ -175,7 +172,7 @@ func (q *feeRepository) FindFee(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -194,10 +191,9 @@ func (q *feeRepository) CreateFee(
 		, name
 		, amount_type
 		, amount
-		, applies_to
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7)
+	) VALUES ($1, $2, $3, $4, $5, $6)
 	RETURNING id`)
 	var id uuid.UUID
 	err := tx.QueryRow(
@@ -207,13 +203,13 @@ func (q *feeRepository) CreateFee(
 		request.Name,
 		request.AmountType,
 		request.Amount,
-		request.AppliesTo,
 		request.CreatedAt,
 		request.UpdatedAt,
 	).Scan(&id)
 	if err != nil {
 		if err = writeError(err, models.ErrFeeConflict); !errors.Is(err, models.ErrFeeConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -234,7 +230,6 @@ func (q *feeRepository) UpdateFee(
 	_, _ = sb.WriteString(`SELECT t.name
 		, t.amount_type
 		, t.amount::float8
-		, t.applies_to
 	FROM fees t
 	WHERE t.id = $1
 		AND t.branch_id = $2
@@ -249,14 +244,13 @@ func (q *feeRepository) UpdateFee(
 		&current.Name,
 		&current.AmountType,
 		&current.Amount,
-		&current.AppliesTo,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrFeeNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -283,13 +277,6 @@ func (q *feeRepository) UpdateFee(
 		}
 		_, _ = fmt.Fprintf(sb, " amount = $%d", n)
 	}
-	if current.AppliesTo != request.AppliesTo {
-		params = append(params, request.AppliesTo)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " applies_to = $%d", n)
-	}
 	if len(params) > 0 {
 		params = append(params, request.UpdatedAt)
 		_, _ = fmt.Fprintf(sb, ", updated_at = $%d", len(params))
@@ -298,6 +285,7 @@ func (q *feeRepository) UpdateFee(
 		if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
 			if err = writeError(err, models.ErrFeeConflict); !errors.Is(err, models.ErrFeeConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				err = helper.Unexpected(err)
 			}
 			return nil, err
 		}
@@ -326,7 +314,7 @@ func (q *feeRepository) DeleteFees(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }
@@ -340,10 +328,6 @@ func (q *feeRepository) buildCondition(request *models.FeeFilter, sb *strings.Bu
 	if len(request.BranchIDs) > 0 {
 		params = append(params, request.BranchIDs)
 		conds = append(conds, helper.Sprintf("t.branch_id = ANY($%d)", len(params)))
-	}
-	if request.AppliesTo != nil {
-		params = append(params, *request.AppliesTo)
-		conds = append(conds, helper.Sprintf("t.applies_to = $%d", len(params)))
 	}
 	if request.Keyword != "" {
 		params = append(params, "%"+request.Keyword+"%")

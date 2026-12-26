@@ -176,7 +176,7 @@ func (q *stockTransferRepository) FindStockTransfers(
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	response := []*models.StockTransfer{}
 	if total == 0 {
@@ -200,20 +200,20 @@ func (q *stockTransferRepository) FindStockTransfers(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		stockTransfer, err := scanStockTransfer(rows)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, err
+			return nil, 0, helper.Unexpected(err)
 		}
 		response = append(response, stockTransfer)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	return response, total, nil
 }
@@ -243,7 +243,7 @@ func (q *stockTransferRepository) FindStockTransfer(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -266,7 +266,7 @@ func (q *stockTransferRepository) NextStockTransferNumber(
 	var count int64
 	if err := tx.QueryRow(ctx, sb.String(), storeID, prefix+"%").Scan(&count); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return "", err
+		return "", helper.Unexpected(err)
 	}
 	return helper.Sprintf("%s%04d", prefix, count+1), nil
 }
@@ -313,7 +313,7 @@ func (q *stockTransferRepository) CreateStockTransfer(
 			return nil, models.ErrReferenceNotFound
 		}
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return q.FindStockTransfer(ctx, tx, models.NewStockTransferFilter().WithStockTransferIDs(id))
 }
@@ -352,7 +352,7 @@ func (q *stockTransferRepository) CreateStockTransferItems(
 	}
 	if _, err := tx.Exec(ctx, sb.String(), params...); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -386,7 +386,7 @@ func (q *stockTransferRepository) FindStockTransferItems(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	response := []*models.StockTransferItem{}
@@ -401,13 +401,13 @@ func (q *stockTransferRepository) FindStockTransferItems(
 			&item.Note,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, &item)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -442,7 +442,7 @@ func (q *stockTransferRepository) LockStockTransfer(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -465,6 +465,7 @@ func (q *stockTransferRepository) UpdateReceivedQuantity(
 	_, err := tx.Exec(ctx, sb.String(), stockTransferID, productID, receivedQuantity)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		err = helper.Unexpected(err)
 	}
 	return err
 }
@@ -496,6 +497,7 @@ func (q *stockTransferRepository) UpdateStockTransferStatus(
 	_, err := tx.Exec(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		err = helper.Unexpected(err)
 	}
 	return err
 }
@@ -518,7 +520,7 @@ func (q *stockTransferRepository) DeleteStockTransfers(
 	tag, err := tx.Exec(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }

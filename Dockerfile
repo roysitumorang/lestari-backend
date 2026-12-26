@@ -3,7 +3,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/roysitumorang/lestari-backend/config.AppName=lestari" -o /out/lestari .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/roysitumorang/lestari-backend/build.AppName=lestari" -o /out/lestari .
 
 FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app

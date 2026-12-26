@@ -120,7 +120,7 @@ func (q *paymentMethodRepository) FindPaymentMethods(
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	response := []*models.PaymentMethod{}
 	if total == 0 {
@@ -144,20 +144,20 @@ func (q *paymentMethodRepository) FindPaymentMethods(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		paymentMethod, err := scanPaymentMethod(rows)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, err
+			return nil, 0, helper.Unexpected(err)
 		}
 		response = append(response, paymentMethod)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	return response, total, nil
 }
@@ -187,7 +187,7 @@ func (q *paymentMethodRepository) FindPaymentMethod(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -234,6 +234,7 @@ func (q *paymentMethodRepository) CreatePaymentMethod(
 	if err != nil {
 		if err = writeError(err, models.ErrPaymentMethodConflict); !errors.Is(err, models.ErrPaymentMethodConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -284,7 +285,7 @@ func (q *paymentMethodRepository) UpdatePaymentMethod(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -354,6 +355,7 @@ func (q *paymentMethodRepository) UpdatePaymentMethod(
 		if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
 			if err = writeError(err, models.ErrPaymentMethodConflict); !errors.Is(err, models.ErrPaymentMethodConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				err = helper.Unexpected(err)
 			}
 			return nil, err
 		}
@@ -382,7 +384,7 @@ func (q *paymentMethodRepository) DeletePaymentMethods(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }

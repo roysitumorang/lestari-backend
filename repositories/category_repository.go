@@ -60,11 +60,11 @@ func NewCategoryRepository(
 
 // categoryColumns is the SELECT list of categories (alias t), in the order scanCategory reads it.
 const categoryColumns = `t.id
-	, t.branch_id
+	, t.store_id
 	, t.name
 	, t.color
 	, t.sort_order::bigint
-	, (SELECT count(*) FROM products p WHERE p.category_id = t.id AND p.deleted_at IS NULL)::bigint
+	, (SELECT count(*) FROM products p WHERE p.category_id = t.id AND p.parent_id IS NULL AND p.deleted_at IS NULL)::bigint
 	, t.description
 	, t.created_at
 	, t.updated_at`
@@ -77,7 +77,7 @@ var categorySortings = map[string]string{
 	"name":          "t.name",
 	"color":         "t.color",
 	"sort_order":    "t.sort_order",
-	"product_count": "(SELECT count(*) FROM products p WHERE p.category_id = t.id AND p.deleted_at IS NULL)",
+	"product_count": "(SELECT count(*) FROM products p WHERE p.category_id = t.id AND p.parent_id IS NULL AND p.deleted_at IS NULL)",
 	"description":   "t.description",
 }
 
@@ -85,7 +85,7 @@ func scanCategory(row pgx.Row) (*models.Category, error) {
 	var response models.Category
 	err := row.Scan(
 		&response.ID,
-		&response.BranchID,
+		&response.StoreID,
 		&response.Name,
 		&response.Color,
 		&response.SortOrder,
@@ -111,7 +111,7 @@ func (q *categoryRepository) FindCategories(
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	response := []*models.Category{}
 	if total == 0 {
@@ -135,20 +135,20 @@ func (q *categoryRepository) FindCategories(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		category, err := scanCategory(rows)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, err
+			return nil, 0, helper.Unexpected(err)
 		}
 		response = append(response, category)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	return response, total, nil
 }
@@ -178,7 +178,7 @@ func (q *categoryRepository) FindCategory(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -193,7 +193,7 @@ func (q *categoryRepository) CreateCategory(
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
 	_, _ = sb.WriteString(`INSERT INTO categories (
-		branch_id
+		store_id
 		, name
 		, color
 		, sort_order
@@ -206,7 +206,7 @@ func (q *categoryRepository) CreateCategory(
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
-		request.BranchID,
+		request.StoreID,
 		request.Name,
 		request.Color,
 		request.SortOrder,
@@ -217,6 +217,7 @@ func (q *categoryRepository) CreateCategory(
 	if err != nil {
 		if err = writeError(err, models.ErrCategoryConflict); !errors.Is(err, models.ErrCategoryConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -240,14 +241,14 @@ func (q *categoryRepository) UpdateCategory(
 		, t.description
 	FROM categories t
 	WHERE t.id = $1
-		AND t.branch_id = $2
+		AND t.store_id = $2
 	FOR NO KEY UPDATE`)
 	var current models.Category
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
 		request.ID,
-		request.BranchID,
+		request.StoreID,
 	).Scan(
 		&current.Name,
 		&current.Color,
@@ -259,7 +260,7 @@ func (q *categoryRepository) UpdateCategory(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -301,6 +302,7 @@ func (q *categoryRepository) UpdateCategory(
 		if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
 			if err = writeError(err, models.ErrCategoryConflict); !errors.Is(err, models.ErrCategoryConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				err = helper.Unexpected(err)
 			}
 			return nil, err
 		}
@@ -329,7 +331,7 @@ func (q *categoryRepository) DeleteCategories(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }
@@ -340,9 +342,9 @@ func (q *categoryRepository) buildCondition(request *models.CategoryFilter, sb *
 		params = append(params, request.CategoryIDs)
 		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))
 	}
-	if len(request.BranchIDs) > 0 {
-		params = append(params, request.BranchIDs)
-		conds = append(conds, helper.Sprintf("t.branch_id = ANY($%d)", len(params)))
+	if len(request.StoreIDs) > 0 {
+		params = append(params, request.StoreIDs)
+		conds = append(conds, helper.Sprintf("t.store_id = ANY($%d)", len(params)))
 	}
 	if request.Keyword != "" {
 		params = append(params, "%"+request.Keyword+"%")

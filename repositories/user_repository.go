@@ -17,20 +17,18 @@ import (
 type UserRepository interface {
 	// FindCredentials finds an account that is not deleted by its email, ignoring case.
 	FindCredentials(ctx context.Context, email string) (*models.Credentials, error)
-	// FindUser describes a user with their store, plugins and the branch they work in (branchID, or their own).
+	// FindUser describes a user with their store and the branch they work in (branchID, or their own).
 	FindUser(ctx context.Context, tx pgx.Tx, userID uuid.UUID, branchID *uuid.UUID) (*models.User, error)
 	FindPasswordHash(ctx context.Context, userID uuid.UUID) (string, error)
 	UpdatePassword(ctx context.Context, tx pgx.Tx, userID uuid.UUID, passwordHash string, updatedAt time.Time) error
-	UpdatePPOBPin(ctx context.Context, tx pgx.Tx, userID uuid.UUID, pinHash string) error
 	UpdateRecoveryCodes(ctx context.Context, userID uuid.UUID, recoveryCodes []string) error
 	// RecordLogin stores the time of a sign-in and activates an invited account.
 	RecordLogin(ctx context.Context, userID uuid.UUID, at time.Time) error
 	FindProfile(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (*models.Profile, error)
 	// UpdateProfile writes only the attributes that differ from the stored ones.
 	UpdateProfile(ctx context.Context, tx pgx.Tx, request *models.Profile) (*models.Profile, error)
-	// FindContact returns the email and phone a code can be sent to.
-	FindContact(ctx context.Context, userID uuid.UUID) (email string, phone *string, err error)
-	VerifyPhone(ctx context.Context, tx pgx.Tx, userID uuid.UUID, phone string) error
+	// FindEmail returns the address a code is sent to.
+	FindEmail(ctx context.Context, userID uuid.UUID) (string, error)
 	// SetPendingTwoFactor stores the secret of a setup that is not confirmed yet.
 	SetPendingTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, secret string) error
 	FindPendingTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (*string, error)
@@ -75,10 +73,8 @@ func (q *userRepository) FindUser(ctx context.Context, tx pgx.Tx, userID uuid.UU
 		, t.email
 		, t.role
 		, t.avatar_url
-		, t.permissions
 		, t.two_factor_enabled
 		, t.phone
-		, t.phone_verified
 		, JSON_BUILD_OBJECT(
 			'id', s.id
 			, 'name', s.name
@@ -90,8 +86,6 @@ func (q *userRepository) FindUser(ctx context.Context, tx pgx.Tx, userID uuid.UU
 					AND hb.is_head_office
 					AND st.key = 'store'
 			)
-			, 'plan', s.plan
-			, 'plan_expires_at', s.plan_expires_at
 		) AS store
 		, (
 			SELECT JSON_BUILD_OBJECT('id', b.id, 'name', b.name, 'is_head_office', b.is_head_office)
@@ -100,13 +94,6 @@ func (q *userRepository) FindUser(ctx context.Context, tx pgx.Tx, userID uuid.UU
 				SELECT hb.id FROM branches hb WHERE hb.store_id = s.id AND hb.is_head_office ORDER BY hb.id LIMIT 1
 			))
 		) AS branch
-		, COALESCE((
-			SELECT ARRAY_AGG(sp.code ORDER BY sp.code)
-			FROM store_plugins sp
-			WHERE sp.store_id = s.id
-				AND sp.status IN ('active', 'trial')
-				AND (sp.expires_at IS NULL OR sp.expires_at > NOW())
-		), '{}') AS active_plugins
 	FROM users t
 	JOIN stores s ON s.id = t.store_id
 	WHERE t.id = $1`, userID, branchID)
@@ -115,9 +102,6 @@ func (q *userRepository) FindUser(ctx context.Context, tx pgx.Tx, userID uuid.UU
 	}
 	if err != nil {
 		return nil, err
-	}
-	if response.Role == models.RoleOwner || response.Role == models.RoleAdministrator {
-		response.Permissions = []string{"*"}
 	}
 	return response, nil
 }
@@ -134,12 +118,6 @@ func (q *userRepository) FindPasswordHash(ctx context.Context, userID uuid.UUID)
 func (q *userRepository) UpdatePassword(ctx context.Context, tx pgx.Tx, userID uuid.UUID, passwordHash string, updatedAt time.Time) error {
 	ctxt := "UserRepository-UpdatePassword"
 	_, err := execute(ctx, q.writer(tx), ctxt, "UPDATE users SET password_hash = $2, updated_at = $3 WHERE id = $1", userID, passwordHash, updatedAt)
-	return err
-}
-
-func (q *userRepository) UpdatePPOBPin(ctx context.Context, tx pgx.Tx, userID uuid.UUID, pinHash string) error {
-	ctxt := "UserRepository-UpdatePPOBPin"
-	_, err := execute(ctx, q.writer(tx), ctxt, "UPDATE users SET ppob_pin_hash = $2 WHERE id = $1", userID, pinHash)
 	return err
 }
 
@@ -166,7 +144,6 @@ func (q *userRepository) FindProfile(ctx context.Context, tx pgx.Tx, userID uuid
 		, t.username
 		, t.email
 		, t.phone
-		, t.phone_verified
 		, t.birth_year::bigint AS birth_year
 		, t.gender
 		, t.address
@@ -187,7 +164,6 @@ func (q *userRepository) UpdateProfile(ctx context.Context, tx pgx.Tx, request *
 		, t.name
 		, t.username
 		, t.phone
-		, t.phone_verified
 		, t.birth_year::bigint AS birth_year
 		, t.gender
 		, t.address
@@ -209,7 +185,6 @@ func (q *userRepository) UpdateProfile(ctx context.Context, tx pgx.Tx, request *
 	update.set(!equalPtr(current.Gender, request.Gender), "gender", request.Gender)
 	update.set(!equalPtr(current.Address, request.Address), "address", request.Address)
 	update.set(!equalPtr(current.Phone, request.Phone), "phone", request.Phone)
-	update.set(current.PhoneVerified != request.PhoneVerified, "phone_verified", request.PhoneVerified)
 	update.set(!equalJSON(current.Notifications, request.Notifications), "notifications", request.Notifications, "::jsonb")
 	if err = update.apply(ctx, tx, ctxt, "users", request.ID, request.UpdatedAt); err != nil {
 		return nil, err
@@ -217,26 +192,13 @@ func (q *userRepository) UpdateProfile(ctx context.Context, tx pgx.Tx, request *
 	return q.FindProfile(ctx, tx, request.ID)
 }
 
-func (q *userRepository) FindContact(ctx context.Context, userID uuid.UUID) (email string, phone *string, err error) {
-	ctxt := "UserRepository-FindContact"
-	type contact struct {
-		Email string
-		Phone *string
-	}
-	response, err := queryRow[contact](ctx, q.dbRead, ctxt, "SELECT t.email, t.phone FROM users t WHERE t.id = $1", userID)
+func (q *userRepository) FindEmail(ctx context.Context, userID uuid.UUID) (string, error) {
+	ctxt := "UserRepository-FindEmail"
+	response, err := queryValue[string](ctx, q.dbRead, ctxt, "SELECT t.email FROM users t WHERE t.id = $1", userID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil, models.ErrUserNotFound
+		return "", models.ErrUserNotFound
 	}
-	if err != nil {
-		return "", nil, err
-	}
-	return response.Email, response.Phone, nil
-}
-
-func (q *userRepository) VerifyPhone(ctx context.Context, tx pgx.Tx, userID uuid.UUID, phone string) error {
-	ctxt := "UserRepository-VerifyPhone"
-	_, err := execute(ctx, q.writer(tx), ctxt, "UPDATE users SET phone = $2, phone_verified = TRUE WHERE id = $1", userID, phone)
-	return err
+	return response, err
 }
 
 func (q *userRepository) SetPendingTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, secret string) error {

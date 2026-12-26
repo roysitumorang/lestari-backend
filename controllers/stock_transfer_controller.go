@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"strings"
 	"time"
 	"uuid"
@@ -107,7 +106,7 @@ func (q *stockTransferController) V1Index(c fiber.Ctx) error {
 	}
 	response, total, err := q.stockTransferService.FindStockTransfers(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockTransfers")
+		helper.LogError(ctx, err, ctxt, "ErrFindStockTransfers")
 		return err
 	}
 	for _, stockTransfer := range response {
@@ -130,12 +129,12 @@ func (q *stockTransferController) V1Show(c fiber.Ctx) error {
 	ctxt := "StockTransferController-V1Show"
 	stockTransferID, err := sanitizers.ParamID(c, "id", "Stock transfer")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.stockTransferService.FindStockTransfer(ctx, nil, visibleStockTransfer(c, stockTransferID))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockTransfer")
+		helper.LogError(ctx, err, ctxt, "ErrFindStockTransfer")
 		return stockTransferError(err)
 	}
 	return helper.OK(c, response.SeenFrom(currentBranchID(c)))
@@ -156,7 +155,7 @@ func (q *stockTransferController) V1Create(c fiber.Ctx) error {
 	ctxt := "StockTransferController-V1Create"
 	stockTransfer, err := sanitizers.ValidateStockTransfer(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateStockTransfer")
+		helper.LogError(ctx, err, ctxt, "ErrValidateStockTransfer")
 		return err
 	}
 	now := time.Now()
@@ -167,17 +166,17 @@ func (q *stockTransferController) V1Create(c fiber.Ctx) error {
 	stockTransfer.UpdatedAt = now
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.stockTransferService.CreateStockTransfer(ctx, tx, stockTransfer)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateStockTransfer")
+		helper.LogError(ctx, err, ctxt, "ErrCreateStockTransfer")
 		return stockTransferError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response.SeenFrom(currentBranchID(c)))
@@ -187,7 +186,7 @@ func (q *stockTransferController) V1Create(c fiber.Ctx) error {
 func (q *stockTransferController) decision(c fiber.Ctx, ctxt string) (*models.StockTransferDecision, error) {
 	stockTransferID, err := sanitizers.ParamID(c, "id", "Stock transfer")
 	if err != nil {
-		helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(c.Context(), err, ctxt, "ErrParamID")
 		return nil, err
 	}
 	return &models.StockTransferDecision{
@@ -204,21 +203,21 @@ func (q *stockTransferController) decide(c fiber.Ctx, ctxt string, request *mode
 	ctx := c.Context()
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	if err = apply(tx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecide")
+		helper.LogError(ctx, err, ctxt, "ErrDecide")
 		return stockTransferError(err)
 	}
 	response, err := q.stockTransferService.FindStockTransfer(ctx, tx, visibleStockTransfer(c, request.StockTransferID))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockTransfer")
+		helper.LogError(ctx, err, ctxt, "ErrFindStockTransfer")
 		return stockTransferError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response.SeenFrom(request.BranchID))
@@ -246,7 +245,7 @@ func (q *stockTransferController) V1Accept(c fiber.Ctx) error {
 		return err
 	}
 	if request.Received, request.Note, err = sanitizers.ValidateStockTransferAccept(c); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateStockTransferAccept")
+		helper.LogError(ctx, err, ctxt, "ErrValidateStockTransferAccept")
 		return err
 	}
 	return q.decide(c, ctxt, request, func(tx pgx.Tx) error {
@@ -276,7 +275,7 @@ func (q *stockTransferController) V1Reject(c fiber.Ctx) error {
 		return err
 	}
 	if request.Reason, err = sanitizers.ValidateStockTransferReject(c); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateStockTransferReject")
+		helper.LogError(ctx, err, ctxt, "ErrValidateStockTransferReject")
 		return err
 	}
 	return q.decide(c, ctxt, request, func(tx pgx.Tx) error {
@@ -305,16 +304,16 @@ func (q *stockTransferController) V1Delete(c fiber.Ctx) error {
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	if err = q.stockTransferService.DeleteStockTransfer(ctx, tx, request); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteStockTransfer")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteStockTransfer")
 		return stockTransferError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.NoContent(c)
@@ -335,12 +334,12 @@ func (q *stockTransferController) V1Print(c fiber.Ctx) error {
 	ctxt := "StockTransferController-V1Print"
 	stockTransferID, err := sanitizers.ParamID(c, "id", "Stock transfer")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	stockTransfer, err := q.stockTransferService.FindStockTransfer(ctx, nil, visibleStockTransfer(c, stockTransferID))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockTransfer")
+		helper.LogError(ctx, err, ctxt, "ErrFindStockTransfer")
 		return stockTransferError(err)
 	}
 	stockTransfer.SeenFrom(currentBranchID(c))

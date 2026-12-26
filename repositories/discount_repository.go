@@ -60,7 +60,7 @@ func NewDiscountRepository(
 
 // discountColumns is the SELECT list of discounts (alias t), in the order scanDiscount reads it.
 const discountColumns = `t.id
-	, t.branch_id
+	, t.store_id
 	, t.name
 	, t.type
 	, t.value::float8
@@ -83,7 +83,7 @@ func scanDiscount(row pgx.Row) (*models.Discount, error) {
 	var response models.Discount
 	err := row.Scan(
 		&response.ID,
-		&response.BranchID,
+		&response.StoreID,
 		&response.Name,
 		&response.Type,
 		&response.Value,
@@ -108,7 +108,7 @@ func (q *discountRepository) FindDiscounts(
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	response := []*models.Discount{}
 	if total == 0 {
@@ -132,20 +132,20 @@ func (q *discountRepository) FindDiscounts(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		discount, err := scanDiscount(rows)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, err
+			return nil, 0, helper.Unexpected(err)
 		}
 		response = append(response, discount)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	return response, total, nil
 }
@@ -175,7 +175,7 @@ func (q *discountRepository) FindDiscount(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -190,7 +190,7 @@ func (q *discountRepository) CreateDiscount(
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
 	_, _ = sb.WriteString(`INSERT INTO discounts (
-		branch_id
+		store_id
 		, name
 		, type
 		, value
@@ -203,7 +203,7 @@ func (q *discountRepository) CreateDiscount(
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
-		request.BranchID,
+		request.StoreID,
 		request.Name,
 		request.Type,
 		request.Value,
@@ -214,6 +214,7 @@ func (q *discountRepository) CreateDiscount(
 	if err != nil {
 		if err = writeError(err, models.ErrDiscountConflict); !errors.Is(err, models.ErrDiscountConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -237,14 +238,14 @@ func (q *discountRepository) UpdateDiscount(
 		, t.is_active
 	FROM discounts t
 	WHERE t.id = $1
-		AND t.branch_id = $2
+		AND t.store_id = $2
 	FOR NO KEY UPDATE`)
 	var current models.Discount
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
 		request.ID,
-		request.BranchID,
+		request.StoreID,
 	).Scan(
 		&current.Name,
 		&current.Type,
@@ -256,7 +257,7 @@ func (q *discountRepository) UpdateDiscount(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -298,6 +299,7 @@ func (q *discountRepository) UpdateDiscount(
 		if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
 			if err = writeError(err, models.ErrDiscountConflict); !errors.Is(err, models.ErrDiscountConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				err = helper.Unexpected(err)
 			}
 			return nil, err
 		}
@@ -326,7 +328,7 @@ func (q *discountRepository) DeleteDiscounts(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }
@@ -337,9 +339,9 @@ func (q *discountRepository) buildCondition(request *models.DiscountFilter, sb *
 		params = append(params, request.DiscountIDs)
 		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))
 	}
-	if len(request.BranchIDs) > 0 {
-		params = append(params, request.BranchIDs)
-		conds = append(conds, helper.Sprintf("t.branch_id = ANY($%d)", len(params)))
+	if len(request.StoreIDs) > 0 {
+		params = append(params, request.StoreIDs)
+		conds = append(conds, helper.Sprintf("t.store_id = ANY($%d)", len(params)))
 	}
 	if request.IsActive != nil {
 		params = append(params, *request.IsActive)

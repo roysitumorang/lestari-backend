@@ -110,17 +110,6 @@ func PasswordConfirm(c fiber.Ctx) (string, error) {
 	return response.Password, v.Err()
 }
 
-// PPOBPin reads the body of a PPOB PIN change and decodes the password.
-func PPOBPin(c fiber.Ctx) (*models.PPOBPinRequest, error) {
-	response, err := Decode[models.PPOBPinRequest](c)
-	if err != nil {
-		return nil, err
-	}
-	v := &helper.Validation{}
-	helper.Passwords(v, map[string]*string{"password": &response.Password})
-	return response, v.Err()
-}
-
 // Profile reads the body of a profile update: name is required.
 func Profile(c fiber.Ctx) (*models.ProfileRequest, error) {
 	ctxt := "AccountSanitizer-Profile"
@@ -160,22 +149,6 @@ func Profile(c fiber.Ctx) (*models.ProfileRequest, error) {
 	return response, v.Err()
 }
 
-// PhoneVerification reads the body of a phone verification: a plausible number and a channel.
-func PhoneVerification(c fiber.Ctx) (*models.PhoneVerificationRequest, error) {
-	response, err := Decode[models.PhoneVerificationRequest](c)
-	if err != nil {
-		return nil, err
-	}
-	response.Phone = strings.TrimSpace(response.Phone)
-	if strings.Trim(response.Phone, "+0123456789 -") != "" || len(response.Phone) < 8 {
-		return nil, helper.Invalid("phone", "Enter a valid phone number, e.g. +6281234567890.")
-	}
-	if response.Channel != "sms" {
-		response.Channel = "whatsapp"
-	}
-	return response, nil
-}
-
 // FindNotifications reads the list query: source, start_date, end_date, page, per_page.
 func FindNotifications(c fiber.Ctx) *models.NotificationFilter {
 	response := &models.NotificationFilter{Source: c.Query("source")}
@@ -197,22 +170,4 @@ func QueryID(c fiber.Ctx, key string) (*uuid.UUID, bool) {
 // lastDayOfMonth is the last date of a month as YYYY-MM-DD.
 func lastDayOfMonth(year, month int) string {
 	return time.Date(year, time.Month(month)+1, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
-}
-
-// PointAdjustment reads the body of a point adjustment and returns the signed number of points.
-func PointAdjustment(c fiber.Ctx) (points int64, note string, err error) {
-	request, err := Decode[models.PointAdjustmentRequest](c)
-	if err != nil {
-		return 0, "", err
-	}
-	if request.Points < 1 {
-		return 0, "", helper.Invalid("points", "Must be at least 1.")
-	}
-	switch request.Mode {
-	case "add":
-		return int64(request.Points), request.Note, nil
-	case "subtract":
-		return -int64(request.Points), request.Note, nil
-	}
-	return 0, "", helper.Invalid("mode", "Must be one of: add, subtract.")
 }

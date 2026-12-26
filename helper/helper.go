@@ -18,6 +18,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 
+	"github.com/roysitumorang/lestari-backend/build"
 	"github.com/roysitumorang/lestari-backend/i18n"
 )
 
@@ -58,9 +59,6 @@ func Unauthorized(code, msg string, args ...any) *Error {
 		code = "unauthenticated"
 	}
 	return NewError(401, code, msg, args...)
-}
-func PaymentRequired(code, msg string, args ...any) *Error {
-	return NewError(402, code, msg, args...)
 }
 func Forbidden(msg string, args ...any) *Error { return NewError(403, "forbidden", msg, args...) }
 
@@ -143,7 +141,7 @@ func LangExplicit(c fiber.Ctx) bool {
 func T(c fiber.Ctx, s string, args ...any) string { return Lang(c).T(s, args...) }
 
 // ErrorHandler is installed as Fiber's ErrorHandler.
-func ErrorHandler(log func(err error)) fiber.ErrorHandler {
+func ErrorHandler(log func(c fiber.Ctx, err error)) fiber.ErrorHandler {
 	return func(c fiber.Ctx, err error) error {
 		var e *Error
 		var fe *fiber.Error
@@ -157,7 +155,7 @@ func ErrorHandler(log func(err error)) fiber.ErrorHandler {
 			e = NewError(fe.Code, code, fe.Message)
 		default:
 			if log != nil {
-				log(err)
+				log(c, err)
 			}
 			e = NewError(500, "internal_error", "Something went wrong. Please try again.")
 		}
@@ -168,9 +166,6 @@ func ErrorHandler(log func(err error)) fiber.ErrorHandler {
 }
 
 // ---------- responses ----------
-
-// AppName is reported in every response ("app"); set at build time through config.
-var AppName = "lestari"
 
 // Location is the time zone business dates are read in (document numbers, "today"); set from APP_TIMEZONE.
 var Location = time.Local
@@ -193,7 +188,7 @@ type Response struct {
 }
 
 func NewResponse(statusCode int) *Response {
-	return &Response{StatusCode: statusCode, Status: http.StatusText(statusCode), Timestamp: time.Now(), App: AppName}
+	return &Response{StatusCode: statusCode, Status: http.StatusText(statusCode), Timestamp: time.Now(), App: build.AppName}
 }
 
 func (r *Response) SetMessage(message string) *Response {
@@ -465,18 +460,6 @@ func Num(m map[string]any, k string) (float64, bool) {
 func Int(m map[string]any, k string) (int64, bool) {
 	f, ok := Num(m, k)
 	return int64(f), ok
-}
-
-func Bool(m map[string]any, k string) bool {
-	switch v := m[k].(type) {
-	case bool:
-		return v
-	case string:
-		return v == "true" || v == "1" || v == "on"
-	case float64:
-		return v != 0
-	}
-	return false
 }
 
 func Items(m map[string]any, k string) []map[string]any {

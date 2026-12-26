@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -40,7 +39,7 @@ func (q *productController) V1GenerateSKU(c fiber.Ctx) error {
 	ctxt := "ProductController-V1GenerateSKU"
 	sku, err := q.productService.NextSKU(ctx, currentBranchID(c))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNextSKU")
+		helper.LogError(ctx, err, ctxt, "ErrNextSKU")
 		return err
 	}
 	return helper.OK(c, models.SKUResponse{SKU: sku})
@@ -61,12 +60,12 @@ func (q *productController) V1CheckSKU(c fiber.Ctx) error {
 	ctxt := "ProductController-V1CheckSKU"
 	sku, exceptProductID, err := sanitizers.CheckSKU(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckSKU")
+		helper.LogError(ctx, err, ctxt, "ErrCheckSKU")
 		return err
 	}
 	available, err := q.productService.SKUAvailable(ctx, currentBranchID(c), sku, exceptProductID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSKUAvailable")
+		helper.LogError(ctx, err, ctxt, "ErrSKUAvailable")
 		return err
 	}
 	return helper.OK(c, models.AvailabilityResponse{Available: available})
@@ -87,7 +86,7 @@ func (q *productController) V1Duplicate(c fiber.Ctx) error {
 	ctxt := "ProductController-V1Duplicate"
 	productID, err := sanitizers.ParamID(c, "id", "Product")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	product, err := q.productService.FindProduct(
@@ -98,8 +97,13 @@ func (q *productController) V1Duplicate(c fiber.Ctx) error {
 			WithProductIDs(productID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
+		helper.LogError(ctx, err, ctxt, "ErrFindProduct")
 		return productError(err)
+	}
+	if product.ParentID != nil {
+		err = helper.BadRequest("Duplicate the product instead of one of its variants.")
+		helper.LogError(ctx, err, ctxt, "ErrVariant")
+		return err
 	}
 	now := time.Now()
 	product.ID = uuid.Nil()
@@ -108,21 +112,30 @@ func (q *productController) V1Duplicate(c fiber.Ctx) error {
 	product.SKU = ""
 	product.Barcode = nil
 	product.Stock = 0
+	for _, variant := range product.Variants {
+		product.VariantRequests = append(product.VariantRequests, &models.ProductVariantRequest{
+			Name:          &variant.Name,
+			SellingPrice:  &variant.SellingPrice,
+			PurchasePrice: &variant.PurchasePrice,
+			MinimumStock:  variant.MinimumStock,
+			IsAvailable:   &variant.IsAvailable,
+		})
+	}
 	product.CreatedAt = now
 	product.UpdatedAt = now
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.productService.CreateProduct(ctx, tx, product)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateProduct")
+		helper.LogError(ctx, err, ctxt, "ErrCreateProduct")
 		return productError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response)
@@ -135,6 +148,7 @@ func (q *productController) printedProducts(c fiber.Ctx) ([]*models.Product, err
 		models.NewProductFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithProductIDs(sanitizers.ProductIDs(c)...).
+			WithSellable(true).
 			WithSortings(models.Sorting{Field: "name", Direction: models.SortingDirectionAsc}).
 			WithLimit(maxPrintedProducts).
 			WithPage(1),
@@ -157,8 +171,8 @@ func printedCode(product *models.Product) string {
 //	@Tags			Products
 //	@Produce		application/pdf
 //	@Param			product_ids[]	query		[]string	false	"product ids (UUID); all products when empty"	collectionFormat(multi)
-//	@Param			copies			query		int			false	"copies of each product"						default(1)			minimum(1)	maximum(100)
-//	@Param			symbology		query		string		false	"code type"										Enums(code128, qr)	default(code128)
+//	@Param			copies			query		int			false	"copies of each product"						default(1)					minimum(1)	maximum(100)
+//	@Param			symbology		query		string		false	"code type"										Enums(auto, code128, qr)	default(auto)
 //	@Param			show_price		query		bool		false	"print the selling price"						default(true)
 //	@Param			paper_size		query		string		false	"sheet or label size"							Enums(a4, label_33x15, label_50x25)	default(a4)
 //	@Success		200				{file}		binary
@@ -169,7 +183,7 @@ func (q *productController) V1Barcodes(c fiber.Ctx) error {
 	ctxt := "ProductController-V1Barcodes"
 	products, err := q.printedProducts(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPrintedProducts")
+		helper.LogError(ctx, err, ctxt, "ErrPrintedProducts")
 		return err
 	}
 	sheet := sanitizers.BarcodeSheet(c)
@@ -198,13 +212,16 @@ func (q *productController) V1Barcodes(c fiber.Ctx) error {
 			x := margin + float64(slot%columns)*cellWidth
 			top := height - margin - float64(slot/columns)*cellHeight
 			fontSize := cellHeight / 9
-			document.Text(x+4, top-fontSize-2, fontSize, true, export.Fit(product.Name, cellWidth-8, fontSize))
-			if sheet.Symbology == models.BarcodeSymbologyQR {
+			document.Text(x+4, top-fontSize-2, fontSize, true, export.Fit(product.DisplayName, cellWidth-8, fontSize))
+			switch {
+			case sheet.Symbology == models.BarcodeSymbologyQR:
 				if qr, err := qrcode.New(code, qrcode.Medium); err == nil {
 					size := cellHeight * 0.55
 					document.Matrix(x+4, top-fontSize-6-size, size, qr.Bitmap())
 				}
-			} else {
+			case sheet.Symbology != models.BarcodeSymbologyCode128 && helper.IsEAN13(code):
+				document.BarcodeEAN13(x, top-cellHeight*0.62, cellWidth, cellHeight*0.38, code)
+			default:
 				document.Barcode(x+6, top-cellHeight*0.62, cellWidth-12, cellHeight*0.38, code)
 			}
 			document.Text(x+4, top-cellHeight+fontSize*0.4+2, fontSize*0.85, false, code)
@@ -235,13 +252,13 @@ func (q *productController) V1Labels(c fiber.Ctx) error {
 	ctxt := "ProductController-V1Labels"
 	products, err := q.printedProducts(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPrintedProducts")
+		helper.LogError(ctx, err, ctxt, "ErrPrintedProducts")
 		return err
 	}
 	rows := make([]map[string]any, len(products))
 	for i, product := range products {
 		row := map[string]any{
-			"name":          product.Name,
+			"name":          product.DisplayName,
 			"sku":           product.SKU,
 			"barcode":       printedCode(product),
 			"selling_price": product.SellingPrice,
@@ -264,7 +281,7 @@ func (q *productController) V1Labels(c fiber.Ctx) error {
 	}
 	response, err := export.XLSX(helper.Lang(c), "Labels", columns, rows)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrXLSX")
+		helper.LogError(ctx, err, ctxt, "ErrXLSX")
 		return err
 	}
 	return export.Send(c, "labels.xlsx", xlsxContentType, response)
