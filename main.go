@@ -96,6 +96,15 @@ func run() error {
 						return err
 					}
 					defer service.Close()
+					profileAddress, err := router.ProfileAddress()
+					if err != nil {
+						helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrProfileAddress")
+						return err
+					}
+					if profileAddress != "" {
+						// it logs why it fails; the API goes on without it
+						go func() { _ = service.ProfileServerMain(ctx, profileAddress) }()
+					}
 					return service.HTTPServerMain(ctx, logger)
 				},
 			}, {

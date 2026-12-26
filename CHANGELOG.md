@@ -16,8 +16,13 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 - **`BRANCHES_ENABLED`:** the endpoints for several branches are closed unless it is `1`. `GET /auth/me` and the sign-in answer report it in `features.branches`
 - **`REGISTRATION_ENABLED`:** `POST /auth/register` is closed unless it is `1`
 
+### Fixed
+
+- `make profile` works: the server serves pprof on `PORT_PROFILE`, on `127.0.0.1` only
+
 ### Changed
 
+- **Makefile:** `make build` and `make run` make a debug build with the race detector; add `release` for the shop's server, as in `make run release`. `make stop` waits for running requests
 - **Migrations:** one file per table, named after what it does, with `Up` and `Down`. `lestari migration status` lists them, and `migration new` needs a name
 - **Expected cash** now subtracts cash refunds and expenses, so a correct count no longer looks short. `POST /shifts/{id}/close` no longer takes `cash_in` and `cash_out`
 - Sales and refunds are refused for a shift that is closed or of another branch

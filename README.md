@@ -43,6 +43,17 @@ curl http://localhost:8080/api/v1/auth/register -H 'Content-Type: application/js
 }"
 ```
 
+### Make
+
+| Command | Does |
+|---|---|
+| `make build` | debug build, the default: race detector and no optimisations, for a debugger. Slower than a release |
+| `make build release` | release build: stripped, and optimised with `default.pgo` if there is one. It needs a 64-bit Intel (since 2013) or AMD (since 2015) CPU |
+| `make run`, `make run release` | builds, stops the running server and starts the new one in the background |
+| `make stop` | stops the server and waits up to 30 seconds for running requests |
+
+Both builds need a C compiler, and glibc to run. The Docker image has its own build and needs neither.
+
 ### Commands
 
 ```
@@ -62,7 +73,8 @@ lestari routes    # list every endpoint
 | `DB_WRITE_URL` (or `DATABASE_URL`) | `postgres://postgres:postgres@localhost:5432/lestari?sslmode=disable` | |
 | `JWT_SECRET` | a public placeholder | **required** in production and in Docker: at least 32 characters, e.g. from `openssl rand -hex 32`. The server refuses to start there with a placeholder or a shorter secret. |
 | `ENV` (or `APP_ENV`) | `development` | `production` hides stack traces and the access log |
-| `APP_ADDR` | `:8080` | listen address: `:8080`, `127.0.0.1:8080` or just `8080`; `make run` / `stop` / `profile` read its port |
+| `APP_ADDR` | `:8080` | listen address: `:8080`, `127.0.0.1:8080` or just `8080`; `make run` / `stop` read its port |
+| `PORT_PROFILE` | – | serves pprof on `127.0.0.1` at this port, never on `APP_ADDR`; empty means off. `make profile` records 30 seconds of CPU into `default.pgo` |
 | `DB_READ_URL` | same as write | optional read replica |
 | `DB_MAX_CONNECTIONS` | pgx default | per pool |
 | `LOG_LEVEL` | `info` | `error` logs only errors (JSON on stdout) |
