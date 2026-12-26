@@ -8,7 +8,7 @@ require (
 	github.com/gofiber/fiber/v3 v3.8.0
 	github.com/gofiber/utils/v2 v2.6.7
 	github.com/golang-jwt/jwt/v5 v5.4.0
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/joho/godotenv v1.5.1
 	github.com/samber/slog-fiber v1.22.2
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
