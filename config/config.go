@@ -2,6 +2,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"strconv"
 	"strings"
@@ -84,6 +85,25 @@ func list(v string) []string {
 }
 
 func (c Config) IsProduction() bool { return c.Env == "production" }
+
+// minJWTSecretLength is the output size of SHA-256: a shorter HMAC-SHA256 key weakens the signature (RFC 7518 §3.2).
+const minJWTSecretLength = 32
+
+// Validate refuses settings that are unsafe to serve in production: whoever knows JWT_SECRET can sign in as any
+// user, so a published placeholder ("change-me…") or a short secret must never sign tokens there.
+func (c Config) Validate() error {
+	if !c.IsProduction() {
+		return nil
+	}
+	secret := strings.TrimSpace(c.JWTSecret)
+	if strings.HasPrefix(strings.ToLower(secret), "change-me") {
+		return errors.New("JWT_SECRET is not set or still a placeholder: generate one with openssl rand -hex 32")
+	}
+	if len(secret) < minJWTSecretLength {
+		return errors.New("JWT_SECRET is too short, use at least 32 characters: generate one with openssl rand -hex 32")
+	}
+	return nil
+}
 
 func env(k, def string) string {
 	if v, ok := os.LookupEnv(k); ok && v != "" {

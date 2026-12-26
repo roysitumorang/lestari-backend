@@ -21,6 +21,7 @@ First release of the Lestari back-office API: point of sale, stock, purchasing, 
 
 - bcrypt passwords and PINs, short-lived JWT access tokens and rotating refresh tokens
 - Two-step verification with an authenticator app and recovery codes
+- In production the server refuses to start with a placeholder `JWT_SECRET` or one shorter than 32 characters
 
 ### Requirements
 
@@ -29,13 +30,12 @@ First release of the Lestari back-office API: point of sale, stock, purchasing, 
 
 ### Getting started
 
-1. Copy `.env.sample` to `.env` and set `DB_WRITE_URL` and a long random `JWT_SECRET`. For production also set `ENV=production`, `PUBLIC_URL` and `CORS_ORIGINS`.
+1. Copy `.env.sample` to `.env` and set `DB_WRITE_URL` and a random `JWT_SECRET` (`openssl rand -hex 32`). For production also set `ENV=production`, `PUBLIC_URL` and `CORS_ORIGINS`.
 2. Run `make run`, or `docker compose up --build`. Migrations run when the server starts.
 3. Optional, on a test database only: `make seed` creates a demo store with a publicly known password.
 
 ### Known limitations
 
-- **Always set your own `JWT_SECRET`.** The placeholder in `.env.sample` and `docker-compose.yml` is public and the server does not reject it; anyone who knows the secret can sign in as any user.
 - **One-time codes and invitations are only written to the server log.** Connect an SMS, WhatsApp or e-mail provider through the `services.Sender` interface.
 - **Payments are manual transfers.** Connect a payment gateway through the `services.Payments` interface; it confirms payments through the signed `POST /webhooks/payments`.
 - **PPOB has price lists and reports but no live supplier.** Connect an aggregator to sell top-ups and bill payments for real.

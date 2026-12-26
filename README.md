@@ -25,7 +25,7 @@ make run                        # http://localhost:8080/api/v1
 Point the client at it (`js/config.js` → `apiBaseUrl: 'http://localhost:8080/api/v1'`), serve the client folder
 (e.g. `python3 -m http.server 5500`) and sign in with the demo account.
 
-Everything in Docker: `docker compose up --build` (API on :8080, migrations run on start). Seed once with
+Everything in Docker: set `JWT_SECRET` in `.env` (`openssl rand -hex 32`), then `docker compose up --build` (API on :8080, migrations run on start). Seed once with
 `docker compose run --rm api seed`.
 
 ### Commands
@@ -44,7 +44,7 @@ lestari routes    # list every endpoint
 | Variable | Default | |
 |---|---|---|
 | `DB_WRITE_URL` (or `DATABASE_URL`) | `postgres://postgres:postgres@localhost:5432/lestari?sslmode=disable` | |
-| `JWT_SECRET` | `change-me-in-production` | **required** in production (server refuses to start otherwise); also signs payment webhooks |
+| `JWT_SECRET` | a public placeholder | **required** in production and in Docker: at least 32 characters, e.g. from `openssl rand -hex 32`. The server refuses to start there with a placeholder or a shorter secret. Also signs payment webhooks |
 | `ENV` (or `APP_ENV`) | `development` | `production` hides stack traces and the access log |
 | `APP_ADDR` | `:8080` | listen address: `:8080`, `127.0.0.1:8080` or just `8080`; `make run` / `stop` / `profile` read its port |
 | `DB_READ_URL` | same as write | optional read replica |
