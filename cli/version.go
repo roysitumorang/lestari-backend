@@ -6,7 +6,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/roysitumorang/lestari-backend/config"
+	"github.com/roysitumorang/lestari-backend/build"
 	"github.com/roysitumorang/lestari-backend/helper"
 )
 
@@ -16,7 +16,7 @@ func versionCommand() *cli.Command {
 		Aliases: []string{"v"},
 		Usage:   "print version",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			_, _ = os.Stdout.WriteString(helper.Sprintf("Version: %s\nCommit: %s\nBuild: %s\n", config.Version, config.Commit, config.Build))
+			_, _ = os.Stdout.WriteString(helper.Sprintf("Version: %s\nCommit: %s\nBuild: %s\n", build.Version, build.Commit, build.Time))
 			return nil
 		},
 	}

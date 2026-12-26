@@ -18,6 +18,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 
+	"github.com/roysitumorang/lestari-backend/build"
 	"github.com/roysitumorang/lestari-backend/i18n"
 )
 
@@ -166,9 +167,6 @@ func ErrorHandler(log func(err error)) fiber.ErrorHandler {
 
 // ---------- responses ----------
 
-// AppName is reported in every response ("app"); set at build time through config.
-var AppName = "lestari"
-
 // Location is the time zone business dates are read in (document numbers, "today"); set from APP_TIMEZONE.
 var Location = time.Local
 
@@ -190,7 +188,7 @@ type Response struct {
 }
 
 func NewResponse(statusCode int) *Response {
-	return &Response{StatusCode: statusCode, Status: http.StatusText(statusCode), Timestamp: time.Now(), App: AppName}
+	return &Response{StatusCode: statusCode, Status: http.StatusText(statusCode), Timestamp: time.Now(), App: build.AppName}
 }
 
 func (r *Response) SetMessage(message string) *Response {

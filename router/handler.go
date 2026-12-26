@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/roysitumorang/lestari-backend/build"
 	"github.com/roysitumorang/lestari-backend/config"
 	"github.com/roysitumorang/lestari-backend/controllers"
 	"github.com/roysitumorang/lestari-backend/helper"
@@ -108,7 +109,7 @@ func MakeHandler(ctx context.Context, cfg config.Config, opts ...HandlerOption) 
 	for _, opt := range opts {
 		opt(&options)
 	}
-	applicationName := config.AppName
+	applicationName := build.AppName
 	if options.commandLine {
 		// 0 is the default of pgx
 		if cfg.MaxConns == 0 || cfg.MaxConns > CommandLineMaxConnections {
@@ -134,16 +135,12 @@ func MakeHandler(ctx context.Context, cfg config.Config, opts ...HandlerOption) 
 
 // NewService builds the service graph on existing pools (nil pools are enough to list the routes).
 func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
-	helper.AppName = config.AppName
 	if location, err := time.LoadLocation(cfg.Timezone); err == nil {
 		helper.Location = location
 	}
 	repositories.SetDbWrite(dbWrite)
 	authService := &middlewares.Service{DB: dbWrite, Secret: []byte(cfg.JWTSecret), AccessTTL: cfg.AccessTokenTTL, RefreshTTL: cfg.RefreshTokenTTL, Prefix: cfg.APIPrefix}
-	// outgoing messages: plug an SMS / e-mail provider in here
-	var (
-		sender services.Sender = services.LogSender{}
-	)
+	sender := config.NewSender()
 	taxRepository := repositories.NewTaxRepository(dbRead, dbWrite)
 	categoryRepository := repositories.NewCategoryRepository(dbRead, dbWrite)
 	cashDrawerRepository := repositories.NewCashDrawerRepository(dbRead, dbWrite)

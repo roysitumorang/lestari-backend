@@ -16,9 +16,9 @@ TEST_DATABASE_URL ?= postgres://postgres:postgres@localhost:5432/lestari_test?ss
 # - release: stripped, without local paths, optimised with default.pgo if there
 #   is one. It needs a CPU with x86-64-v3: Intel since 2013, AMD since 2015.
 # Both use CGO, so they need a C compiler to build and glibc to run.
-LDFLAGS=-X $(MODULE)/config.AppName=$(PROJECTNAME) \
-	-X $(MODULE)/config.Commit=$(shell git rev-list -1 HEAD) \
-	-X $(MODULE)/config.Build=$(shell date +%FT%T%:z)
+LDFLAGS=-X $(MODULE)/build.AppName=$(PROJECTNAME) \
+	-X $(MODULE)/build.Commit=$(shell git rev-list -1 HEAD) \
+	-X $(MODULE)/build.Time=$(shell date +%FT%T%:z)
 
 ifneq ($(filter release,$(MAKECMDGOALS)),)
 BUILD=CGO_ENABLED=1 GOOS=linux GOARCH=amd64 GOAMD64=v3 go build -trimpath -buildmode=pie -pgo=auto -ldflags "-s -w $(LDFLAGS)"

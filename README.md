@@ -119,7 +119,9 @@ new, empty database; in Docker that means a new `pgdata` volume.
 ```
 main.go                 entry point
 cli/                    the commands, one file each: version, run, migration, seed, routes (urfave/cli)
-config/                 environment, build info (ldflags), database pools
+build/                  name, version, commit and build time of the binary (ldflags)
+config/                 environment, database pools, and the clients of outside services
+externals/              those clients: LogSender, which stands in for an SMS/WhatsApp/e-mail provider
 router/handler.go       composition root: pools → repositories → services (Service)
 router/http.go          Fiber app, middleware chain, controllers mounted per resource (+ integration tests)
 controllers/            HTTP handlers, one file per entity; open the transaction, call services, write the envelope
@@ -227,8 +229,8 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
   - `GET /sync` returns every product the first time and later, with `?since=<synced_at>`, only those changed or
     deleted. Categories, taxes, discounts, fees, payment methods, cash drawers and settings always come whole.
 - **Updates are partial.** `PUT` writes only the attributes present in the body; send `null` to clear one.
-- **Messages.** OTPs and invitations go through the `services.Sender` interface; the default writes them to the log.
-  Plug in an SMS/WhatsApp/e-mail provider there.
+- **Messages.** OTPs and invitations go through the `services.Sender` interface. `externals.LogSender` only writes them to
+  the log. For an SMS/WhatsApp/e-mail provider, add its client to `externals/` and create it in `config/sender.go`.
 - **Background jobs** (stock recalculation, data reset) run in-process and are
   recorded in the `jobs` table.
 

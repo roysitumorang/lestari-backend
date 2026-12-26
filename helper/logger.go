@@ -10,6 +10,8 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/roysitumorang/lestari-backend/build"
 )
 
 var (
@@ -33,7 +35,7 @@ func NewLogger() *slog.Logger {
 func Sprintf(format string, args ...any) string { return fmt.Sprintf(format, args...) }
 
 func logContext(context, scope string) []any {
-	fields := []any{slog.String("service", AppName)}
+	fields := []any{slog.String("service", build.AppName)}
 	if context != "" {
 		fields = append(fields, slog.String("context", context))
 	}

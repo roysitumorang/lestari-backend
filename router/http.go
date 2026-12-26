@@ -21,6 +21,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/gofiber/utils/v2"
+	"github.com/roysitumorang/lestari-backend/build"
 	"github.com/roysitumorang/lestari-backend/config"
 	"github.com/roysitumorang/lestari-backend/controllers"
 	_ "github.com/roysitumorang/lestari-backend/docs" // generated Swagger spec
@@ -42,7 +43,7 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		TrustProxy:         proxyHeader != "",
 		TrustProxyConfig:   trust,
 		EnableIPValidation: true,
-		AppName:            config.AppName,
+		AppName:            build.AppName,
 		JSONEncoder:        json.Marshal,
 		JSONDecoder:        json.Unmarshal,
 		BodyLimit:          cfg.BodyLimitMB << 20,
