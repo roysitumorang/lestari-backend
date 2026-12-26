@@ -16,7 +16,6 @@ const (
 	UserStatusInvited  = "invited"
 	UserStatusDisabled = "disabled"
 
-	OTPPurposePhone     = "phone"
 	OTPPurposeResetData = "reset_data"
 
 	// OTPLifetime is how long a one-time code can be used, in seconds.
@@ -63,7 +62,6 @@ type User struct {
 	AvatarURL        *string     `json:"avatar_url" example:"/uploads/avatar.jpg"`
 	TwoFactorEnabled bool        `json:"two_factor_enabled" example:"false"`
 	Phone            *string     `json:"phone" example:"+6281234567890"`
-	PhoneVerified    bool        `json:"phone_verified" example:"true"`
 	Store            *UserStore  `json:"store"`
 	Branch           *UserBranch `json:"branch"`
 	Features         Features    `json:"features" db:"-"`
@@ -135,16 +133,15 @@ type ChangedResponse struct {
 
 // Profile is the signed-in user's own account.
 type Profile struct {
-	ID            uuid.UUID `json:"-"`
-	AvatarURL     *string   `json:"avatar_url" example:"/uploads/avatar.jpg"`
-	Name          string    `json:"name" example:"Abigael Lestari"`
-	Username      *string   `json:"username" example:"abigael"`
-	Email         string    `json:"email" example:"demo@lestari.id"`
-	Phone         *string   `json:"phone" example:"+6281234567890"`
-	PhoneVerified bool      `json:"phone_verified" example:"true"`
-	BirthYear     *int64    `json:"birth_year" example:"1990"`
-	Gender        *string   `json:"gender" example:"female" enums:"male,female"`
-	Address       *string   `json:"address" example:"Jl. Sisingamangaraja No. 12, Balige"`
+	ID        uuid.UUID `json:"-"`
+	AvatarURL *string   `json:"avatar_url" example:"/uploads/avatar.jpg"`
+	Name      string    `json:"name" example:"Abigael Lestari"`
+	Username  *string   `json:"username" example:"abigael"`
+	Email     string    `json:"email" example:"demo@lestari.id"`
+	Phone     *string   `json:"phone" example:"+6281234567890"`
+	BirthYear *int64    `json:"birth_year" example:"1990"`
+	Gender    *string   `json:"gender" example:"female" enums:"male,female"`
+	Address   *string   `json:"address" example:"Jl. Sisingamangaraja No. 12, Balige"`
 	// which messages arrive on which channel: {"app": {"promotions": true, …}, "email": {…}, "whatsapp": {…}}
 	Notifications    json.RawMessage `json:"notifications" swaggertype:"object"`
 	TwoFactorEnabled bool            `json:"two_factor_enabled" example:"false"`
@@ -166,28 +163,11 @@ type ProfileRequest struct {
 // DefaultNotifications is what a new account receives.
 const DefaultNotifications = `{"app":{"promotions":true,"newsletter":false},"email":{"promotions":false,"newsletter":false},"whatsapp":{"promotions":false,"newsletter":false}}`
 
-// PhoneVerificationRequest is the body of POST /account/phone-verification.
-type PhoneVerificationRequest struct {
-	Phone   string `json:"phone" example:"+6281234567890"`
-	Channel string `json:"channel" example:"whatsapp" enums:"whatsapp,sms"`
-}
-
-// PhoneConfirmationRequest is the body of POST /account/phone-verification/confirm.
-type PhoneConfirmationRequest struct {
-	Phone string `json:"phone" example:"+6281234567890"`
-	Code  string `json:"code" example:"123456"`
-}
-
 // OTPSentResponse tells how long a code that was just sent stays valid, in seconds.
 type OTPSentResponse struct {
 	ExpiresIn int `json:"expires_in" example:"300"`
 	// where the code went, masked; only for the data-reset code
 	SentTo string `json:"sent_to,omitempty" example:"d***@lestari.id"`
-}
-
-// PhoneVerifiedResponse is the data of a confirmed phone number.
-type PhoneVerifiedResponse struct {
-	PhoneVerified bool `json:"phone_verified" example:"true"`
 }
 
 // TwoFactorSetup is the data of POST /account/two-factor/setup: add the secret to an authenticator app.

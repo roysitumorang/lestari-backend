@@ -22,17 +22,16 @@ const recoveryCodeCount = 8
 
 type AccountService interface {
 	FindProfile(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (*models.Profile, error)
-	// UpdateProfile replaces the editable attributes; a changed phone number has to be verified again.
+	// UpdateProfile replaces the editable attributes.
 	UpdateProfile(ctx context.Context, tx pgx.Tx, userID uuid.UUID, request *models.ProfileRequest, at time.Time) (*models.Profile, error)
 	// CheckPassword tells whether password is the user's password.
 	CheckPassword(ctx context.Context, userID uuid.UUID, password string) (bool, error)
 	// SendOTP creates a code for a purpose and sends message(code) over a channel.
-	SendOTP(ctx context.Context, userID uuid.UUID, purpose, target, channel string, at time.Time, subject string, message func(code string) string) error
-	ConfirmPhone(ctx context.Context, userID uuid.UUID, request *models.PhoneConfirmationRequest, at time.Time) error
+	SendOTP(ctx context.Context, userID uuid.UUID, purpose, email string, at time.Time, subject string, message func(code string) string) error
 	// FindEmail returns the address a code is sent to.
 	FindEmail(ctx context.Context, userID uuid.UUID) (string, error)
 	// CheckOTP consumes a code of a purpose; a wrong or expired one is a validation error of `field`.
-	CheckOTP(ctx context.Context, userID uuid.UUID, purpose, target, code, field string, at time.Time) error
+	CheckOTP(ctx context.Context, userID uuid.UUID, purpose, code, field string, at time.Time) error
 	// SetupTwoFactor creates the secret of an authenticator app; it takes effect once a code confirms it.
 	SetupTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, email string) (*models.TwoFactorSetup, error)
 	EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, code string) (*models.TwoFactorResponse, error)
@@ -82,10 +81,6 @@ func (q *accountService) UpdateProfile(ctx context.Context, tx pgx.Tx, userID uu
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProfile")
 		return nil, err
 	}
-	// a new number is not verified
-	if deref(profile.Phone) != request.Phone {
-		profile.PhoneVerified = false
-	}
 	profile.Name = request.Name
 	profile.Username = optional(request.Username)
 	profile.AvatarURL = optional(request.AvatarURL)
@@ -112,17 +107,9 @@ func (q *accountService) CheckPassword(ctx context.Context, userID uuid.UUID, pa
 	return middlewares.CheckPassword(passwordHash, password), nil
 }
 
-func (q *accountService) SendOTP(ctx context.Context, userID uuid.UUID, purpose, target, channel string, at time.Time, subject string, message func(code string) string) error {
+func (q *accountService) SendOTP(ctx context.Context, userID uuid.UUID, purpose, email string, at time.Time, subject string, message func(code string) string) error {
 	ctxt := "AccountService-SendOTP"
-	if !q.sender.Supports(channel) {
-		return helper.Conflict("This server only sends email, so a phone number cannot be verified yet.")
-	}
-	// the code of a data reset is not bound to where it was sent
-	bound := target
-	if purpose == models.OTPPurposeResetData {
-		bound = ""
-	}
-	code, err := q.otpService.CreateOTP(ctx, userID, purpose, bound, at)
+	code, err := q.otpService.CreateOTP(ctx, userID, purpose, at)
 	if errors.Is(err, models.ErrOTPTooSoon) {
 		return helper.NewError(429, "too_many_requests", "Please wait a minute before requesting another code.")
 	}
@@ -130,16 +117,16 @@ func (q *accountService) SendOTP(ctx context.Context, userID uuid.UUID, purpose,
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateOTP")
 		return err
 	}
-	if err = q.sender.Send(ctx, channel, target, subject, message(code)); err != nil {
+	if err = q.sender.Send(ctx, email, subject, message(code)); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrSend")
 		return errNotSent()
 	}
 	return nil
 }
 
-func (q *accountService) CheckOTP(ctx context.Context, userID uuid.UUID, purpose, target, code, field string, at time.Time) error {
+func (q *accountService) CheckOTP(ctx context.Context, userID uuid.UUID, purpose, code, field string, at time.Time) error {
 	ctxt := "AccountService-CheckOTP"
-	err := q.otpService.CheckOTP(ctx, userID, purpose, target, code, at)
+	err := q.otpService.CheckOTP(ctx, userID, purpose, code, at)
 	switch {
 	case errors.Is(err, models.ErrOTPExpired):
 		return helper.Invalid(field, "The code has expired. Request a new one.")
@@ -147,19 +134,6 @@ func (q *accountService) CheckOTP(ctx context.Context, userID uuid.UUID, purpose
 		return helper.Invalid(field, "The code is incorrect.")
 	case err != nil:
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckOTP")
-	}
-	return err
-}
-
-func (q *accountService) ConfirmPhone(ctx context.Context, userID uuid.UUID, request *models.PhoneConfirmationRequest, at time.Time) error {
-	ctxt := "AccountService-ConfirmPhone"
-	phone := strings.TrimSpace(request.Phone)
-	if err := q.CheckOTP(ctx, userID, models.OTPPurposePhone, phone, request.Code, "code", at); err != nil {
-		return err
-	}
-	err := q.userRepository.VerifyPhone(ctx, nil, userID, phone)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrVerifyPhone")
 	}
 	return err
 }

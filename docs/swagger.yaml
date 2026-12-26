@@ -1117,33 +1117,6 @@ definitions:
         example: qris
         type: string
     type: object
-  models.PhoneConfirmationRequest:
-    properties:
-      code:
-        example: "123456"
-        type: string
-      phone:
-        example: "+6281234567890"
-        type: string
-    type: object
-  models.PhoneVerificationRequest:
-    properties:
-      channel:
-        enum:
-        - whatsapp
-        - sms
-        example: whatsapp
-        type: string
-      phone:
-        example: "+6281234567890"
-        type: string
-    type: object
-  models.PhoneVerifiedResponse:
-    properties:
-      phone_verified:
-        example: true
-        type: boolean
-    type: object
   models.Product:
     properties:
       barcode:
@@ -1368,9 +1341,6 @@ definitions:
       phone:
         example: "+6281234567890"
         type: string
-      phone_verified:
-        example: true
-        type: boolean
       two_factor_enabled:
         example: false
         type: boolean
@@ -3545,9 +3515,6 @@ definitions:
       phone:
         example: "+6281234567890"
         type: string
-      phone_verified:
-        example: true
-        type: boolean
       role:
         enum:
         - owner
@@ -3671,107 +3638,6 @@ paths:
       summary: Request account deactivation
       tags:
       - Account
-  /account/phone-verification:
-    post:
-      description: Sends a six-digit code to the number by WhatsApp or SMS. One code
-        a minute; a code is valid for five minutes. Answers 409 while the server can
-        only send email.
-      parameters:
-      - description: phone number
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/models.PhoneVerificationRequest'
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/models.OTPSentResponse'
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "409":
-          description: Conflict
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "422":
-          description: Unprocessable Entity
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "429":
-          description: Too Many Requests
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Send a phone verification code
-      tags:
-      - Account
-  /account/phone-verification/confirm:
-    post:
-      parameters:
-      - description: phone number and code
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/models.PhoneConfirmationRequest'
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/models.PhoneVerifiedResponse'
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "422":
-          description: Unprocessable Entity
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Confirm a phone verification code
-      tags:
-      - Account
   /account/profile:
     get:
       responses:
@@ -3797,8 +3663,8 @@ paths:
       tags:
       - Account
     put:
-      description: Replaces the editable attributes. A changed phone number has to
-        be verified again. When no value differs from the stored one nothing is written.
+      description: Replaces the editable attributes. When no value differs from the
+        stored one nothing is written.
       parameters:
       - description: profile
         in: body

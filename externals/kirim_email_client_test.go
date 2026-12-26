@@ -29,7 +29,7 @@ func TestKirimEmailClientSend(t *testing.T) {
 	}))
 	defer server.Close()
 	client := NewKirimEmailClient(server.URL+"/", "user", "secret", "lestari.example", "noreply@lestari.example", "Lestari", time.Second)
-	send := func() error { return client.Send(t.Context(), "email", "a@example.com", "Kode", "Kode Anda: 123456") }
+	send := func() error { return client.Send(t.Context(), "a@example.com", "Kode", "Kode Anda: 123456") }
 	if err := send(); err != nil {
 		t.Fatal(err)
 	}
@@ -50,9 +50,6 @@ func TestKirimEmailClientSend(t *testing.T) {
 		if !errors.Is(err, ErrKirimEmail) || !strings.Contains(err.Error(), answer.want) || strings.Contains(err.Error(), "secret") {
 			t.Errorf("%d: %v", answer.status, err)
 		}
-	}
-	if err := client.Send(t.Context(), "whatsapp", "+62", "", "x"); !errors.Is(err, ErrKirimEmail) {
-		t.Errorf("whatsapp: %v", err)
 	}
 	server.Close()
 	if err := send(); !errors.Is(err, ErrKirimEmail) || strings.Contains(err.Error(), "secret") {

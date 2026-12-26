@@ -29,7 +29,6 @@ type UserRepository interface {
 	UpdateProfile(ctx context.Context, tx pgx.Tx, request *models.Profile) (*models.Profile, error)
 	// FindEmail returns the address a code is sent to.
 	FindEmail(ctx context.Context, userID uuid.UUID) (string, error)
-	VerifyPhone(ctx context.Context, tx pgx.Tx, userID uuid.UUID, phone string) error
 	// SetPendingTwoFactor stores the secret of a setup that is not confirmed yet.
 	SetPendingTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, secret string) error
 	FindPendingTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (*string, error)
@@ -76,7 +75,6 @@ func (q *userRepository) FindUser(ctx context.Context, tx pgx.Tx, userID uuid.UU
 		, t.avatar_url
 		, t.two_factor_enabled
 		, t.phone
-		, t.phone_verified
 		, JSON_BUILD_OBJECT(
 			'id', s.id
 			, 'name', s.name
@@ -146,7 +144,6 @@ func (q *userRepository) FindProfile(ctx context.Context, tx pgx.Tx, userID uuid
 		, t.username
 		, t.email
 		, t.phone
-		, t.phone_verified
 		, t.birth_year::bigint AS birth_year
 		, t.gender
 		, t.address
@@ -167,7 +164,6 @@ func (q *userRepository) UpdateProfile(ctx context.Context, tx pgx.Tx, request *
 		, t.name
 		, t.username
 		, t.phone
-		, t.phone_verified
 		, t.birth_year::bigint AS birth_year
 		, t.gender
 		, t.address
@@ -189,7 +185,6 @@ func (q *userRepository) UpdateProfile(ctx context.Context, tx pgx.Tx, request *
 	update.set(!equalPtr(current.Gender, request.Gender), "gender", request.Gender)
 	update.set(!equalPtr(current.Address, request.Address), "address", request.Address)
 	update.set(!equalPtr(current.Phone, request.Phone), "phone", request.Phone)
-	update.set(current.PhoneVerified != request.PhoneVerified, "phone_verified", request.PhoneVerified)
 	update.set(!equalJSON(current.Notifications, request.Notifications), "notifications", request.Notifications, "::jsonb")
 	if err = update.apply(ctx, tx, ctxt, "users", request.ID, request.UpdatedAt); err != nil {
 		return nil, err
@@ -204,12 +199,6 @@ func (q *userRepository) FindEmail(ctx context.Context, userID uuid.UUID) (strin
 		return "", models.ErrUserNotFound
 	}
 	return response, err
-}
-
-func (q *userRepository) VerifyPhone(ctx context.Context, tx pgx.Tx, userID uuid.UUID, phone string) error {
-	ctxt := "UserRepository-VerifyPhone"
-	_, err := execute(ctx, q.writer(tx), ctxt, "UPDATE users SET phone = $2, phone_verified = TRUE WHERE id = $1", userID, phone)
-	return err
 }
 
 func (q *userRepository) SetPendingTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, secret string) error {

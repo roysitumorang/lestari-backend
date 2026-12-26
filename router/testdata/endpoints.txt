@@ -144,8 +144,6 @@ DELETE /branches/{id}
 GET /account/profile
 PUT /account/profile
 POST /account/deactivation-requests
-POST /account/phone-verification
-POST /account/phone-verification/confirm
 POST /account/two-factor/setup
 POST /account/two-factor/enable
 POST /account/two-factor/disable

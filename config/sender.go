@@ -13,11 +13,10 @@ const kirimEmailTimeout = 10 * time.Second
 
 // Sender delivers one-time codes, invitations and error reports.
 type Sender interface {
-	Supports(channel string) bool
-	Send(ctx context.Context, channel, to, subject, message string) error
+	Send(ctx context.Context, to, subject, message string) error
 }
 
-// NewSender creates the client that sends messages: KIRIM.EMAIL, or the log without an account there.
+// NewSender creates the client that sends emails: KIRIM.EMAIL, or the log without an account there.
 func NewSender(cfg Config) Sender {
 	account := cfg.KirimEmail
 	if !account.IsSet() {
@@ -34,6 +33,6 @@ func NewErrorReporter(cfg Config) *helper.ErrorReporter {
 	}
 	sender := NewSender(cfg)
 	return helper.NewErrorReporter(func(ctx context.Context, subject, message string) error {
-		return sender.Send(ctx, "email", cfg.ErrorReportEmail, subject, message)
+		return sender.Send(ctx, cfg.ErrorReportEmail, subject, message)
 	})
 }

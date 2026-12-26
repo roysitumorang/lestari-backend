@@ -149,7 +149,7 @@ func (q *staffService) ResendInvitation(ctx context.Context, storeID, staffID uu
 	if staff.Status != models.UserStatusInvited {
 		return helper.Conflict("This staff member has already signed in.")
 	}
-	if err = q.sender.Send(ctx, "email", staff.Email, subject, message(staff.Name)); err != nil {
+	if err = q.sender.Send(ctx, staff.Email, subject, message(staff.Name)); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrSend")
 		return errNotSent()
 	}

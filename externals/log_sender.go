@@ -15,14 +15,9 @@ func NewLogSender() *LogSender {
 	return &LogSender{}
 }
 
-// Supports tells whether messages can go out over a channel: the log takes all of them.
-func (q *LogSender) Supports(string) bool {
-	return true
-}
-
 // Send writes a message to the log
-func (q *LogSender) Send(ctx context.Context, channel, to, subject, message string) error {
+func (q *LogSender) Send(ctx context.Context, to, subject, message string) error {
 	ctxt := "LogSender-Send"
-	helper.Log(ctx, slog.LevelInfo, helper.Sprintf("outgoing %s to %s (no provider configured): %s: %s", channel, to, subject, message), ctxt, "")
+	helper.Log(ctx, slog.LevelInfo, helper.Sprintf("outgoing email to %s (KIRIM.EMAIL not configured): %s: %s", to, subject, message), ctxt, "")
 	return nil
 }

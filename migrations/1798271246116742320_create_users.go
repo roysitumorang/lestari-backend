@@ -25,7 +25,6 @@ func init() {
 					, email text NOT NULL
 					, password_hash text NOT NULL
 					, phone text
-					, phone_verified boolean NOT NULL DEFAULT false
 					, role text NOT NULL CHECK (role IN ('owner', 'cashier'))
 					, address text
 					, birth_year integer

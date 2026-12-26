@@ -25,7 +25,7 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 ### Changed
 
 - **Makefile:** `make build` and `make run` make a debug build with the race detector; add `release` for the shop's server, as in `make run release`. `make stop` waits for running requests
-- The data-reset code always goes to the owner's email; `channel` is ignored. Verifying a phone number answers `409` while only email can be sent
+- The data-reset code always goes to the owner's email
 - `SENTRY_ENABLED` and `SENTRY_DSN` are gone; they never did anything
 - **Build flags:** the name, commit and build time are now set in package `build` (`build.AppName`, `build.Commit`, `build.Time`), not `config`
 - **`SHUTDOWN_TIMEOUT`** sets how long a stop waits for running requests: 20 seconds by default, 15 before
@@ -47,9 +47,10 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 - **Growth extras:** reward missions, referral program, business loans and integrations
 - **Subscription billing:** plans, premium coins, vouchers, invoices, paid plugins, branch renewals, storage usage and the payment webhook
 - **PPOB** and **online selling** (orders, online store, link page, QR ordering, store ratings)
+- **Phone number verification:** the endpoints and `phone_verified`
 - Copying products to a branch: a new branch has every product from the start
 
-The API goes from 344 to 194 operations; removed ones answer `404`.
+The API goes from 344 to 192 operations; removed ones answer `404`.
 
 ## 1.0.0 - 2026-12-26
 

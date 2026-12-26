@@ -15,7 +15,6 @@ var cashierRoutes = []string{
 	"PUT /auth/**",
 	"GET /account/profile",
 	"PUT /account/profile",
-	"POST /account/phone-verification/**",
 	"POST /account/two-factor/**",
 	"GET /notifications/**",
 	"POST /notifications/**",

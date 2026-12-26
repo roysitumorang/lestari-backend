@@ -6,11 +6,9 @@ import (
 	"github.com/roysitumorang/lestari-backend/helper"
 )
 
-// Sender delivers one-time codes and invitations; config.NewSender creates it.
+// Sender emails one-time codes and invitations; config.NewSender creates it.
 type Sender interface {
-	// Supports tells whether messages can go out over a channel: email, whatsapp or sms.
-	Supports(channel string) bool
-	Send(ctx context.Context, channel, to, subject, message string) error
+	Send(ctx context.Context, to, subject, message string) error
 }
 
 // errNotSent is the answer when a message could not be handed over for delivery.

@@ -4,15 +4,14 @@ package i18n
 // appear in both (TestPlaceholdersMatch); every message in the API needs an entry (TestDictionaryCoverage).
 // Terminology follows lestari-client js/i18n/id.js.
 var id = map[string]string{ //nolint:gosec // G101: a translation table, the word "password" is not a credential
-	"A fee cannot be negative.":         "Biaya tidak boleh negatif.",
-	"Sign-up is closed on this server.": "Pendaftaran ditutup di server ini.",
-	"Your invitation to Lestari":        "Undangan Anda ke Lestari",
-	"Your Lestari code":                 "Kode Lestari Anda",
-	"This server only sends email, so a phone number cannot be verified yet.": "Server ini hanya mengirim email, jadi nomor telepon belum dapat diverifikasi.",
-	"The message could not be sent. Please try again in a minute.":            "Pesan tidak dapat dikirim. Coba lagi semenit lagi.",
-	"Only the owner can do this.":                                             "Hanya pemilik yang dapat melakukan ini.",
-	"Row {row}: the price or the discount is invalid.":                        "Baris {row}: harga atau diskon tidak valid.",
-	"Sale not found.": "Penjualan tidak ditemukan.",
+	"A fee cannot be negative.":                                    "Biaya tidak boleh negatif.",
+	"Sign-up is closed on this server.":                            "Pendaftaran ditutup di server ini.",
+	"Your invitation to Lestari":                                   "Undangan Anda ke Lestari",
+	"Your Lestari code":                                            "Kode Lestari Anda",
+	"The message could not be sent. Please try again in a minute.": "Pesan tidak dapat dikirim. Coba lagi semenit lagi.",
+	"Only the owner can do this.":                                  "Hanya pemilik yang dapat melakukan ini.",
+	"Row {row}: the price or the discount is invalid.":             "Baris {row}: harga atau diskon tidak valid.",
+	"Sale not found.":                                              "Penjualan tidak ditemukan.",
 	"Sale {number} was made offline and sold more than the stock of: {products}. Count these products.": "Penjualan {number} dibuat saat offline dan melebihi stok: {products}. Hitung ulang produk ini.",
 	"Send at most {n} records at a time.":                       "Kirim paling banyak {n} data sekaligus.",
 	"Stock below zero":                                          "Stok di bawah nol",

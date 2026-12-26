@@ -43,17 +43,9 @@ func NewKirimEmailClient(baseURL, username, token, domain, from, fromName string
 	}
 }
 
-// Supports tells whether messages can go out over a channel: only email.
-func (q *KirimEmailClient) Supports(channel string) bool {
-	return channel == "email"
-}
-
 // Send hands a plain-text email over for delivery. KIRIM.EMAIL delivers it in the background, so no error means
 // accepted, not delivered.
-func (q *KirimEmailClient) Send(ctx context.Context, channel, to, subject, message string) error {
-	if !q.Supports(channel) {
-		return fmt.Errorf("%w: it cannot send by %s", ErrKirimEmail, channel)
-	}
+func (q *KirimEmailClient) Send(ctx context.Context, to, subject, message string) error {
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	for _, field := range [][2]string{{"from", q.from}, {"from_name", q.fromName}, {"to", to}, {"subject", subject}, {"text", message}} {

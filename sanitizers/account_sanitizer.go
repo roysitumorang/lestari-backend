@@ -149,22 +149,6 @@ func Profile(c fiber.Ctx) (*models.ProfileRequest, error) {
 	return response, v.Err()
 }
 
-// PhoneVerification reads the body of a phone verification: a plausible number and a channel.
-func PhoneVerification(c fiber.Ctx) (*models.PhoneVerificationRequest, error) {
-	response, err := Decode[models.PhoneVerificationRequest](c)
-	if err != nil {
-		return nil, err
-	}
-	response.Phone = strings.TrimSpace(response.Phone)
-	if strings.Trim(response.Phone, "+0123456789 -") != "" || len(response.Phone) < 8 {
-		return nil, helper.Invalid("phone", "Enter a valid phone number, e.g. +6281234567890.")
-	}
-	if response.Channel != "sms" {
-		response.Channel = "whatsapp"
-	}
-	return response, nil
-}
-
 // FindNotifications reads the list query: source, start_date, end_date, page, per_page.
 func FindNotifications(c fiber.Ctx) *models.NotificationFilter {
 	response := &models.NotificationFilter{Source: c.Query("source")}

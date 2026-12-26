@@ -166,193 +166,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/account/phone-verification": {
-            "post": {
-                "description": "Sends a six-digit code to the number by WhatsApp or SMS. One code a minute; a code is valid for five minutes. Answers 409 while the server can only send email.",
-                "tags": [
-                    "Account"
-                ],
-                "summary": "Send a phone verification code",
-                "parameters": [
-                    {
-                        "description": "phone number",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PhoneVerificationRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.OTPSentResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "409": {
-                        "description": "Conflict",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "429": {
-                        "description": "Too Many Requests",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/account/phone-verification/confirm": {
-            "post": {
-                "tags": [
-                    "Account"
-                ],
-                "summary": "Confirm a phone verification code",
-                "parameters": [
-                    {
-                        "description": "phone number and code",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.PhoneConfirmationRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.PhoneVerifiedResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
         "/account/profile": {
             "get": {
                 "tags": [
@@ -399,7 +212,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Replaces the editable attributes. A changed phone number has to be verified again. When no value differs from the stored one nothing is written.",
+                "description": "Replaces the editable attributes. When no value differs from the stored one nothing is written.",
                 "tags": [
                     "Account"
                 ],
@@ -19186,45 +18999,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.PhoneConfirmationRequest": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "example": "123456"
-                },
-                "phone": {
-                    "type": "string",
-                    "example": "+6281234567890"
-                }
-            }
-        },
-        "models.PhoneVerificationRequest": {
-            "type": "object",
-            "properties": {
-                "channel": {
-                    "type": "string",
-                    "enum": [
-                        "whatsapp",
-                        "sms"
-                    ],
-                    "example": "whatsapp"
-                },
-                "phone": {
-                    "type": "string",
-                    "example": "+6281234567890"
-                }
-            }
-        },
-        "models.PhoneVerifiedResponse": {
-            "type": "object",
-            "properties": {
-                "phone_verified": {
-                    "type": "boolean",
-                    "example": true
-                }
-            }
-        },
         "models.Product": {
             "type": "object",
             "properties": {
@@ -19528,10 +19302,6 @@ const docTemplate = `{
                 "phone": {
                     "type": "string",
                     "example": "+6281234567890"
-                },
-                "phone_verified": {
-                    "type": "boolean",
-                    "example": true
                 },
                 "two_factor_enabled": {
                     "type": "boolean",
@@ -22501,10 +22271,6 @@ const docTemplate = `{
                 "phone": {
                     "type": "string",
                     "example": "+6281234567890"
-                },
-                "phone_verified": {
-                    "type": "boolean",
-                    "example": true
                 },
                 "role": {
                     "type": "string",

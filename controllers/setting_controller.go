@@ -309,7 +309,7 @@ func (q *settingController) V1ResetCode(c fiber.Ctx) error {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindEmail")
 		return userError(err)
 	}
-	if err = q.accountService.SendOTP(ctx, currentUserID(c), models.OTPPurposeResetData, email, "email", time.Now(), helper.T(c, "Your Lestari code"), func(code string) string {
+	if err = q.accountService.SendOTP(ctx, currentUserID(c), models.OTPPurposeResetData, email, time.Now(), helper.T(c, "Your Lestari code"), func(code string) string {
 		return helper.T(c, "Your Lestari data-reset code is {code}. Do not share it.", "code", code)
 	}); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSendOTP")
@@ -343,7 +343,7 @@ func (q *settingController) V1ResetData(c fiber.Ctx) error {
 		return err
 	}
 	now := time.Now()
-	if err = q.accountService.CheckOTP(ctx, currentUserID(c), models.OTPPurposeResetData, "", request.OTP, "otp", now); err != nil {
+	if err = q.accountService.CheckOTP(ctx, currentUserID(c), models.OTPPurposeResetData, request.OTP, "otp", now); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckOTP")
 		return err
 	}

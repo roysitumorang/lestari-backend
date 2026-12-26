@@ -5,7 +5,7 @@ import "testing"
 func TestCashierMay(t *testing.T) {
 	for _, route := range []string{
 		"GET /sync", "POST /sync", "POST /sales", "GET /sales", "GET /sales/019b5a00-0000-7000-8000-000000000001/receipt", "POST /sales/019b5a00-0000-7000-8000-000000000001/returns", "GET /auth/me", "PUT /auth/password",
-		"GET /notifications", "GET /notifications/unread-count", "POST /shifts/019b5a00-0000-7000-8000-000000000001/close", "POST /account/phone-verification",
+		"GET /notifications", "GET /notifications/unread-count", "POST /shifts/019b5a00-0000-7000-8000-000000000001/close",
 	} {
 		method, path := split(route)
 		if !CashierMay(method, path) {

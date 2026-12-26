@@ -21,7 +21,6 @@ func init() {
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, user_id UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE
 					, purpose text NOT NULL
-					, target text NOT NULL DEFAULT ''
 					-- the code itself is never stored
 					, code_hash text NOT NULL
 					, attempts integer NOT NULL DEFAULT 0

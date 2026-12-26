@@ -235,7 +235,7 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
 - **Updates are partial.** `PUT` writes only the attributes present in the body; send `null` to clear one.
 - **Messages.** Codes and invitations go through the `services.Sender` interface, which `config/sender.go` creates:
   `externals.KirimEmailClient` (KIRIM.EMAIL) with the `KIRIMEMAIL_…` variables, otherwise `externals.LogSender`, which only
-  writes them to the log. KIRIM.EMAIL sends email only, so a phone number cannot be verified with it.
+  writes them to the log.
 - **Errors.** `helper.Capture` logs an error and, with `ERROR_REPORT_EMAIL`, emails it with file, line and stack trace. So do
   panics and every request that ends with status 500. What users cause (a duplicate, a malformed id, a request given up) is
   not emailed. The same error is emailed once per 15 minutes with how often it happened, and at most 20 emails go out per

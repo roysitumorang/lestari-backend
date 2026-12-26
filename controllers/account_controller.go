@@ -43,8 +43,6 @@ func (q *accountController) Mount(r fiber.Router) {
 	account := private.Group("/account")
 	account.Get("/profile", q.V1Profile)
 	account.Put("/profile", q.V1UpdateProfile)
-	account.Post("/phone-verification", q.V1SendPhoneCode)
-	account.Post("/phone-verification/confirm", q.V1ConfirmPhone)
 	account.Post("/two-factor/setup", q.V1TwoFactorSetup)
 	account.Post("/two-factor/enable", q.V1TwoFactorEnable)
 	account.Post("/two-factor/disable", q.V1TwoFactorDisable)
@@ -95,7 +93,7 @@ func (q *accountController) V1Profile(c fiber.Ctx) error {
 // V1UpdateProfile godoc
 //
 //	@Summary		Update my profile
-//	@Description	Replaces the editable attributes. A changed phone number has to be verified again. When no value differs from the stored one nothing is written.
+//	@Description	Replaces the editable attributes. When no value differs from the stored one nothing is written.
 //	@Tags			Account
 //	@Param			request	body		models.ProfileRequest	true	"profile"
 //	@Success		200		{object}	helper.Response{data=models.Profile}
@@ -121,59 +119,6 @@ func (q *accountController) V1UpdateProfile(c fiber.Ctx) error {
 	}
 	record(c, q.activityService, "profile_updated", i18n.Tr("Updated profile"))
 	return helper.OK(c, response)
-}
-
-// V1SendPhoneCode godoc
-//
-//	@Summary		Send a phone verification code
-//	@Description	Sends a six-digit code to the number by WhatsApp or SMS. One code a minute; a code is valid for five minutes. Answers 409 while the server can only send email.
-//	@Tags			Account
-//	@Param			request	body		models.PhoneVerificationRequest	true	"phone number"
-//	@Success		200		{object}	helper.Response{data=models.OTPSentResponse}
-//	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		409		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		429		{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/account/phone-verification [post]
-func (q *accountController) V1SendPhoneCode(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "AccountController-V1SendPhoneCode"
-	request, err := sanitizers.PhoneVerification(c)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPhoneVerification")
-		return err
-	}
-	if err = q.accountService.SendOTP(ctx, currentUserID(c), models.OTPPurposePhone, request.Phone, request.Channel, time.Now(), helper.T(c, "Your Lestari code"), func(code string) string {
-		return helper.T(c, "Your Lestari verification code is {code}", "code", code)
-	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSendOTP")
-		return err
-	}
-	return helper.OK(c, models.OTPSentResponse{ExpiresIn: models.OTPLifetime})
-}
-
-// V1ConfirmPhone godoc
-//
-//	@Summary	Confirm a phone verification code
-//	@Tags		Account
-//	@Param		request	body		models.PhoneConfirmationRequest	true	"phone number and code"
-//	@Success	200		{object}	helper.Response{data=models.PhoneVerifiedResponse}
-//	@Failure	401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure	422		{object}	helper.Response{data=helper.ErrorData}
-//	@Router		/account/phone-verification/confirm [post]
-func (q *accountController) V1ConfirmPhone(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "AccountController-V1ConfirmPhone"
-	request, err := sanitizers.Decode[models.PhoneConfirmationRequest](c)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
-		return err
-	}
-	if err = q.accountService.ConfirmPhone(ctx, currentUserID(c), request, time.Now()); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrConfirmPhone")
-		return err
-	}
-	return helper.OK(c, models.PhoneVerifiedResponse{PhoneVerified: true})
 }
 
 // V1TwoFactorSetup godoc
