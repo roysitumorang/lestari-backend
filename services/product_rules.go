@@ -64,3 +64,17 @@ func (q *productService) SKUAvailable(
 	exists, err := q.productRepository.SKUExists(ctx, nil, branchID, sku, exceptProductID)
 	return !exists, err
 }
+
+// setBarcode gives a product a barcode when it has none. A service is not scanned, and of a product with variants the
+// variants are.
+func (q *productService) setBarcode(ctx context.Context, tx pgx.Tx, request *models.Product) error {
+	if request.Barcode != nil && *request.Barcode != "" || request.ItemType == models.ProductItemTypeService || request.HasVariants || len(request.VariantRequests) > 0 {
+		return nil
+	}
+	barcode, err := q.productRepository.NextBarcode(ctx, tx, request.StoreID)
+	if err != nil {
+		return err
+	}
+	request.Barcode = &barcode
+	return nil
+}

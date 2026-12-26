@@ -87,6 +87,9 @@ func (q *productService) insertVariant(ctx context.Context, tx pgx.Tx, parent, v
 		}
 		variant.SKU = sku
 	}
+	if err := q.setBarcode(ctx, tx, variant); err != nil {
+		return nil, err
+	}
 	response, err := q.productRepository.CreateProduct(ctx, tx, variant)
 	if err != nil {
 		return nil, err
@@ -171,6 +174,9 @@ func (q *productService) saveVariants(ctx context.Context, tx pgx.Tx, parent *mo
 			return err
 		}
 		item.Apply(variant).UpdatedAt = at
+		if err = q.setBarcode(ctx, tx, variant); err != nil {
+			return err
+		}
 		if _, err = q.productRepository.UpdateProduct(ctx, tx, variant); err != nil {
 			return err
 		}

@@ -127,6 +127,9 @@ func (q *productService) CreateProduct(
 		// the stock is that of its variants
 		request.Stock = 0
 	}
+	if err := q.setBarcode(ctx, tx, request); err != nil {
+		return nil, err
+	}
 	response, err := q.productRepository.CreateProduct(ctx, tx, request)
 	if err != nil {
 		return nil, err
@@ -153,12 +156,18 @@ func (q *productService) UpdateProduct(
 		if err != nil {
 			return nil, err
 		}
-		return q.productRepository.UpdateProduct(ctx, tx, request.Inherit(parent))
+		if err = q.setBarcode(ctx, tx, request.Inherit(parent)); err != nil {
+			return nil, err
+		}
+		return q.productRepository.UpdateProduct(ctx, tx, request)
 	}
 	if err := q.checkReferences(ctx, tx, request); err != nil {
 		return nil, err
 	}
 	if err := q.validate(ctx, tx, request, false); err != nil {
+		return nil, err
+	}
+	if err := q.setBarcode(ctx, tx, request); err != nil {
 		return nil, err
 	}
 	response, err := q.productRepository.UpdateProduct(ctx, tx, request)

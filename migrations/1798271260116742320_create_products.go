@@ -46,6 +46,8 @@ func init() {
 				)`,
 				"CREATE UNIQUE INDEX products_unique_store_id_sku_idx ON products (store_id, lower(sku)) WHERE deleted_at IS NULL",
 				"CREATE UNIQUE INDEX products_unique_parent_id_variant_name_idx ON products (parent_id, lower(variant_name)) WHERE deleted_at IS NULL",
+				// a scanned code finds one product
+				"CREATE UNIQUE INDEX products_unique_store_id_barcode_idx ON products (store_id, barcode) WHERE deleted_at IS NULL",
 				"CREATE INDEX products_store_id_category_id_idx ON products (store_id, category_id)",
 			} {
 				if _, err = tx.Exec(ctx, query); err != nil {

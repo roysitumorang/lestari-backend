@@ -251,6 +251,8 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
   attributes of its parent and has its own SKU, barcode, prices and stock. A product with stock, or used in a recipe,
   cannot become a parent; a variant that records use can be switched off (`is_available`), not removed. In an import, a
   row with `parent_sku` and `variant_name` adds a variant to the product with that SKU, which must come first.
+- **Barcodes:** a product or variant without one gets the next EAN-13 starting with `200`, a range GS1 keeps for use inside
+  a shop. Manufacturers' barcodes are stored as scanned. A barcode is unique in the store.
 - **Background jobs** (stock recalculation, data reset, daily sales rebuild, invitations) are rows of the `jobs`
   table; Kafka tells the server which one to run. See [Background jobs](#background-jobs).
 

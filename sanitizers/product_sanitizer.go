@@ -199,7 +199,7 @@ func CheckSKU(c fiber.Ctx) (sku string, exceptProductID *uuid.UUID, err error) {
 func BarcodeSheet(c fiber.Ctx) *models.BarcodeSheet {
 	response := &models.BarcodeSheet{
 		Copies:    1,
-		Symbology: c.Query("symbology", models.BarcodeSymbologyCode128),
+		Symbology: c.Query("symbology", models.BarcodeSymbologyAuto),
 		ShowPrice: c.Query("show_price", "true") != "false",
 		PaperSize: c.Query("paper_size", models.PaperSizeA4),
 	}

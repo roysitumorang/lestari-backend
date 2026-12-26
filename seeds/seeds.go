@@ -162,7 +162,7 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 	left := map[string]float64{} // stock the seed may still sell
 	for i, p := range prods {
 		body := map[string]any{"name": p.name, "category_id": cats[p.cat], "unit": p.unit, "selling_price": p.price, "purchase_price": p.cost, "stock": p.stock,
-			"minimum_stock": p.min, "barcode": fmt.Sprintf("899%010d", 1000+i)}
+			"minimum_stock": p.min, "barcode": helper.EAN13(fmt.Sprintf("899%09d", 1000+i))}
 		if p.cat == "Drinks" {
 			body["price_type"] = "wholesale"
 			body["wholesale_prices"] = []any{map[string]any{"min_quantity": 12, "price": p.price * 0.9}, map[string]any{"min_quantity": 24, "price": p.price * 0.85}}
@@ -172,9 +172,9 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 		left[pid] = p.stock - p.min // keep some stock on the shelf
 	}
 	c.do("POST", "/products", map[string]any{"name": "Elastic knee support", "category_id": cats["Medical devices"], "unit": "pcs", "variants": []any{
-		map[string]any{"name": "M", "selling_price": 55000, "purchase_price": 36000, "stock": 12, "minimum_stock": 3, "barcode": "8990000002001"},
-		map[string]any{"name": "L", "selling_price": 58000, "purchase_price": 38000, "stock": 8, "minimum_stock": 3, "barcode": "8990000002002"},
-		map[string]any{"name": "XL", "selling_price": 62000, "purchase_price": 41000, "stock": 2, "minimum_stock": 3, "barcode": "8990000002003"},
+		map[string]any{"name": "M", "selling_price": 55000, "purchase_price": 36000, "stock": 12, "minimum_stock": 3},
+		map[string]any{"name": "L", "selling_price": 58000, "purchase_price": 38000, "stock": 8, "minimum_stock": 3},
+		map[string]any{"name": "XL", "selling_price": 62000, "purchase_price": 41000, "stock": 2, "minimum_stock": 3},
 	}})
 	c.do("POST", "/products", map[string]any{"name": "Blood pressure check", "item_type": "service", "selling_price": 10000, "category_id": cats["Medical devices"]})
 

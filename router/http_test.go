@@ -607,7 +607,7 @@ func TestIntegrationProductsAndStock(t *testing.T) {
 	if up["stock"].(float64) != 10 || up["updated_at"] != p["updated_at"] {
 		t.Errorf("update: stock %v updated_at %v (was %v)", up["stock"], up["updated_at"], p["updated_at"])
 	}
-	// a duplicate has a new SKU, no barcode and no stock
+	// a duplicate has a new SKU and barcode, and no stock
 	dup := data(h.json("POST", "/products/"+pid+"/duplicate", nil, 201))
 	if dup["sku"] == sku || dup["stock"].(float64) != 0 || dup["name"] != "Stock probe (copy)" {
 		t.Errorf("duplicate: %v %v %v", dup["sku"], dup["stock"], dup["name"])

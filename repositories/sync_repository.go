@@ -67,7 +67,8 @@ func (q *syncRepository) FindProducts(ctx context.Context, branchID uuid.UUID, s
 		, t.discount_type
 		, t.discount_value
 		, t.wholesale_prices
-		, t.track_stock
+		-- a recipe has no stock of its own
+		, t.track_stock AND t.ingredients = '[]' AS track_stock
 		, t.stock
 		, t.minimum_stock
 		, t.image_url

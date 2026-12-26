@@ -171,8 +171,8 @@ func printedCode(product *models.Product) string {
 //	@Tags			Products
 //	@Produce		application/pdf
 //	@Param			product_ids[]	query		[]string	false	"product ids (UUID); all products when empty"	collectionFormat(multi)
-//	@Param			copies			query		int			false	"copies of each product"						default(1)			minimum(1)	maximum(100)
-//	@Param			symbology		query		string		false	"code type"										Enums(code128, qr)	default(code128)
+//	@Param			copies			query		int			false	"copies of each product"						default(1)					minimum(1)	maximum(100)
+//	@Param			symbology		query		string		false	"code type"										Enums(auto, code128, qr)	default(auto)
 //	@Param			show_price		query		bool		false	"print the selling price"						default(true)
 //	@Param			paper_size		query		string		false	"sheet or label size"							Enums(a4, label_33x15, label_50x25)	default(a4)
 //	@Success		200				{file}		binary
@@ -213,12 +213,15 @@ func (q *productController) V1Barcodes(c fiber.Ctx) error {
 			top := height - margin - float64(slot/columns)*cellHeight
 			fontSize := cellHeight / 9
 			document.Text(x+4, top-fontSize-2, fontSize, true, export.Fit(product.DisplayName, cellWidth-8, fontSize))
-			if sheet.Symbology == models.BarcodeSymbologyQR {
+			switch {
+			case sheet.Symbology == models.BarcodeSymbologyQR:
 				if qr, err := qrcode.New(code, qrcode.Medium); err == nil {
 					size := cellHeight * 0.55
 					document.Matrix(x+4, top-fontSize-6-size, size, qr.Bitmap())
 				}
-			} else {
+			case sheet.Symbology != models.BarcodeSymbologyCode128 && helper.IsEAN13(code):
+				document.BarcodeEAN13(x, top-cellHeight*0.62, cellWidth, cellHeight*0.38, code)
+			default:
 				document.Barcode(x+6, top-cellHeight*0.62, cellWidth-12, cellHeight*0.38, code)
 			}
 			document.Text(x+4, top-cellHeight+fontSize*0.4+2, fontSize*0.85, false, code)

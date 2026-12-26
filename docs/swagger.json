@@ -6288,11 +6288,12 @@
                     },
                     {
                         "enum": [
+                            "auto",
                             "code128",
                             "qr"
                         ],
                         "type": "string",
-                        "default": "code128",
+                        "default": "auto",
                         "description": "code type",
                         "name": "symbology",
                         "in": "query"
@@ -6972,7 +6973,7 @@
                 }
             },
             "put": {
-                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was. With variants, or with the parent_id of another product, it creates variants: products with their own SKU, barcode, price, cost and stock. variants, when sent, is the whole list: an entry with an id changes that variant, one without adds a variant, and a variant left out is removed unless sales or stock records use it (send is_available false instead).",
+                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was. With variants, or with the parent_id of another product, it creates variants: products with their own SKU, barcode, price, cost and stock. variants, when sent, is the whole list: an entry with an id changes that variant, one without adds a variant, and a variant left out is removed unless sales or stock records use it (send is_available false instead). Without a barcode it gets one for use in the shop: an EAN-13 that starts with 200.",
                 "tags": [
                     "Products"
                 ],

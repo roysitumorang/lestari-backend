@@ -49,6 +49,12 @@ type ProductRepository interface {
 		tx pgx.Tx,
 		branchID uuid.UUID,
 	) (string, error)
+	// NextBarcode is the next free EAN-13 barcode of the store, for goods without one of their manufacturer.
+	NextBarcode(
+		ctx context.Context,
+		tx pgx.Tx,
+		storeID uuid.UUID,
+	) (string, error)
 	// SKUExists tells whether another product of the store of the branch (other than exceptProductID) has this SKU.
 	SKUExists(
 		ctx context.Context,
@@ -742,4 +748,21 @@ func (q *productRepository) FindUsedVariants(ctx context.Context, tx pgx.Tx, pro
 func (q *productRepository) FindParents(ctx context.Context, tx pgx.Tx, productIDs ...uuid.UUID) ([]string, error) {
 	ctxt := "ProductRepository-FindParents"
 	return queryValue[[]string](ctx, tx, ctxt, "SELECT COALESCE(ARRAY_AGG(t.name ORDER BY t.name), '{}') FROM products t WHERE t.id = ANY($1) AND t.has_variants AND t.deleted_at IS NULL", productIDs)
+}
+
+func (q *productRepository) NextBarcode(ctx context.Context, tx pgx.Tx, storeID uuid.UUID) (string, error) {
+	ctxt := "ProductRepository-NextBarcode"
+	// products saved at the same time take their numbers one after the other
+	if _, err := execute(ctx, tx, ctxt, "SELECT PG_ADVISORY_XACT_LOCK(HASHTEXTEXTENDED('barcode' || $1::text, 0))", storeID.String()); err != nil {
+		return "", err
+	}
+	// deleted products count too: their labels may still be on the shelf
+	next, err := queryValue[int64](ctx, tx, ctxt, `SELECT COALESCE(MAX(SUBSTRING(t.barcode FROM 4 FOR 9)::bigint), 0) + 1
+	FROM products t
+	WHERE t.store_id = $1
+		AND t.barcode ~ $2`, storeID, "^"+helper.StoreBarcodePrefix+"[0-9]{10}$")
+	if err != nil {
+		return "", err
+	}
+	return helper.EAN13(helper.StoreBarcodePrefix + helper.Sprintf("%09d", next)), nil
 }

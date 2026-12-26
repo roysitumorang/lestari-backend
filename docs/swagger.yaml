@@ -7315,7 +7315,8 @@ paths:
         products with their own SKU, barcode, price, cost and stock. variants, when
         sent, is the whole list: an entry with an id changes that variant, one without
         adds a variant, and a variant left out is removed unless sales or stock records
-        use it (send is_available false instead).'
+        use it (send is_available false instead). Without a barcode it gets one for
+        use in the shop: an EAN-13 that starts with 200.'
       parameters:
       - description: product id (UUID)
         in: path
@@ -7437,9 +7438,10 @@ paths:
         minimum: 1
         name: copies
         type: integer
-      - default: code128
+      - default: auto
         description: code type
         enum:
+        - auto
         - code128
         - qr
         in: query

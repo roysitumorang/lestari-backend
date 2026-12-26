@@ -10,7 +10,8 @@ import (
 
 var (
 	ErrProductNotFound = errors.New("product not found")
-	// ErrProductConflict is a unique-constraint violation: another product has the same code or name.
+	// ErrProductConflict is a unique-constraint violation: another product has the same SKU or barcode, or another variant
+	// of the product the same name.
 	ErrProductConflict = errors.New("product with the same code or name already exists")
 	// ErrProductInUse is returned when other records still reference the product.
 	ErrProductInUse = errors.New("product is still used by other records")

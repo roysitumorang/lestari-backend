@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/roysitumorang/lestari-backend/helper"
 )
 
 // TestIntegrationVariants covers products whose variants have their own stock, from the form to the reports.
@@ -42,6 +44,10 @@ func TestIntegrationVariants(t *testing.T) {
 		t.Errorf("created: %v", shirt)
 	}
 	stocks(12, 8)
+	if barcode, _ := variants["M"]["barcode"].(string); !helper.IsEAN13(barcode) || !strings.HasPrefix(barcode, helper.StoreBarcodePrefix) || shirt["barcode"] != nil {
+		t.Errorf("generated barcode: %v, of the parent %v", variants["M"]["barcode"], shirt["barcode"])
+	}
+	h.json("POST", "/products", map[string]any{"name": "Same barcode", "selling_price": 1, "barcode": "B" + code}, 409)
 
 	// the list shows the parent, the choice of what to sell shows its variants; both find a barcode
 	if list := rows(h.json("GET", "/products?q=B"+code, nil, 200)); len(list) != 1 || list[0].(map[string]any)["id"] != pid {

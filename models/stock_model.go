@@ -216,6 +216,8 @@ const (
 )
 
 const (
+	// BarcodeSymbologyAuto prints EAN-13 where the code is one, and Code 128 for the others
+	BarcodeSymbologyAuto    = "auto"
 	BarcodeSymbologyCode128 = "code128"
 	BarcodeSymbologyQR      = "qr"
 

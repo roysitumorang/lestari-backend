@@ -171,6 +171,43 @@ func (p *PDF) Barcode(x, y, w, h float64, value string) {
 	}
 }
 
+// ean13Digits are the bar and space widths of the digits; ean13Parity says which of the left digits are mirrored (G) for
+// each first digit.
+var (
+	ean13Digits = [10][4]int{{3, 2, 1, 1}, {2, 2, 2, 1}, {2, 1, 2, 2}, {1, 4, 1, 1}, {1, 1, 3, 2}, {1, 2, 3, 1}, {1, 1, 1, 4}, {1, 3, 1, 2}, {1, 2, 1, 3}, {3, 1, 1, 2}}
+	ean13Parity = [10]string{"LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"}
+)
+
+// EAN13 returns the module widths of a valid 13-digit code, starting with a bar: 95 modules.
+func EAN13(code string) []int {
+	widths := []int{1, 1, 1}
+	for i, side := range ean13Parity[code[0]-'0'] {
+		digit := ean13Digits[code[i+1]-'0']
+		if side == 'G' {
+			digit = [4]int{digit[3], digit[2], digit[1], digit[0]}
+		}
+		widths = append(widths, digit[:]...)
+	}
+	widths = append(widths, 1, 1, 1, 1, 1)
+	for i := 7; i < 13; i++ {
+		widths = append(widths, ean13Digits[code[i]-'0'][:]...)
+	}
+	return append(widths, 1, 1, 1)
+}
+
+// BarcodeEAN13 draws a retail barcode in the width w, with the empty margins that scanners need: 11 modules before it and
+// 7 after.
+func (p *PDF) BarcodeEAN13(x, y, w, h float64, code string) {
+	unit := w / 113
+	cx := x + 11*unit
+	for i, m := range EAN13(code) {
+		if i%2 == 0 {
+			p.Rect(cx, y, float64(m)*unit, h, 0)
+		}
+		cx += float64(m) * unit
+	}
+}
+
 // Matrix draws a boolean module matrix (e.g. a QR code) as squares.
 func (p *PDF) Matrix(x, y, size float64, m [][]bool) {
 	if len(m) == 0 {

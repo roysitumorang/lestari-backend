@@ -52,7 +52,7 @@ func productError(err error) error {
 	case errors.Is(err, models.ErrProductNotFound):
 		return helper.NotFound("Product")
 	case errors.Is(err, models.ErrProductConflict):
-		return helper.Conflict("A {item} with the same code or name already exists.", "item", i18n.Tr("Product"))
+		return helper.Conflict("Another product already has this SKU or barcode, or this variant name is used twice.")
 	case errors.Is(err, models.ErrProductInUse):
 		return helper.Conflict("This {item} is still used by other records.", "item", i18n.Tr("Product"))
 	}
@@ -168,7 +168,7 @@ func (q *productController) V1Create(c fiber.Ctx) error {
 // V1Update godoc
 //
 //	@Summary		Update a product
-//	@Description	Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was. With variants, or with the parent_id of another product, it creates variants: products with their own SKU, barcode, price, cost and stock. variants, when sent, is the whole list: an entry with an id changes that variant, one without adds a variant, and a variant left out is removed unless sales or stock records use it (send is_available false instead).
+//	@Description	Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was. With variants, or with the parent_id of another product, it creates variants: products with their own SKU, barcode, price, cost and stock. variants, when sent, is the whole list: an entry with an id changes that variant, one without adds a variant, and a variant left out is removed unless sales or stock records use it (send is_available false instead). Without a barcode it gets one for use in the shop: an EAN-13 that starts with 200.
 //	@Tags			Products
 //	@Param			id		path		string					true	"product id (UUID)"
 //	@Param			request	body		models.ProductRequest	true	"attributes to change"
