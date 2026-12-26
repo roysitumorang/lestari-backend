@@ -129,6 +129,7 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.AuthService,
 		q.LoginService,
 		q.ActivityService,
+		cfg.RegistrationEnabled,
 	).Mount(v1.Group("/auth"))
 	controllers.NewAccountController(
 		q.AuthService,

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -282,5 +283,27 @@ func TestBranchesSwitch(t *testing.T) {
 	allOff, branchOff := list(false)
 	if branchOff != 0 || branchOn < 20 || allOn-allOff != branchOn {
 		t.Errorf("on: %d routes, %d about branches; off: %d and %d", allOn, branchOn, allOff, branchOff)
+	}
+}
+
+// TestRegistrationSwitch checks that nobody can sign up a new store unless the server allows it.
+func TestRegistrationSwitch(t *testing.T) {
+	if config.Load().RegistrationEnabled {
+		t.Error("sign-up is open by default")
+	}
+	for enabled, want := range map[bool]int{false: 403, true: 422} {
+		cfg := config.Load()
+		cfg.RegistrationEnabled = enabled
+		app := NewService(cfg, nil, nil).NewApp(slog.New(slog.NewTextHandler(io.Discard, nil)))
+		request := httptest.NewRequest("POST", cfg.APIPrefix+"/auth/register", strings.NewReader("{}"))
+		request.Header.Set("Content-Type", "application/json")
+		response, err := app.Test(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != want {
+			t.Errorf("enabled %v: status %d, want %d", enabled, response.StatusCode, want)
+		}
 	}
 }

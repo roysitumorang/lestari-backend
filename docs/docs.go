@@ -981,7 +981,7 @@ const docTemplate = `{
         },
         "/auth/register": {
             "post": {
-                "description": "Creates a store on a 14-day Pro trial with its head office, the owner account and default payment methods, and signs the owner in.",
+                "description": "Creates a store with its head office, the owner account and default payment methods, and signs the owner in. Public, so it works only while the server runs with REGISTRATION_ENABLED=1; otherwise it answers 403.",
                 "tags": [
                     "Auth"
                 ],
@@ -1010,6 +1010,24 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/models.Session"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
                                         }
                                     }
                                 }

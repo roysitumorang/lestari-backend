@@ -37,6 +37,7 @@ func normalize(route string) string { return paramRe.ReplaceAllString(route, "{}
 func TestRoutesCoverContract(t *testing.T) {
 	cfg := config.Load()
 	cfg.BranchesEnabled = true
+	cfg.RegistrationEnabled = true
 	q := NewService(cfg, nil, nil)
 	have := map[string]bool{}
 	for _, r := range q.Routes(q.NewApp(slog.New(slog.NewTextHandler(io.Discard, nil)))) {
@@ -170,6 +171,7 @@ func setup(t *testing.T) *harness {
 	cfg.DatabaseURL = url
 	cfg.UploadDir = t.TempDir()
 	cfg.BranchesEnabled = true
+	cfg.RegistrationEnabled = true
 	ctx := context.Background()
 	pool, err := config.CreateDbConnection(ctx, url, 0, cfg.Timezone)
 	if err != nil {

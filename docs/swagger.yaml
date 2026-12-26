@@ -4077,8 +4077,9 @@ paths:
       - Auth
   /auth/register:
     post:
-      description: Creates a store on a 14-day Pro trial with its head office, the
-        owner account and default payment methods, and signs the owner in.
+      description: Creates a store with its head office, the owner account and default
+        payment methods, and signs the owner in. Public, so it works only while the
+        server runs with REGISTRATION_ENABLED=1; otherwise it answers 403.
       parameters:
       - description: store and owner
         in: body
@@ -4095,6 +4096,15 @@ paths:
             - properties:
                 data:
                   $ref: '#/definitions/models.Session'
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
               type: object
         "422":
           description: Unprocessable Entity

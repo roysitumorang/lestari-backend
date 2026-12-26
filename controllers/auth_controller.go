@@ -21,17 +21,20 @@ type authController struct {
 	authMiddleware  *middlewares.Service
 	authService     services.AuthService
 	activityService services.ActivityService
+	registration    bool // whether new stores may sign up
 }
 
 func NewAuthController(
 	authMiddleware *middlewares.Service,
 	authService services.AuthService,
 	activityService services.ActivityService,
+	registration bool,
 ) *authController {
 	return &authController{
 		authMiddleware:  authMiddleware,
 		authService:     authService,
 		activityService: activityService,
+		registration:    registration,
 	}
 }
 
@@ -119,15 +122,21 @@ func (q *authController) V1Refresh(c fiber.Ctx) error {
 // V1Register godoc
 //
 //	@Summary		Register a store
-//	@Description	Creates a store on a 14-day Pro trial with its head office, the owner account and default payment methods, and signs the owner in.
+//	@Description	Creates a store with its head office, the owner account and default payment methods, and signs the owner in. Public, so it works only while the server runs with REGISTRATION_ENABLED=1; otherwise it answers 403.
 //	@Tags			Auth
 //	@Param			request	body		models.RegisterRequest	true	"store and owner"
 //	@Success		201		{object}	helper.Response{data=models.Session}
+//	@Failure		403		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/auth/register [post]
 func (q *authController) V1Register(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "AuthController-V1Register"
+	if !q.registration {
+		err := helper.Forbidden("Sign-up is closed on this server.")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRegistrationClosed")
+		return err
+	}
 	request, err := sanitizers.Register(c)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRegister")

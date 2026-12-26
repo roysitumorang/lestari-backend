@@ -28,6 +28,21 @@ Point the client at it (`js/config.js` → `apiBaseUrl: 'http://localhost:8080/a
 Everything in Docker: set `JWT_SECRET` in `.env` (`openssl rand -hex 32`), then `docker compose up --build` (API on :8080, migrations run on start). Seed once with
 `docker compose run --rm api seed`.
 
+### Create your own store
+
+Sign-up is closed by default, because it is public. To create your owner account:
+
+1. Start the server with `REGISTRATION_ENABLED=1`.
+2. Send the request below. The password travels base64-encoded.
+3. Set `REGISTRATION_ENABLED=0` and restart.
+
+```bash
+curl http://localhost:8080/api/v1/auth/register -H 'Content-Type: application/json' -d "{
+  \"store_name\": \"My Shop\", \"name\": \"Owner Name\", \"email\": \"owner@example.com\",
+  \"password\": \"$(printf %s 'your-password' | base64)\"
+}"
+```
+
 ### Commands
 
 ```
@@ -56,6 +71,7 @@ lestari routes    # list every endpoint
 | `UPLOAD_DIR` | `./storage/uploads` | uploaded images/PDFs, served at `/uploads/…` |
 | `ACCESS_TOKEN_TTL` / `REFRESH_TOKEN_TTL` | `1h` / `720h` | Go durations |
 | `BRANCHES_ENABLED` | `0` | `1` opens the endpoints for several branches: branches, branch products, stock transfers and their reports. The clients read `features.branches` of the signed-in user and hide those screens while it is off |
+| `REGISTRATION_ENABLED` | `0` | `1` opens `POST /auth/register`, the public sign-up of new stores. See [Create your own store](#create-your-own-store) |
 | `APP_TIMEZONE` | `Asia/Jakarta` | database session time zone (dates in reports) |
 | `BODY_LIMIT_MB` | `20` | |
 | `TRUSTED_PROXIES` | `loopback` | reverse proxies whose `PROXY_HEADER` is believed for the client IP (activity logs, access log): comma-separated IPs/CIDRs and the keywords `loopback`, `private`, `linklocal`, `unix`; `none` = always use the TCP peer. nginx on the same machine needs the default; the API in Docker behind host nginx needs `private` (or the bridge subnet) |
@@ -177,7 +193,7 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
 
 | Endpoint | For |
 |---|---|
-| `POST /auth/register` | sign-up of a new store (owner, head office, defaults) |
+| `POST /auth/register` | sign-up of a new store (owner, head office, defaults); only with `REGISTRATION_ENABLED=1` |
 | `POST /sales`, `POST /sales/{id}/returns` | cashier app: record a sale / a customer return |
 | `POST /shifts`, `POST /shifts/{id}/close` | cashier app: open and close a cash-drawer shift |
 | `GET /sync`, `POST /sync` | cashier app: work offline and sync |

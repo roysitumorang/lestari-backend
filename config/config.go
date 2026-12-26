@@ -28,6 +28,9 @@ type Config struct {
 	BodyLimitMB     int
 	// BranchesEnabled opens the endpoints for several branches (BRANCHES_ENABLED); a single shop leaves it off.
 	BranchesEnabled bool
+	// RegistrationEnabled opens the public sign-up of new stores (REGISTRATION_ENABLED). Turn it on to create the
+	// owner account, then off again: while it is on, anyone who reaches the server can create a store.
+	RegistrationEnabled bool
 	// TrustedProxies lists reverse proxies whose ProxyHeader is believed: IPs, CIDR ranges and the keywords
 	// loopback, private, linklocal and unix. Empty = ignore proxy headers and use the TCP peer address.
 	TrustedProxies []string
@@ -36,21 +39,22 @@ type Config struct {
 
 func Load() Config {
 	c := Config{
-		Env:             env("ENV", env("APP_ENV", "development")),
-		Addr:            addr(),
-		DatabaseURL:     env("DB_WRITE_URL", env("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/lestari?sslmode=disable")),
-		MaxConns:        int32(atoi(env("DB_MAX_CONNECTIONS", "0"), 0)), //nolint:gosec // small configured number
-		SentryDSN:       sentryDSN(),
-		JWTSecret:       env("JWT_SECRET", "change-me-in-production"),
-		AccessTokenTTL:  dur("ACCESS_TOKEN_TTL", time.Hour),
-		RefreshTokenTTL: dur("REFRESH_TOKEN_TTL", 30*24*time.Hour),
-		UploadDir:       env("UPLOAD_DIR", "./storage/uploads"),
-		PublicURL:       strings.TrimRight(env("PUBLIC_URL", "http://localhost:8080"), "/"),
-		APIPrefix:       env("API_PREFIX", "/api/v1"),
-		Timezone:        env("APP_TIMEZONE", "Asia/Jakarta"),
-		BodyLimitMB:     atoi(env("BODY_LIMIT_MB", "20"), 20),
-		BranchesEnabled: flag(env("BRANCHES_ENABLED", "0")),
-		ProxyHeader:     env("PROXY_HEADER", "X-Forwarded-For"),
+		Env:                 env("ENV", env("APP_ENV", "development")),
+		Addr:                addr(),
+		DatabaseURL:         env("DB_WRITE_URL", env("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/lestari?sslmode=disable")),
+		MaxConns:            int32(atoi(env("DB_MAX_CONNECTIONS", "0"), 0)), //nolint:gosec // small configured number
+		SentryDSN:           sentryDSN(),
+		JWTSecret:           env("JWT_SECRET", "change-me-in-production"),
+		AccessTokenTTL:      dur("ACCESS_TOKEN_TTL", time.Hour),
+		RefreshTokenTTL:     dur("REFRESH_TOKEN_TTL", 30*24*time.Hour),
+		UploadDir:           env("UPLOAD_DIR", "./storage/uploads"),
+		PublicURL:           strings.TrimRight(env("PUBLIC_URL", "http://localhost:8080"), "/"),
+		APIPrefix:           env("API_PREFIX", "/api/v1"),
+		Timezone:            env("APP_TIMEZONE", "Asia/Jakarta"),
+		BodyLimitMB:         atoi(env("BODY_LIMIT_MB", "20"), 20),
+		BranchesEnabled:     flag(env("BRANCHES_ENABLED", "0")),
+		RegistrationEnabled: flag(env("REGISTRATION_ENABLED", "0")),
+		ProxyHeader:         env("PROXY_HEADER", "X-Forwarded-For"),
 	}
 	// Default: trust a reverse proxy on the same machine (nginx → 127.0.0.1:8080). "none" disables.
 	if tp := strings.TrimSpace(env("TRUSTED_PROXIES", "loopback")); !strings.EqualFold(tp, "none") {

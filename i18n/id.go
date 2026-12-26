@@ -5,6 +5,7 @@ package i18n
 // Terminology follows lestari-client js/i18n/id.js.
 var id = map[string]string{ //nolint:gosec // G101: a translation table, the word "password" is not a credential
 	"A fee cannot be negative.":                        "Biaya tidak boleh negatif.",
+	"Sign-up is closed on this server.":                "Pendaftaran ditutup di server ini.",
 	"Only the owner can do this.":                      "Hanya pemilik yang dapat melakukan ini.",
 	"Row {row}: the price or the discount is invalid.": "Baris {row}: harga atau diskon tidak valid.",
 	"Sale not found.":                                  "Penjualan tidak ditemukan.",
