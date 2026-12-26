@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/roysitumorang/lestari-backend/export"
+	"github.com/roysitumorang/lestari-backend/helper"
 	"github.com/roysitumorang/lestari-backend/models"
 	"github.com/roysitumorang/lestari-backend/repositories"
 	"github.com/roysitumorang/lestari-backend/sanitizers"
@@ -27,7 +28,7 @@ type ProductsInfo struct {
 
 // Products adds the products of an .xlsx or .csv file to the main branch of the owner with this email. The columns are
 // those of the import template, and "category": the name of a category, which is created when the store doesn't have it.
-// Without a barcode or a SKU a product gets the next free one.
+// Every product gets the next free barcode of the shop, also when the file has one; without a SKU it gets the next free one.
 //
 // It saves everything or nothing. A name that the store already has is skipped, so running it again adds nothing.
 func Products(ctx context.Context, a Deps, email, filename string) (*ProductsInfo, error) {
@@ -58,6 +59,7 @@ func Products(ctx context.Context, a Deps, email, filename string) (*ProductsInf
 	for i, row := range rows {
 		rowNo := i + 2 // the header is row 1
 		name, _ := row["name"].(string)
+		name = helper.NormalizeProductName(name)
 		key := strings.ToLower(name)
 		if first, ok := inFile[key]; ok {
 			return nil, fmt.Errorf("row %d: %q is also in row %d", rowNo, name, first)
@@ -67,6 +69,7 @@ func Products(ctx context.Context, a Deps, email, filename string) (*ProductsInf
 			response.Skipped++
 			continue
 		}
+		delete(row, "barcode") // the shop uses barcodes of its own
 		if category, _ := row["category"].(string); category != "" {
 			id, ok := categoryIDs[strings.ToLower(category)]
 			if !ok {

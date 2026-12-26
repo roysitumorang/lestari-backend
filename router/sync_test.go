@@ -183,7 +183,7 @@ func TestIntegrationSync(t *testing.T) {
 		t.Errorf("stock after overselling: %v", got)
 	}
 	note := first(h.json("GET", "/notifications", nil, 200))
-	if note == nil || note["title"] != "Stock below zero" || !strings.Contains(fmt.Sprint(note["message"]), "Sync probe") {
+	if note == nil || note["title"] != "Stock below zero" || !strings.Contains(fmt.Sprint(note["message"]), "Sync Probe") {
 		t.Errorf("notification: %v", note)
 	}
 
@@ -270,7 +270,7 @@ func TestIntegrationBranchPrices(t *testing.T) {
 	// the price is the branch's own, the name is shared
 	in(target, "PUT", path, map[string]any{"selling_price": 12500, "name": "Two branches!"}, 200)
 	here := dataOf(h.json("GET", path, nil, 200))
-	if number(here, "selling_price") != 10000 || here["name"] != "Two branches!" {
+	if number(here, "selling_price") != 10000 || here["name"] != "Two Branches!" {
 		t.Errorf("head office after the branch changed its price: %v %v", here["selling_price"], here["name"])
 	}
 	item := func(q float64) []any { return []any{map[string]any{"product_id": p["id"], "quantity": q}} }

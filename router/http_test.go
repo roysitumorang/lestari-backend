@@ -609,7 +609,7 @@ func TestIntegrationProductsAndStock(t *testing.T) {
 	}
 	// a duplicate has a new SKU and barcode, and no stock
 	dup := data(h.json("POST", "/products/"+pid+"/duplicate", nil, 201))
-	if dup["sku"] == sku || dup["stock"].(float64) != 0 || dup["name"] != "Stock probe (copy)" {
+	if dup["sku"] == sku || dup["stock"].(float64) != 0 || dup["name"] != "Stock Probe (copy)" {
 		t.Errorf("duplicate: %v %v %v", dup["sku"], dup["stock"], dup["name"])
 	}
 	for _, path := range []string{"/products/barcodes?product_ids[]=" + pid, "/products/barcodes?symbology=qr&paper_size=label_50x25", "/products/labels"} {
