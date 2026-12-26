@@ -402,7 +402,7 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 	if len(short) > 0 {
 		if err = q.notificationRepository.CreateNotification(ctx, tx, models.NewNotification(sender.StoreID, &sender.BranchID, i18n.Tr("Stock below zero"),
 			i18n.Tr("Sale {number} was made offline and sold more than the stock of: {products}. Count these products.", "number", record.ReceiptNumber, "products", strings.Join(short, ", ")),
-			"stocks", sender.At)); err != nil {
+			"stock", sender.At)); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
 			return "", err
 		}
