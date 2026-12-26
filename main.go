@@ -1,5 +1,5 @@
 //	@title			Lestari API
-//	@version		0.1.0
+//	@version		1.0.0
 //	@description	Back-office API of the Lestari point of sale. Every response uses the same envelope; lists put a page of rows in data, errors put a code (and field messages) there.
 
 //	@contact.name	Roy Situmorang
