@@ -65,35 +65,6 @@ func ValidateBranch(c fiber.Ctx, create bool) (*models.BranchRequest, error) {
 	return response, v.Err()
 }
 
-// BranchRenewal reads the body of a branch renewal and returns the months of its period.
-func BranchRenewal(c fiber.Ctx) (*models.BranchRenewalRequest, int, error) {
-	ctxt := "BranchSanitizer-BranchRenewal"
-	b, err := parseBody(c)
-	if err != nil {
-		helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrParseBody")
-		return nil, 0, err
-	}
-	v := &helper.Validation{}
-	nulls := &models.Nulls{}
-	response := &models.BranchRenewalRequest{
-		BranchIDs:     b.idList(v, nulls, "branch_ids"),
-		Period:        helper.Str(b, "period"),
-		PaymentMethod: helper.Str(b, "payment_method"),
-		PromoCode:     helper.Str(b, "promo_code"),
-	}
-	months, ok := PeriodMonths[response.Period]
-	if !ok {
-		v.Add("period", "Must be one of: monthly, quarterly, yearly.")
-	}
-	if len(response.BranchIDs) == 0 && len(v.Fields["branch_ids"]) == 0 {
-		v.Add("branch_ids", "Choose at least one branch.")
-	}
-	if !payable(response.PaymentMethod, true) {
-		v.Add("payment_method", "Choose a payment method.")
-	}
-	return response, months, v.Err()
-}
-
 // CopyProducts reads the body of a product copy.
 func CopyProducts(c fiber.Ctx) (*models.CopyProductsRequest, error) {
 	ctxt := "BranchSanitizer-CopyProducts"

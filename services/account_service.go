@@ -26,7 +26,6 @@ type AccountService interface {
 	UpdateProfile(ctx context.Context, tx pgx.Tx, userID uuid.UUID, request *models.ProfileRequest, at time.Time) (*models.Profile, error)
 	// CheckPassword tells whether password is the user's password.
 	CheckPassword(ctx context.Context, userID uuid.UUID, password string) (bool, error)
-	ChangePPOBPin(ctx context.Context, tx pgx.Tx, userID uuid.UUID, request *models.PPOBPinRequest) error
 	// SendOTP creates a code for a purpose and sends message(code) over a channel.
 	SendOTP(ctx context.Context, userID uuid.UUID, purpose, target, channel string, at time.Time, message func(code string) string) error
 	ConfirmPhone(ctx context.Context, userID uuid.UUID, request *models.PhoneConfirmationRequest, at time.Time) error
@@ -111,33 +110,6 @@ func (q *accountService) CheckPassword(ctx context.Context, userID uuid.UUID, pa
 		return false, err
 	}
 	return middlewares.CheckPassword(passwordHash, password), nil
-}
-
-func (q *accountService) ChangePPOBPin(ctx context.Context, tx pgx.Tx, userID uuid.UUID, request *models.PPOBPinRequest) error {
-	ctxt := "AccountService-ChangePPOBPin"
-	correct, err := q.CheckPassword(ctx, userID, request.Password)
-	if err != nil {
-		return err
-	}
-	v := &helper.Validation{}
-	if !correct {
-		v.Add("password", "Password is incorrect.")
-	}
-	if len(request.NewPin) != 6 || strings.Trim(request.NewPin, "0123456789") != "" {
-		v.Add("new_pin", "The PIN must be 6 digits.")
-	}
-	if err = v.Err(); err != nil {
-		return err
-	}
-	pinHash, err := middlewares.HashPassword(request.NewPin)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
-		return err
-	}
-	if err = q.userRepository.UpdatePPOBPin(ctx, tx, userID, pinHash); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePPOBPin")
-	}
-	return err
 }
 
 func (q *accountService) SendOTP(ctx context.Context, userID uuid.UUID, purpose, target, channel string, at time.Time, message func(code string) string) error {

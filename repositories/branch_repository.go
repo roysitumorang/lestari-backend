@@ -15,7 +15,7 @@ import (
 type BranchRepository interface {
 	FindBranches(ctx context.Context, request *models.BranchFilter) ([]*models.Branch, int64, error)
 	FindBranch(ctx context.Context, tx pgx.Tx, request *models.BranchFilter) (*models.Branch, error)
-	// CreateBranch creates a branch whose subscription follows the plan of the store.
+	// CreateBranch creates a branch.
 	CreateBranch(ctx context.Context, tx pgx.Tx, request *models.Branch) (*models.Branch, error)
 	// UpdateBranch writes only the attributes that differ from the stored ones.
 	UpdateBranch(ctx context.Context, tx pgx.Tx, request *models.Branch) (*models.Branch, error)
@@ -26,7 +26,6 @@ type BranchRepository interface {
 	UpdateBranchLogin(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, email, passwordHash string) error
 	// CountBranches counts the branches of a store among branchIDs.
 	CountBranches(ctx context.Context, storeID uuid.UUID, branchIDs []uuid.UUID) (int64, error)
-	FindBranchBillings(ctx context.Context, storeID uuid.UUID, at time.Time, limit, page int64) ([]*models.BranchBilling, int64, error)
 	// CopyProducts copies the categories and products of the head office that the branch does not have yet (by
 	// name and by SKU) and returns how many products were copied.
 	CopyProducts(ctx context.Context, tx pgx.Tx, request *models.ProductCopy) (int64, error)
@@ -52,23 +51,21 @@ const branchColumns = `t.id
 	, t.email
 	, t.address
 	, t.is_head_office
-	, t.subscription_expires_at
 	, t.created_at
 	, t.updated_at`
 
 // branchSortings maps the sortable fields to their SQL expressions.
 var branchSortings = map[string]string{
-	"id":                      "t.id",
-	"created_at":              "t.created_at",
-	"updated_at":              "t.updated_at",
-	"name":                    "t.name",
-	"code":                    "t.code",
-	"manager_name":            "t.manager_name",
-	"phone":                   "t.phone",
-	"email":                   "t.email",
-	"address":                 "t.address",
-	"is_head_office":          "t.is_head_office",
-	"subscription_expires_at": "t.subscription_expires_at",
+	"id":             "t.id",
+	"created_at":     "t.created_at",
+	"updated_at":     "t.updated_at",
+	"name":           "t.name",
+	"code":           "t.code",
+	"manager_name":   "t.manager_name",
+	"phone":          "t.phone",
+	"email":          "t.email",
+	"address":        "t.address",
+	"is_head_office": "t.is_head_office",
 }
 
 func (q *branchRepository) buildCondition(request *models.BranchFilter) *conditions {
@@ -118,10 +115,9 @@ func (q *branchRepository) CreateBranch(ctx context.Context, tx pgx.Tx, request 
 		, phone
 		, email
 		, address
-		, subscription_expires_at
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT s.plan_expires_at FROM stores s WHERE s.id = $1), $8, $9)
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 	RETURNING id`,
 		request.StoreID,
 		request.Name,
@@ -205,32 +201,6 @@ func (q *branchRepository) CountBranches(ctx context.Context, storeID uuid.UUID,
 		AND t.deleted_at IS NULL`, branchIDs, storeID)
 }
 
-func (q *branchRepository) FindBranchBillings(ctx context.Context, storeID uuid.UUID, at time.Time, limit, page int64) ([]*models.BranchBilling, int64, error) {
-	ctxt := "BranchRepository-FindBranchBillings"
-	total, err := queryValue[int64](ctx, q.dbRead, ctxt, "SELECT COUNT(1) FROM branches t WHERE t.store_id = $1 AND t.deleted_at IS NULL", storeID)
-	if err != nil || total == 0 {
-		return []*models.BranchBilling{}, 0, err
-	}
-	response, err := queryRows[models.BranchBilling](ctx, q.dbRead, ctxt, `SELECT t.id AS branch_id
-		, t.id
-		, t.name AS branch_name
-		, s.plan
-		, t.subscription_expires_at AS expires_at
-		, CASE
-			WHEN t.subscription_expires_at IS NULL OR t.subscription_expires_at < $2 THEN 'expired'
-			WHEN t.subscription_expires_at < $2::timestamptz + INTERVAL '7 days' THEN 'expiring'
-			ELSE 'active'
-		END AS status
-		, $3::numeric AS renewal_price
-	FROM branches t
-	JOIN stores s ON s.id = t.store_id
-	WHERE t.store_id = $1
-		AND t.deleted_at IS NULL
-	ORDER BY t.is_head_office DESC
-		, t.name`+paginate(limit, page), storeID, at, models.BranchRenewalMonthly)
-	return response, total, err
-}
-
 func (q *branchRepository) CopyProducts(ctx context.Context, tx pgx.Tx, request *models.ProductCopy) (int64, error) {
 	ctxt := "BranchRepository-CopyProducts"
 	categoryIDs := request.CategoryIDs
@@ -287,9 +257,7 @@ func (q *branchRepository) CopyProducts(ctx context.Context, tx pgx.Tx, request 
 		, ingredients
 		, points_earned
 		, points_to_redeem
-		, show_in_online_store
 		, description
-		, online_description
 		, image_url
 		, created_at
 		, updated_at
@@ -326,9 +294,7 @@ func (q *branchRepository) CopyProducts(ctx context.Context, tx pgx.Tx, request 
 		, '[]'
 		, p.points_earned
 		, p.points_to_redeem
-		, p.show_in_online_store
 		, p.description
-		, p.online_description
 		, p.image_url
 		, $5
 		, $5

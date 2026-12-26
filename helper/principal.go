@@ -16,7 +16,6 @@ type Principal struct {
 	Name        string
 	Email       string
 	Permissions []string
-	Plugins     []string
 }
 
 const principalKey = "lestari.principal"
@@ -38,8 +37,4 @@ func (p *Principal) Can(perm string) bool {
 		return true
 	}
 	return slices.Contains(p.Permissions, perm)
-}
-
-func (p *Principal) HasPlugin(code string) bool {
-	return slices.Contains(p.Plugins, code)
 }

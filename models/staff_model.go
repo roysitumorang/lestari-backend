@@ -22,13 +22,13 @@ var (
 
 	// Permissions are the access rights a staff member can have.
 	Permissions = []string{"dashboard", "products", "stock", "customers", "suppliers", "discounts", "taxes", "sales", "purchases", "finance",
-		"reports", "debts", "returns", "settings", "staff", "branches", "ppob", "online_store", "void_transaction", "edit_price", "give_discount"}
+		"reports", "debts", "returns", "settings", "staff", "branches", "void_transaction", "edit_price", "give_discount"}
 
 	// DefaultPermissions are the access rights a role starts with.
 	DefaultPermissions = map[string][]string{
 		RoleAdministrator: Permissions,
 		RoleManager: {"dashboard", "products", "stock", "customers", "suppliers", "discounts", "taxes", "sales", "purchases", "finance", "reports",
-			"debts", "returns", "ppob", "online_store", "give_discount"},
+			"debts", "returns", "give_discount"},
 		RoleCashier: {"sales", "customers", "give_discount"},
 	}
 
@@ -67,9 +67,8 @@ type Staff struct {
 	LastLoginAt *time.Time `json:"last_login_at" example:"2026-11-08T08:02:00+07:00"`
 	CreatedAt   time.Time  `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
 	UpdatedAt   time.Time  `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
-	// Password and PPOBPin are new secrets to store (hashed by the service); empty means unchanged.
+	// Password is a new secret to store (hashed by the service); empty means unchanged.
 	Password string `json:"-" db:"-"`
-	PPOBPin  string `json:"-" db:"-"`
 	// ResetPermissions gives the staff member the default access rights of their role.
 	ResetPermissions bool `json:"-" db:"-"`
 	// RoleChanged tells that the request sent a role.
@@ -85,8 +84,6 @@ type StaffRequest struct {
 	Password *string `json:"password" example:"a2FzaXIxMjM0NQ=="`
 	Phone    *string `json:"phone" example:"+6281299990001"`
 	Role     *string `json:"role" example:"cashier" enums:"administrator,manager,cashier"`
-	// six digits that confirm PPOB sales
-	PPOBPin *string `json:"ppob_pin" example:"123456"`
 	// the active branch when left out on create
 	BranchID *uuid.UUID `json:"branch_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
 	Address  *string    `json:"address" example:"Balige"`
@@ -111,9 +108,6 @@ func (q *StaffRequest) Apply(staff *Staff) *Staff {
 	if q.Role != nil {
 		staff.Role = *q.Role
 		staff.RoleChanged = true
-	}
-	if q.PPOBPin != nil {
-		staff.PPOBPin = *q.PPOBPin
 	}
 	if q.BranchID != nil || q.IsNull("branch_id") {
 		staff.BranchID = q.BranchID
@@ -186,14 +180,6 @@ func (q *StaffFilter) WithLimit(limit int64) *StaffFilter {
 func (q *StaffFilter) WithPage(page int64) *StaffFilter {
 	q.Page = page
 	return q
-}
-
-// StaffBillingEstimate is what the staff accounts of a store cost a month.
-type StaffBillingEstimate struct {
-	MonthlyCost   float64 `json:"monthly_cost" example:"15000"`
-	Currency      string  `json:"currency" example:"IDR"`
-	IncludedStaff int64   `json:"included_staff" example:"2"`
-	CurrentStaff  int64   `json:"current_staff" example:"2"`
 }
 
 // PermissionOption is one access right that can be given.

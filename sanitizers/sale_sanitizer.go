@@ -201,63 +201,6 @@ func ValidateDebtPayment(c fiber.Ctx) (*models.DebtPaymentRequest, error) {
 	return response, v.Err()
 }
 
-// FindOrders reads the list query of online orders; sort_by=grand_total lists the biggest orders first.
-func FindOrders(c fiber.Ctx) *models.OrderFilter {
-	response := &models.OrderFilter{
-		Keyword:       strings.TrimSpace(c.Query("q")),
-		PaymentMethod: c.Query("payment_method"),
-		Status:        c.Query("status"),
-		Sortings:      sortings(c, models.MapOrderSortings),
-	}
-	if c.Query("sort_by") == "grand_total" {
-		response.Sortings = []models.Sorting{{Field: "grand_total", Direction: models.SortingDirectionDesc}}
-	}
-	response.StartDate, response.EndDate = dateFilter(c)
-	response.Limit, response.Page = paging(c)
-	return response
-}
-
-// ValidateOrder reads the body of POST /catalog/orders.
-func ValidateOrder(c fiber.Ctx) (*models.OrderRequest, error) {
-	response, err := Decode[models.OrderRequest](c)
-	if err != nil {
-		return nil, err
-	}
-	v := &helper.Validation{}
-	response.CustomerName = strings.TrimSpace(response.CustomerName)
-	required(v, "customer_name", response.CustomerName == "")
-	required(v, "items", len(response.Items) == 0)
-	if response.ShippingMethod != "" && !slices.Contains(models.OrderShippingMethods, response.ShippingMethod) {
-		v.Add("shipping_method", "Must be one of: {values}.", "values", strings.Join(models.OrderShippingMethods, ", "))
-	}
-	if response.PaymentMethod == "" {
-		response.PaymentMethod = "bank_transfer"
-	}
-	if !slices.Contains(models.OrderPaymentMethods, response.PaymentMethod) {
-		v.Add("payment_method", "Must be one of: {values}.", "values", strings.Join(models.OrderPaymentMethods, ", "))
-	}
-	if response.ShippingFee < 0 {
-		v.Add("shipping_fee", "Must be at least {min}.", "min", 0)
-	}
-	return response, v.Err()
-}
-
-// ValidateOrderStatus reads the body of a status change; cancelling and rejecting a payment need a reason.
-func ValidateOrderStatus(c fiber.Ctx) (*models.OrderStatusRequest, error) {
-	response, err := Decode[models.OrderStatusRequest](c)
-	if err != nil {
-		return nil, err
-	}
-	if !slices.Contains(models.OrderStatuses, response.Status) {
-		return nil, helper.Invalid("status", "Must be one of: {values}.", "values", strings.Join(models.OrderStatuses, ", "))
-	}
-	response.Reason = strings.TrimSpace(response.Reason)
-	if (response.Status == models.OrderStatusCancelled || response.Status == models.OrderStatusPaymentRejected) && response.Reason == "" {
-		return nil, helper.Invalid("reason", "Tell the customer why.")
-	}
-	return response, nil
-}
-
 // FindReport reads the parameters of a report: the period when the report has one (today by default), the
 // filters and the page (50 rows by default).
 func FindReport(c fiber.Ctx, dated bool) (*models.ReportFilter, error) {
@@ -271,7 +214,6 @@ func FindReport(c fiber.Ctx, dated bool) (*models.ReportFilter, error) {
 		Direction:     strings.TrimSpace(c.Query("direction")),
 		Role:          strings.TrimSpace(c.Query("role")),
 		IncludeUnpaid: c.Query("include_unpaid") == "true",
-		Rating:        int64(fiber.Query[int](c, "rating")),
 	}
 	response.CashierID, _ = QueryID(c, "cashier_id")
 	response.CategoryID, _ = QueryID(c, "category_id")

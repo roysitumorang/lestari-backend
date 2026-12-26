@@ -17,9 +17,6 @@ import (
 	"github.com/roysitumorang/lestari-backend/repositories"
 )
 
-// trialDays is how long the Pro trial of a new store lasts.
-const trialDays = 14
-
 type AuthService interface {
 	// Login checks the password and, when two-step verification is on, the authenticator or a recovery code.
 	Login(ctx context.Context, request *models.LoginRequest, at time.Time) (*models.Session, *models.Credentials, error)
@@ -173,19 +170,11 @@ func (q *authService) ChangePassword(ctx context.Context, tx pgx.Tx, userID uuid
 func (q *authService) Provision(ctx context.Context, tx pgx.Tx, request *models.Provision) (userID, storeID uuid.UUID, err error) {
 	ctxt := "AuthService-Provision"
 	storeName, ownerName := strings.TrimSpace(request.StoreName), strings.TrimSpace(request.OwnerName)
-	var referredBy *uuid.UUID
-	if request.ReferralCode != "" {
-		if referredBy, err = q.storeRepository.FindStoreByReferralCode(ctx, tx, request.ReferralCode); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStoreByReferralCode")
-			return
-		}
-	}
-	trialEndsAt := request.At.AddDate(0, 0, trialDays)
-	if storeID, err = q.storeRepository.CreateStore(ctx, tx, storeName, trialEndsAt, referredBy, request.At); err != nil {
+	if storeID, err = q.storeRepository.CreateStore(ctx, tx, storeName, request.At); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateStore")
 		return
 	}
-	branchID, err := q.storeRepository.CreateHeadOffice(ctx, tx, storeID, storeName, request.Phone, request.Email, trialEndsAt, request.At)
+	branchID, err := q.storeRepository.CreateHeadOffice(ctx, tx, storeID, storeName, request.Phone, request.Email, request.At)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateHeadOffice")
 		return

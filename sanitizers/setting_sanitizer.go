@@ -64,26 +64,6 @@ func (q *settingPatch) step(key string, values ...float64) {
 	keep(q, key, value)
 }
 
-func (q *settingPatch) ids(keys ...string) {
-	for _, key := range keys {
-		if value := q.b.idList(q.v, q.nulls, key); value != nil {
-			q.out[key] = value
-		} else if q.nulls.IsNull(key) {
-			q.out[key] = []any{}
-		}
-	}
-}
-
-func (q *settingPatch) documents(keys ...string) {
-	for _, key := range keys {
-		if value := q.b.document(q.v, q.nulls, key); value != nil {
-			q.out[key] = value
-		} else if q.nulls.IsNull(key) {
-			q.out[key] = []any{}
-		}
-	}
-}
-
 // required refuses to clear an attribute.
 func (q *settingPatch) required(key string) {
 	if value, sent := q.out[key]; sent && value == nil {
@@ -93,7 +73,7 @@ func (q *settingPatch) required(key string) {
 
 var zero, hundred = new(float64(0)), new(float64(100))
 
-// ValidateSetting reads the body of PUT /settings/{key} (and the catalog settings): the attributes that are sent,
+// ValidateSetting reads the body of PUT /settings/{key}: the attributes that are sent,
 // each checked against the type, range and choices of that setting.
 func ValidateSetting(c fiber.Ctx, key string) (map[string]any, error) {
 	ctxt := "SettingSanitizer-ValidateSetting"
@@ -121,21 +101,6 @@ func ValidateSetting(c fiber.Ctx, key string) (map[string]any, error) {
 		q.choice("currency", "IDR", "MYR", "SGD", "USD", "AUD", "EUR")
 		q.choice("timezone", "Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura")
 		q.flags("allow_negative_stock")
-	case models.SettingOnlineStore:
-		q.flags("is_enabled", "seo_enabled", "pwa_enabled", "use_physical_stock", "notify_owner")
-		q.texts("subdomain", "store_email", "description", "facebook", "twitter", "instagram")
-		q.ids("notify_staff_ids")
-	case models.SettingLinkPage:
-		q.flags("is_enabled", "show_watermark")
-		q.texts("username", "slogan", "background_color")
-		q.required("username")
-		q.documents("links")
-	case models.SettingQROrder:
-		q.flags("is_enabled", "qris_enabled", "cashier_payment_enabled", "addons_enabled", "table_ordering_enabled", "kiosk_enabled", "notify_owner")
-		q.step("order_expiry_hours", 3, 6, 12, 24)
-		q.choice("payment_timing", "pay_later", "pay_now")
-		q.choice("menu_layout", "tabs", "by_category")
-		q.ids("category_ids", "notify_staff_ids")
 	case models.SettingDefaultTax:
 		q.flags("is_enabled", "is_inclusive")
 		q.number("rate", zero, hundred)
@@ -154,34 +119,10 @@ func ValidateSetting(c fiber.Ctx, key string) (map[string]any, error) {
 		q.choice("color_theme", "emerald", "ivory", "charcoal")
 		q.flags("show_breadcrumbs")
 		q.choice("language", "en", "id")
-	case models.SettingCatalog:
-		q.flags("bank_transfer_enabled", "direct_payment_enabled", "takeaway_enabled", "cod_enabled", "courier_enabled", "own_courier_enabled")
-		if couriers := q.b.texts(q.v, q.nulls, "couriers", models.Couriers...); couriers != nil {
-			q.out["couriers"] = couriers
-		} else if q.nulls.IsNull("couriers") {
-			q.out["couriers"] = []any{}
-		}
-		q.choice("own_courier_mode", "city", "radius")
-		q.documents("own_courier_city_rates", "own_courier_radius_rates")
 	default:
 		return nil, models.ErrSettingUnknown
 	}
 	return q.out, q.v.Err()
-}
-
-// StoragePurchase reads the body of a storage purchase: a known package, paid with coins.
-func StoragePurchase(c fiber.Ctx) (*models.StoragePurchaseRequest, error) {
-	response, err := Decode[models.StoragePurchaseRequest](c)
-	if err != nil {
-		return nil, err
-	}
-	if _, ok := models.StoragePackages[response.Package]; !ok {
-		return nil, helper.Invalid("package", "Unknown storage package.")
-	}
-	if response.PaymentMethod != "" && response.PaymentMethod != models.PaymentMethodCoin {
-		return nil, helper.Invalid("payment_method", "Storage can only be paid with premium coins.")
-	}
-	return response, nil
 }
 
 // ResetData reads the body of a data reset and turns its scope into the dates that bound the dated data.

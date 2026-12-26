@@ -44,7 +44,7 @@ lestari routes    # list every endpoint
 | Variable | Default | |
 |---|---|---|
 | `DB_WRITE_URL` (or `DATABASE_URL`) | `postgres://postgres:postgres@localhost:5432/lestari?sslmode=disable` | |
-| `JWT_SECRET` | a public placeholder | **required** in production and in Docker: at least 32 characters, e.g. from `openssl rand -hex 32`. The server refuses to start there with a placeholder or a shorter secret. Also signs payment webhooks |
+| `JWT_SECRET` | a public placeholder | **required** in production and in Docker: at least 32 characters, e.g. from `openssl rand -hex 32`. The server refuses to start there with a placeholder or a shorter secret. |
 | `ENV` (or `APP_ENV`) | `development` | `production` hides stack traces and the access log |
 | `APP_ADDR` | `:8080` | listen address: `:8080`, `127.0.0.1:8080` or just `8080`; `make run` / `stop` / `profile` read its port |
 | `DB_READ_URL` | same as write | optional read replica |
@@ -72,7 +72,7 @@ sanitizers/             request → model / filter, with field validation messag
 services/               business rules (interface + implementation), given the transaction by the caller
 repositories/           SQL per entity (interface + implementation), read and write pools, BeginTx
 models/                 entities, request bodies, filters with With…() builders, errors
-middlewares/            JWT, refresh tokens, bcrypt, TOTP, auth and plugin middleware
+middlewares/            JWT, refresh tokens, bcrypt, TOTP, auth middleware
 migrations/             schema as Go functions registered by version, applied in one transaction
 helper/                 response envelope, errors, principal, language, logging (Log / Capture)
 i18n/                   English / Bahasa Indonesia: Lang.T(), Accept-Language parsing, dictionary (id.go)
@@ -83,13 +83,13 @@ seeds/                  demo store, created through the HTTP API
 
 Every entity has the same five files — `models/x_model.go`, `sanitizers/x_sanitizer.go`,
 `repositories/x_repository.go`, `services/x_service.go`, `controllers/x_controller.go` — and every endpoint is an
-explicit handler documented with a Swagger example (344 operations). The conventions they share:
+explicit handler documented with a Swagger example (272 operations). The conventions they share:
 
 - **Controllers** read the request through a sanitizer, take `time.Now()`, open the transaction when one is needed,
   call services and log every error with `helper.Log` before returning it.
 - **Services** hold the business rules: pricing a sale (variant, wholesale and customer-type prices, promotions,
   points, service charge, tax, fees, rounding), purchases with weighted-average cost and payables, debts and their
-  payments, returns, online-order status transitions, billing.
+  payments, returns.
 - **Repositories** hold the SQL. An update compares every attribute with the stored row, writes only what changed
   and touches `updated_at` only then; nothing is written when nothing changed.
 - Stock changes only in `StockRepository.ChangeStock` and customer points only in `PointRepository.ChangePoints`,
@@ -108,9 +108,8 @@ The API answers in **English** or **Bahasa Indonesia**:
 3. otherwise English.
 
 Translated: error and validation messages (`error.message`, `error.fields`), import row errors, notifications and
-activity-log descriptions, dashboard alerts, missions, plugins, integrations and loan partners, payment instructions,
-invoice descriptions, outgoing codes and invitations, and generated files — report exports (XLSX / CSV / PDF titles,
-column headers, status values), receipts, invoices, delivery notes, transfer notes, shift reports and menu books.
+activity-log descriptions, dashboard alerts, outgoing codes and invitations, and generated files — report exports (XLSX / CSV / PDF titles,
+column headers, status values), receipts, delivery notes, transfer notes and shift reports.
 CRUD exports and import templates keep their machine headers (`sku`, `name`, …) so they can be imported again.
 Responses carry `Content-Language` and `Vary: Accept-Language`.
 
@@ -132,21 +131,20 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
 ## Behaviour worth knowing
 
 - **Passwords are base64 on the wire.** `password`, `current_password`, `new_password` and
-  `new_password_confirmation` (login, register, change password, staff and branch accounts, 2FA off, PIN change) must be
+  `new_password_confirmation` (login, register, change password, staff and branch accounts, 2FA off) must be
   the base64 of the UTF-8 password (standard alphabet; unpadded is accepted). Anything else is a `422` field error.
-  PINs (`new_pin`, `ppob_pin`) stay plain digits. This is an encoding for transport, not encryption — run the API
+  This is an encoding for transport, not encryption — run the API
   behind HTTPS. Passwords are stored as bcrypt hashes of the decoded value.
 - **Ids are UUID v7.** Every table's primary key is `id UUID PRIMARY KEY DEFAULT uuidv7()` (PostgreSQL 18's built-in
   generator), and every foreign key / id array is `UUID` / `UUID[]`. The API never generates ids itself: inserts omit
   `id` and read it back with `RETURNING id`. UUID v7 is time-ordered, so `ORDER BY id` still follows creation order
   and inserts stay index-friendly. In JSON ids are strings. A path id that is not a UUID answers `404`; a malformed id
-  in a body answers `422` (field validation) or `400`. Provinces keep their Kemendagri number in `code`; missions
-  (a fixed catalogue, not a table) use their `code` as `id`.
+  in a body answers `422` (field validation) or `400`. Provinces keep their Kemendagri number in `code`.
 - **Tenancy.** A store has branches; operational data belongs to a branch. Every request acts on the user's
   branch, or on the branch in `X-Branch-Id` (owner/administrator only). Lookups referenced by id are checked to
   belong to the caller's branch/store.
 - **Stock ledger.** Every stock change (opening stock, sale, purchase, adjustment, opname, transfer, return,
-  void, online order) goes through one function and writes `stock_movements`; `POST /inventory/stocks/recalculate`
+  void) goes through one function and writes `stock_movements`; `POST /inventory/stocks/recalculate`
   rebuilds stock from that ledger. Sales refuse to oversell unless the store setting `allow_negative_stock` is on.
 - **Costing.** Purchases and stock received with a cost update the product cost by weighted average; sales record
   the unit cost at the moment of sale, so profit reports stay correct when costs change. Products with a recipe
@@ -157,12 +155,6 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
 - **Credit.** Credit sales and purchases create receivables/payables; payments update status on both the debt and
   the document.
 - **Updates are partial.** `PUT` writes only the attributes present in the body; send `null` to clear one.
-- **Plugins.** Features of paid plugins answer `402 plugin_required` until the store has the plugin
-  (`/plugins/{code}/trial` starts a 7-day trial).
-- **Payments.** Invoices and PPOB top-ups paid with premium coins are applied immediately. Other methods go through
-  the `services.Payments` interface; the default implementation returns manual-transfer instructions. A gateway calls
-  `POST /api/v1/webhooks/payments` with `{"reference":"INV/…","status":"paid"}` and header
-  `X-Signature: hex(HMAC-SHA256(JWT_SECRET, body))`.
 - **Messages.** OTPs and invitations go through the `services.Sender` interface; the default writes them to the log.
   Plug in an SMS/WhatsApp/e-mail provider there.
 - **Background jobs** (stock recalculation, copying products to a branch, data reset) run in-process and are
@@ -175,12 +167,7 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
 | `POST /auth/register` | sign-up of a new store (owner, head office, defaults) |
 | `POST /sales`, `POST /sales/{id}/returns` | cashier app: record a sale / a customer return |
 | `POST /shifts`, `POST /shifts/{id}/close` | cashier app: open and close a cash-drawer shift |
-| `POST /ppob/transactions` | cashier app: sell a PPOB product from the branch balance |
-| `POST /staff-attendances/clock-in`, `…/clock-out` | cashier app: attendance plugin |
-| `POST /store-ratings` | customer feedback from a receipt link or the cashier app |
-| `POST /catalog/orders` | online store: place an order |
-| `GET /billing/invoices/export` | invoice download |
-| `POST /webhooks/payments` | payment gateway callback (public, signed) |
+| `POST /staff-attendances/clock-in`, `…/clock-out` | cashier app: record attendance |
 
 `POST /sales` accepts `items[{product_id, quantity, variant_name?, unit_price?, discount_amount?, points_redeemed?}]`,
 `customer_id`, `payment_method`, `payment_type` (`cash`/`credit`), `paid_amount`, `discount_total`, `tax_id`,
@@ -198,8 +185,8 @@ make lint                         # go vet + staticcheck (all checks) + golangci
 The integration suite (`TEST_DATABASE_URL`) migrates a database, seeds the demo store through the API, then:
 calls every GET endpoint (lists, details, reports, PDF/XLSX/CSV downloads) with real ids, writes every settings page
 and every editable record back unchanged, and runs the main workflows (wholesale pricing, oversell refusal, stock
-adjustment and opname, credit purchase → payable → payment, transfer with confirmation, vouchers, coin purchases,
-order status rules, uploads, error envelopes, UUID v7 ids and malformed-id handling, base64 passwords, and messages,
+adjustment and opname, credit purchase → payable → payment, transfer with confirmation,
+uploads, error envelopes, UUID v7 ids and malformed-id handling, base64 passwords, and messages,
 notifications and files in Bahasa Indonesia via `Accept-Language` or the display setting).
 
 `router/testdata/endpoints.txt` is the client's endpoint list; refresh it when the client changes
@@ -209,4 +196,3 @@ notifications and files in Bahasa Indonesia via `Accept-Language` or the display
 
 - Regions: all Indonesian provinces and a starter set of cities/regencies (`0002_regions.sql`); load the full
   regency list for production.
-- PPOB: every new branch gets a starter price list (`models/ppob_catalog.go`); connect a PPOB aggregator to sell for real.

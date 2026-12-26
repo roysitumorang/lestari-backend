@@ -28,7 +28,6 @@ type BranchService interface {
 	DeleteBranch(ctx context.Context, tx pgx.Tx, storeID, branchID uuid.UUID, at time.Time) error
 	// CopyProducts copies products of the head office to a branch in a background job.
 	CopyProducts(ctx context.Context, request *models.ProductCopy) (*models.JobResponse, error)
-	FindBranchBillings(ctx context.Context, storeID uuid.UUID, at time.Time, limit, page int64) ([]*models.BranchBilling, int64, error)
 	// CountBranches counts the branches of a store among branchIDs.
 	CountBranches(ctx context.Context, storeID uuid.UUID, branchIDs []uuid.UUID) (int64, error)
 }
@@ -185,15 +184,6 @@ func (q *branchService) CopyProducts(ctx context.Context, request *models.Produc
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStartJob")
 	}
 	return response, err
-}
-
-func (q *branchService) FindBranchBillings(ctx context.Context, storeID uuid.UUID, at time.Time, limit, page int64) ([]*models.BranchBilling, int64, error) {
-	ctxt := "BranchService-FindBranchBillings"
-	response, total, err := q.branchRepository.FindBranchBillings(ctx, storeID, at, limit, page)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranchBillings")
-	}
-	return response, total, err
 }
 
 func (q *branchService) CountBranches(ctx context.Context, storeID uuid.UUID, branchIDs []uuid.UUID) (int64, error) {

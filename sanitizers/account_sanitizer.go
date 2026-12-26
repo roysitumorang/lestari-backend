@@ -110,17 +110,6 @@ func PasswordConfirm(c fiber.Ctx) (string, error) {
 	return response.Password, v.Err()
 }
 
-// PPOBPin reads the body of a PPOB PIN change and decodes the password.
-func PPOBPin(c fiber.Ctx) (*models.PPOBPinRequest, error) {
-	response, err := Decode[models.PPOBPinRequest](c)
-	if err != nil {
-		return nil, err
-	}
-	v := &helper.Validation{}
-	helper.Passwords(v, map[string]*string{"password": &response.Password})
-	return response, v.Err()
-}
-
 // Profile reads the body of a profile update: name is required.
 func Profile(c fiber.Ctx) (*models.ProfileRequest, error) {
 	ctxt := "AccountSanitizer-Profile"

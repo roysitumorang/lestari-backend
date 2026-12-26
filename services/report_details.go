@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"uuid"
 
@@ -14,10 +13,8 @@ import (
 type reportDetails interface {
 	FindSalesOfDay(ctx context.Context, branchID uuid.UUID, day string) ([]*models.ReportSale, error)
 	FindSalesOf(ctx context.Context, f *models.ReportFilter, kind string, id uuid.UUID) ([]*models.ReportSale, error)
-	FindStoreRating(ctx context.Context, branchID, ratingID uuid.UUID) (*models.StoreRatingRow, error)
 	// FindDashboard gathers the day of the dashboard; the alerts are added by the caller, who knows the language.
 	FindDashboard(ctx context.Context, f *models.DashboardFilter) (*models.Dashboard, error)
-	FindStoreUsage(ctx context.Context, storeID uuid.UUID) (*models.StoreUsage, error)
 }
 
 func (q *reportService) FindSalesOfDay(ctx context.Context, branchID uuid.UUID, day string) ([]*models.ReportSale, error) {
@@ -34,24 +31,6 @@ func (q *reportService) FindSalesOf(ctx context.Context, f *models.ReportFilter,
 	response, err := q.reportRepository.FindSalesOf(ctx, f, kind, id)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSalesOf")
-	}
-	return response, err
-}
-
-func (q *reportService) FindStoreRating(ctx context.Context, branchID, ratingID uuid.UUID) (*models.StoreRatingRow, error) {
-	ctxt := "ReportService-FindStoreRating"
-	response, err := q.reportRepository.FindStoreRating(ctx, branchID, ratingID)
-	if err != nil && !errors.Is(err, models.ErrStoreRatingNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStoreRating")
-	}
-	return response, err
-}
-
-func (q *reportService) FindStoreUsage(ctx context.Context, storeID uuid.UUID) (*models.StoreUsage, error) {
-	ctxt := "ReportService-FindStoreUsage"
-	response, err := q.reportRepository.FindStoreUsage(ctx, storeID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStoreUsage")
 	}
 	return response, err
 }

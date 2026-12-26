@@ -13,11 +13,10 @@ const (
 	SaleStatusCompleted = "completed"
 	SaleStatusUnpaid    = "unpaid"
 
-	StockMovementTypeSale        = "sale"
-	StockMovementTypeVoid        = "void"
-	StockMovementTypeReturn      = "return"
-	StockMovementTypePurchase    = "purchase"
-	StockMovementTypeOnlineOrder = "online_order"
+	StockMovementTypeSale     = "sale"
+	StockMovementTypeVoid     = "void"
+	StockMovementTypeReturn   = "return"
+	StockMovementTypePurchase = "purchase"
 
 	PromotionTypeProductDiscount = "product_discount"
 	PromotionTypeBuyXGetY        = "buy_x_get_y"
@@ -138,9 +137,7 @@ type SaleCreate struct {
 	*SaleRequest
 	BranchID uuid.UUID
 	Actor    Actor
-	// BusinessPlugin tells whether the store may use service charge and rounding.
-	BusinessPlugin bool
-	At             time.Time
+	At       time.Time
 }
 
 // SaleFilter selects sales.

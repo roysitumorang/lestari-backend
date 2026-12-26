@@ -16,24 +16,21 @@ import (
 )
 
 type branchController struct {
-	authService    *middlewares.Service
-	branchService  services.BranchService
-	billingService services.BillingService
+	authService   *middlewares.Service
+	branchService services.BranchService
 }
 
 func NewBranchController(
 	authService *middlewares.Service,
 	branchService services.BranchService,
-	billingService services.BillingService,
 ) *branchController {
 	return &branchController{
-		authService:    authService,
-		branchService:  branchService,
-		billingService: billingService,
+		authService:   authService,
+		branchService: branchService,
 	}
 }
 
-// Mount registers the routes of /branches and the branch subscriptions under /billing.
+// Mount registers the routes of /branches.
 func (q *branchController) Mount(r fiber.Router) {
 	private := r.Group("", q.authService.Middleware())
 	branches := private.Group("/branches")
@@ -43,8 +40,6 @@ func (q *branchController) Mount(r fiber.Router) {
 	branches.Put("/:id<guid>", q.V1Update)
 	branches.Delete("/:id<guid>", q.V1Delete)
 	branches.Post("/:id<guid>/copy-products", q.V1CopyProducts)
-	private.Get("/billing/branches", q.V1Billing)
-	private.Post("/billing/branch-renewals", q.V1Renew)
 }
 
 // branchError turns the branch errors into responses; anything else goes to the error handler as it is.
@@ -80,7 +75,7 @@ func oneBranch(c fiber.Ctx, ctxt string) (*models.BranchFilter, error) {
 //	@Summary	List branches
 //	@Tags		Branches
 //	@Param		q			query		string	false	"search in name, code"
-//	@Param		sort		query		string	false	"sort field"		Enums(name, code, manager_name, phone, email, address, is_head_office, subscription_expires_at, created_at, updated_at)
+//	@Param		sort		query		string	false	"sort field"		Enums(name, code, manager_name, phone, email, address, is_head_office, created_at, updated_at)
 //	@Param		order		query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
 //	@Param		page		query		int		false	"page, from 1"		default(1)
 //	@Param		per_page	query		int		false	"rows per page"		default(25)	maximum(1000)
@@ -126,7 +121,7 @@ func (q *branchController) V1Show(c fiber.Ctx) error {
 // V1Create godoc
 //
 //	@Summary		Create a branch
-//	@Description	Only the owner or an administrator. The branch gets a login of its own (email and password), default payment methods, a cash drawer and the PPOB price list; its subscription follows the plan of the store.
+//	@Description	Only the owner or an administrator. The branch gets a login of its own (email and password), default payment methods and a cash drawer.
 //	@Tags			Branches
 //	@Param			request	body		models.BranchRequest	true	"branch"
 //	@Success		201		{object}	helper.Response{data=models.Branch}
@@ -278,82 +273,6 @@ func (q *branchController) V1CopyProducts(c fiber.Ctx) error {
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCopyProducts")
 		return branchError(err)
-	}
-	return helper.OK(c, response)
-}
-
-// V1Billing godoc
-//
-//	@Summary	List branch subscriptions
-//	@Tags		Billing
-//	@Param		page		query		int	false	"page, from 1"	default(1)
-//	@Param		per_page	query		int	false	"rows per page"	default(25)	maximum(1000)
-//	@Success	200			{object}	helper.Response{data=helper.Pagination{rows=[]models.BranchBilling}}
-//	@Failure	401			{object}	helper.Response{data=helper.ErrorData}
-//	@Router		/billing/branches [get]
-func (q *branchController) V1Billing(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "BranchController-V1Billing"
-	limit, pageNo := sanitizers.PageOf(c, models.DefaultLimit)
-	response, total, err := q.branchService.FindBranchBillings(ctx, currentStoreID(c), time.Now(), limit, pageNo)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranchBillings")
-		return err
-	}
-	return helper.List(c, response, page(limit, pageNo, total))
-}
-
-// V1Renew godoc
-//
-//	@Summary		Renew branch subscriptions
-//	@Description	Creates an invoice that extends the subscription of the chosen branches by a month, a quarter or a year (15% off).
-//	@Tags			Billing
-//	@Param			request	body		models.BranchRenewalRequest	true	"branches, period and payment"
-//	@Success		200		{object}	helper.Response{data=models.Invoice}
-//	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/billing/branch-renewals [post]
-func (q *branchController) V1Renew(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "BranchController-V1Renew"
-	request, months, err := sanitizers.BranchRenewal(c)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBranchRenewal")
-		return err
-	}
-	found, err := q.branchService.CountBranches(ctx, currentStoreID(c), request.BranchIDs)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountBranches")
-		return err
-	}
-	if found != int64(len(request.BranchIDs)) {
-		err = helper.Invalid("branch_ids", "Some branches were not found.")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBranchesNotFound")
-		return err
-	}
-	amount := models.BranchRenewalMonthly * float64(months) * float64(found)
-	if months == 12 {
-		amount *= 0.85 // yearly discount
-	}
-	var response *models.Invoice
-	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
-		if response, err = q.billingService.CreateInvoice(ctx, tx, &models.InvoiceOrder{
-			StoreID:       currentStoreID(c),
-			Kind:          models.InvoiceKindBranchRenewal,
-			Description:   helper.T(c, "Renewal of {n} branch(es) for {months} month(s)", "n", found, "months", months),
-			PaymentMethod: request.PaymentMethod,
-			Amount:        amount,
-			PromoCode:     request.PromoCode,
-			Meta:          models.InvoiceMeta{BranchIDs: request.BranchIDs, Months: months},
-			Lang:          helper.Lang(c),
-			At:            time.Now(),
-		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateInvoice")
-		}
-		return billingError(err)
-	}); err != nil {
-		return err
 	}
 	return helper.OK(c, response)
 }

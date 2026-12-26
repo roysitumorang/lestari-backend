@@ -4,7 +4,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/roysitumorang/lestari-backend/export"
-	"github.com/roysitumorang/lestari-backend/middlewares"
 )
 
 // mountReports registers every report and its export under /reports.
@@ -41,22 +40,18 @@ func (q *reportController) mountReports(private fiber.Router) {
 	private.Get("/fees/mdr/export", q.V1MDRFeesExport)
 	private.Get("/taxes", q.V1Taxes)
 	private.Get("/taxes/export", q.V1TaxesExport)
-	private.Get("/ppob", q.V1PPOB)
-	private.Get("/ppob/export", q.V1PPOBExport)
 	private.Get("/visitors", q.V1Visitors)
 	private.Get("/visitors/export", q.V1VisitorsExport)
 	private.Get("/promotions/transactions", q.V1PromotionTransactions)
 	private.Get("/promotions/transactions/export", q.V1PromotionTransactionsExport)
 	private.Get("/promotions/products", q.V1PromotionProducts)
 	private.Get("/promotions/products/export", q.V1PromotionProductsExport)
-	private.Get("/store-ratings", q.V1StoreRatings)
-	private.Get("/store-ratings/export", q.V1StoreRatingsExport)
 	private.Get("/branches", q.V1Branches)
 	private.Get("/branches/export", q.V1BranchesExport)
 	private.Get("/stock-transfers", q.V1StockTransfers)
 	private.Get("/stock-transfers/export", q.V1StockTransfersExport)
-	private.Get("/stock-transfers/confirmations", middlewares.RequirePlugin("business"), q.V1StockTransferConfirmations)
-	private.Get("/stock-transfers/confirmations/export", middlewares.RequirePlugin("business"), q.V1StockTransferConfirmationsExport)
+	private.Get("/stock-transfers/confirmations", q.V1StockTransferConfirmations)
+	private.Get("/stock-transfers/confirmations/export", q.V1StockTransferConfirmationsExport)
 }
 
 // The columns of the report exports.
@@ -200,17 +195,6 @@ var (
 		{Key: "taxable_amount", Label: "Taxable", Format: "money"},
 		{Key: "tax_amount", Label: "Tax", Format: "money"},
 	}
-	pPOBColumns = []export.Column{
-		{Key: "created_at", Label: "Date", Format: "datetime"},
-		{Key: "reference_id", Label: "Reference"},
-		{Key: "product_name", Label: "Product"},
-		{Key: "customer_number", Label: "Customer no."},
-		{Key: "base_price", Label: "Cost", Format: "money"},
-		{Key: "selling_price", Label: "Price", Format: "money"},
-		{Key: "profit", Label: "Profit", Format: "money"},
-		{Key: "cashier_name", Label: "Cashier"},
-		{Key: "status", Label: "Status"},
-	}
 	visitorsColumns = []export.Column{
 		{Key: "period", Label: "Period"},
 		{Key: "visitor_count", Label: "Visitors", Format: "number"},
@@ -230,13 +214,6 @@ var (
 		{Key: "discount_total", Label: "Discount", Format: "money"},
 		{Key: "net_sales", Label: "Revenue", Format: "money"},
 		{Key: "profit", Label: "Profit", Format: "money"},
-	}
-	storeRatingsColumns = []export.Column{
-		{Key: "created_at", Label: "Date", Format: "datetime"},
-		{Key: "customer_name", Label: "Customer"},
-		{Key: "rating", Label: "Rating", Format: "number"},
-		{Key: "comment", Label: "Comment"},
-		{Key: "receipt_number", Label: "Receipt"},
 	}
 	branchesColumns = []export.Column{
 		{Key: "branch_name", Label: "Branch"},
@@ -857,46 +834,6 @@ func (q *reportController) V1TaxesExport(c fiber.Ctx) error {
 	return reportExport(c, "ReportController-V1TaxesExport", true, false, "taxes", "Taxes", taxesColumns, q.reportService.FindTaxes)
 }
 
-// V1PPOB godoc
-//
-//	@Summary		PPOB sales
-//	@Description	The top-ups and bill payments of the period; the summary counts successful ones.
-//	@Tags			Reports
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Param			cashier_id	query		string	false	"only this cashier (UUID)"
-//	@Param			status		query		string	false	"only rows with this status"
-//	@Param			q			query		string	false	"search text"
-//	@Param			page		query		int		false	"page, from 1"	default(1)
-//	@Param			per_page	query		int		false	"rows per page"	default(50)	maximum(1000)
-//	@Success		200			{object}	helper.Response{data=helper.Pagination{rows=[]models.PPOBReportRow,summary=models.PPOBReportSummary}}
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/ppob [get]
-func (q *reportController) V1PPOB(c fiber.Ctx) error {
-	return reportList(c, "ReportController-V1PPOB", true, true, false, q.reportService.FindPPOB)
-}
-
-// V1PPOBExport godoc
-//
-//	@Summary		Export: pPOB sales
-//	@Description	Every row of the report (same filters) as a file.
-//	@Tags			Reports
-//	@Produce		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf
-//	@Param			format		query		string	false	"file format"	Enums(xlsx, csv, pdf)	default(xlsx)
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Param			cashier_id	query		string	false	"only this cashier (UUID)"
-//	@Param			status		query		string	false	"only rows with this status"
-//	@Param			q			query		string	false	"search text"
-//	@Success		200			{file}		binary
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/ppob/export [get]
-func (q *reportController) V1PPOBExport(c fiber.Ctx) error {
-	return reportExport(c, "ReportController-V1PPOBExport", true, false, "ppob", "PPOB Sales", pPOBColumns, q.reportService.FindPPOB)
-}
-
 // V1Visitors godoc
 //
 //	@Summary		Visitors per period
@@ -1005,42 +942,6 @@ func (q *reportController) V1PromotionProductsExport(c fiber.Ctx) error {
 	return reportExport(c, "ReportController-V1PromotionProductsExport", true, false, "promotions-products", "Promotion Product Sales", promotionProductsColumns, q.reportService.FindPromotionProducts)
 }
 
-// V1StoreRatings godoc
-//
-//	@Summary		Store ratings
-//	@Description	The reviews customers left in the period; the summary covers every rating of the period.
-//	@Tags			Reports
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Param			rating		query		int		false	"only reviews with this rating"	minimum(1)	maximum(5)
-//	@Param			page		query		int		false	"page, from 1"					default(1)
-//	@Param			per_page	query		int		false	"rows per page"					default(50)	maximum(1000)
-//	@Success		200			{object}	helper.Response{data=helper.Pagination{rows=[]models.StoreRatingRow,summary=models.StoreRatingSummary}}
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/store-ratings [get]
-func (q *reportController) V1StoreRatings(c fiber.Ctx) error {
-	return reportList(c, "ReportController-V1StoreRatings", true, true, false, q.reportService.FindStoreRatings)
-}
-
-// V1StoreRatingsExport godoc
-//
-//	@Summary		Export: store ratings
-//	@Description	Every row of the report (same filters) as a file.
-//	@Tags			Reports
-//	@Produce		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf
-//	@Param			format		query		string	false	"file format"	Enums(xlsx, csv, pdf)	default(xlsx)
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Param			rating		query		int		false	"only reviews with this rating"	minimum(1)	maximum(5)
-//	@Success		200			{file}		binary
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/store-ratings/export [get]
-func (q *reportController) V1StoreRatingsExport(c fiber.Ctx) error {
-	return reportExport(c, "ReportController-V1StoreRatingsExport", true, false, "store-ratings", "Store Ratings", storeRatingsColumns, q.reportService.FindStoreRatings)
-}
-
 // V1Branches godoc
 //
 //	@Summary		Branch performance
@@ -1116,7 +1017,7 @@ func (q *reportController) V1StockTransfersExport(c fiber.Ctx) error {
 // V1StockTransferConfirmations godoc
 //
 //	@Summary		Stock transfers that need confirmation
-//	@Description	The transfers of the period that the receiving branch has to confirm (business plugin).
+//	@Description	The transfers of the period that the receiving branch has to confirm.
 //	@Tags			Reports
 //	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
 //	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"

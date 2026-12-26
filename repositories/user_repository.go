@@ -17,11 +17,10 @@ import (
 type UserRepository interface {
 	// FindCredentials finds an account that is not deleted by its email, ignoring case.
 	FindCredentials(ctx context.Context, email string) (*models.Credentials, error)
-	// FindUser describes a user with their store, plugins and the branch they work in (branchID, or their own).
+	// FindUser describes a user with their store and the branch they work in (branchID, or their own).
 	FindUser(ctx context.Context, tx pgx.Tx, userID uuid.UUID, branchID *uuid.UUID) (*models.User, error)
 	FindPasswordHash(ctx context.Context, userID uuid.UUID) (string, error)
 	UpdatePassword(ctx context.Context, tx pgx.Tx, userID uuid.UUID, passwordHash string, updatedAt time.Time) error
-	UpdatePPOBPin(ctx context.Context, tx pgx.Tx, userID uuid.UUID, pinHash string) error
 	UpdateRecoveryCodes(ctx context.Context, userID uuid.UUID, recoveryCodes []string) error
 	// RecordLogin stores the time of a sign-in and activates an invited account.
 	RecordLogin(ctx context.Context, userID uuid.UUID, at time.Time) error
@@ -90,8 +89,6 @@ func (q *userRepository) FindUser(ctx context.Context, tx pgx.Tx, userID uuid.UU
 					AND hb.is_head_office
 					AND st.key = 'store'
 			)
-			, 'plan', s.plan
-			, 'plan_expires_at', s.plan_expires_at
 		) AS store
 		, (
 			SELECT JSON_BUILD_OBJECT('id', b.id, 'name', b.name, 'is_head_office', b.is_head_office)
@@ -100,13 +97,6 @@ func (q *userRepository) FindUser(ctx context.Context, tx pgx.Tx, userID uuid.UU
 				SELECT hb.id FROM branches hb WHERE hb.store_id = s.id AND hb.is_head_office ORDER BY hb.id LIMIT 1
 			))
 		) AS branch
-		, COALESCE((
-			SELECT ARRAY_AGG(sp.code ORDER BY sp.code)
-			FROM store_plugins sp
-			WHERE sp.store_id = s.id
-				AND sp.status IN ('active', 'trial')
-				AND (sp.expires_at IS NULL OR sp.expires_at > NOW())
-		), '{}') AS active_plugins
 	FROM users t
 	JOIN stores s ON s.id = t.store_id
 	WHERE t.id = $1`, userID, branchID)
@@ -134,12 +124,6 @@ func (q *userRepository) FindPasswordHash(ctx context.Context, userID uuid.UUID)
 func (q *userRepository) UpdatePassword(ctx context.Context, tx pgx.Tx, userID uuid.UUID, passwordHash string, updatedAt time.Time) error {
 	ctxt := "UserRepository-UpdatePassword"
 	_, err := execute(ctx, q.writer(tx), ctxt, "UPDATE users SET password_hash = $2, updated_at = $3 WHERE id = $1", userID, passwordHash, updatedAt)
-	return err
-}
-
-func (q *userRepository) UpdatePPOBPin(ctx context.Context, tx pgx.Tx, userID uuid.UUID, pinHash string) error {
-	ctxt := "UserRepository-UpdatePPOBPin"
-	_, err := execute(ctx, q.writer(tx), ctxt, "UPDATE users SET ppob_pin_hash = $2 WHERE id = $1", userID, pinHash)
 	return err
 }
 

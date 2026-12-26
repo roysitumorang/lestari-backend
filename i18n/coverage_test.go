@@ -17,7 +17,7 @@ import (
 // only (no type information), so the names are specific to this code base.
 var messageArg = map[string]int{
 	"BadRequest": 0, "Forbidden": 0, "Conflict": 0, "NotImplemented": 0, "NotFound": 0,
-	"Unauthorized": 1, "PaymentRequired": 1, "NewError": 2, "Invalid": 1,
+	"Unauthorized": 1, "NewError": 2, "Invalid": 1,
 	"Add":      1, // Validation.Add(field, msg) — builder Add(x) calls have a single argument and are skipped
 	"Tr":       0, // i18n.Tr(key, …)
 	"T":        0, // Lang.T(key, …)

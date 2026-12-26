@@ -212,7 +212,7 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 	net := subtotal - discount
 
 	// service charge, tax, fees, rounding
-	if serviceCharge.IsEnabled && request.BusinessPlugin {
+	if serviceCharge.IsEnabled {
 		record.ServiceCharge = round2(net * serviceCharge.Rate / 100)
 	}
 	inclusive := false
@@ -258,9 +258,7 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 	if !inclusive {
 		total += record.TaxTotal
 	}
-	if request.BusinessPlugin {
-		record.Rounding = roundTotal(total, &rounding)
-	}
+	record.Rounding = roundTotal(total, &rounding)
 	total = round2(total + record.Rounding)
 
 	// payment and what it costs the store

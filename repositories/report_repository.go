@@ -2,7 +2,6 @@ package repositories
 
 import (
 	"context"
-	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -28,11 +27,9 @@ type ReportRepository interface {
 	FindPurchaseFees(ctx context.Context, f *models.ReportFilter) ([]*models.FeeRow, *models.FeeSummary, int64, error)
 	FindMDRFees(ctx context.Context, f *models.ReportFilter) ([]*models.MDRFeeRow, *models.FeeSummary, int64, error)
 	FindTaxes(ctx context.Context, f *models.ReportFilter) ([]*models.TaxReportRow, *models.TaxReportSummary, int64, error)
-	FindPPOB(ctx context.Context, f *models.ReportFilter) ([]*models.PPOBReportRow, *models.PPOBReportSummary, int64, error)
 	FindVisitors(ctx context.Context, f *models.ReportFilter) ([]*models.VisitorsRow, *models.VisitorsSummary, int64, error)
 	FindPromotionTransactions(ctx context.Context, f *models.ReportFilter) ([]*models.PromotionTransactionsRow, *models.PromotionTransactionsSummary, int64, error)
 	FindPromotionProducts(ctx context.Context, f *models.ReportFilter) ([]*models.PromotionProductsRow, *models.PromotionProductsSummary, int64, error)
-	FindStoreRatings(ctx context.Context, f *models.ReportFilter) ([]*models.StoreRatingRow, *models.StoreRatingSummary, int64, error)
 	FindBranches(ctx context.Context, f *models.ReportFilter) ([]*models.BranchReportRow, *models.BranchReportSummary, int64, error)
 	FindStockTransfers(ctx context.Context, f *models.ReportFilter) ([]*models.StockTransferReportRow, *models.ReportNoSummary, int64, error)
 	FindStockTransferConfirmations(ctx context.Context, f *models.ReportFilter) ([]*models.StockTransferReportRow, *models.ReportNoSummary, int64, error)
@@ -419,30 +416,6 @@ func (q *reportRepository) FindTaxes(ctx context.Context, f *models.ReportFilter
 	FROM (%s) t`, base), f.BranchID, f.StartDate, f.EndDate)
 }
 
-func (q *reportRepository) FindPPOB(ctx context.Context, f *models.ReportFilter) ([]*models.PPOBReportRow, *models.PPOBReportSummary, int64, error) {
-	ctxt := "ReportRepository-FindPPOB"
-	base := `SELECT t.created_at
-			, t.reference_id
-			, t.product_name
-			, t.customer_number
-			, t.base_price
-			, t.selling_price
-			, t.selling_price - t.base_price AS profit
-			, t.cashier_name
-			, t.status
-		FROM ppob_transactions t
-		WHERE t.branch_id = $1
-			AND t.created_at::date BETWEEN $2::date AND $3::date
-			AND ($4::uuid IS NULL OR t.cashier_id = $4::uuid)
-			AND ($5 = '' OR t.status = $5)
-			AND ($6 = '' OR t.reference_id ILIKE '%' || $6 || '%')`
-	return findReport[models.PPOBReportRow, models.PPOBReportSummary](ctx, q.dbRead, ctxt, f, true, base, "t.created_at DESC", sprintf(`SELECT COUNT(1) AS transaction_count
-		, COALESCE(SUM(selling_price), 0) AS selling_total
-		, COALESCE(SUM(profit), 0) AS profit
-	FROM (%s) x
-	WHERE status = 'success'`, base), f.BranchID, f.StartDate, f.EndDate, f.CashierID, f.Status, strings.TrimPrefix(f.Keyword, "#"))
-}
-
 func (q *reportRepository) FindVisitors(ctx context.Context, f *models.ReportFilter) ([]*models.VisitorsRow, *models.VisitorsSummary, int64, error) {
 	ctxt := "ReportRepository-FindVisitors"
 	// the weekday is sorted by its ISO number, which is then cut off ("1 Monday" → "Monday")
@@ -520,35 +493,6 @@ func (q *reportRepository) FindPromotionProducts(ctx context.Context, f *models.
 		, COALESCE(SUM(profit), 0) AS profit
 		, COALESCE(SUM(net_sales), 0) AS net_sales
 	FROM (%s) t`, base), f.BranchID, f.StartDate, f.EndDate, f.PromotionID, f.Keyword)
-}
-
-func (q *reportRepository) FindStoreRatings(ctx context.Context, f *models.ReportFilter) ([]*models.StoreRatingRow, *models.StoreRatingSummary, int64, error) {
-	ctxt := "ReportRepository-FindStoreRatings"
-	base := `SELECT rt.id
-			, rt.created_at
-			, rt.customer_name
-			, rt.rating
-			, rt.comment
-			, rt.tags
-			, s.receipt_number
-		FROM store_ratings rt
-		LEFT JOIN sales s ON s.id = rt.sale_id
-		WHERE rt.branch_id = $1
-			AND rt.created_at::date BETWEEN $2::date AND $3::date
-			AND ($4 = 0 OR rt.rating = $4)`
-	return findReport[models.StoreRatingRow, models.StoreRatingSummary](ctx, q.dbRead, ctxt, f, true, base, "rt.created_at DESC", `SELECT COALESCE(ROUND(AVG(rating), 2), 0) AS average_rating
-		, COUNT(1) AS review_count
-		, JSON_BUILD_OBJECT(
-			'1', COUNT(1) FILTER (WHERE rating = 1)
-			, '2', COUNT(1) FILTER (WHERE rating = 2)
-			, '3', COUNT(1) FILTER (WHERE rating = 3)
-			, '4', COUNT(1) FILTER (WHERE rating = 4)
-			, '5', COUNT(1) FILTER (WHERE rating = 5)
-		) AS rating_breakdown
-	FROM store_ratings
-	WHERE branch_id = $1
-		AND created_at::date BETWEEN $2::date AND $3::date
-		AND $4::int >= 0`, f.BranchID, f.StartDate, f.EndDate, f.Rating)
 }
 
 func (q *reportRepository) FindBranches(ctx context.Context, f *models.ReportFilter) ([]*models.BranchReportRow, *models.BranchReportSummary, int64, error) {

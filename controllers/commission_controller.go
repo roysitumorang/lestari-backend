@@ -34,11 +34,11 @@ func NewCommissionController(
 // Mount registers the routes. The id routes only match UUIDs, so other paths under /commissions fall through.
 func (q *commissionController) Mount(r fiber.Router) {
 	private := r.Group("", q.authService.Middleware())
-	private.Get("", middlewares.RequirePlugin("business"), q.V1Index)
-	private.Post("", middlewares.RequirePlugin("business"), q.V1Create)
-	private.Get("/:id<guid>", middlewares.RequirePlugin("business"), q.V1Show)
-	private.Put("/:id<guid>", middlewares.RequirePlugin("business"), q.V1Update)
-	private.Delete("/:id<guid>", middlewares.RequirePlugin("business"), q.V1Delete)
+	private.Get("", q.V1Index)
+	private.Post("", q.V1Create)
+	private.Get("/:id<guid>", q.V1Show)
+	private.Put("/:id<guid>", q.V1Update)
+	private.Delete("/:id<guid>", q.V1Delete)
 }
 
 // commissionError turns the commission rule errors into responses; anything else goes to the error handler as it is.

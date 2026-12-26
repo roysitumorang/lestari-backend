@@ -2,10 +2,7 @@ package repositories
 
 import (
 	"context"
-	"errors"
 	"uuid"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/roysitumorang/lestari-backend/models"
 	"github.com/roysitumorang/lestari-backend/pools"
@@ -86,12 +83,10 @@ type reportDetails interface {
 	FindSalesOfDay(ctx context.Context, branchID uuid.UUID, day string) ([]*models.ReportSale, error)
 	// FindSalesOf lists up to 500 sales of the period behind a report row of a kind (models.ReportSalesOf…).
 	FindSalesOf(ctx context.Context, f *models.ReportFilter, kind string, id uuid.UUID) ([]*models.ReportSale, error)
-	FindStoreRating(ctx context.Context, branchID, ratingID uuid.UUID) (*models.StoreRatingRow, error)
 	FindDashboardTotals(ctx context.Context, f *models.DashboardFilter, day string) (*models.DashboardTotals, error)
 	FindDashboardHours(ctx context.Context, f *models.DashboardFilter) ([]*models.DashboardHour, error)
 	FindTopProducts(ctx context.Context, f *models.DashboardFilter) ([]*models.DashboardProduct, error)
 	FindLowStockProducts(ctx context.Context, branchID uuid.UUID) ([]*models.LowStockProduct, error)
-	FindStoreUsage(ctx context.Context, storeID uuid.UUID) (*models.StoreUsage, error)
 }
 
 func (q *reportRepository) FindSalesOfDay(ctx context.Context, branchID uuid.UUID, day string) ([]*models.ReportSale, error) {
@@ -122,25 +117,6 @@ func (q *reportRepository) FindSalesOf(ctx context.Context, f *models.ReportFilt
 		ORDER BY s.created_at DESC
 		LIMIT 500`)
 	return queryRows[models.ReportSale](ctx, q.dbRead, ctxt, sb.String(), f.BranchID, f.StartDate, f.EndDate, id)
-}
-
-func (q *reportRepository) FindStoreRating(ctx context.Context, branchID, ratingID uuid.UUID) (*models.StoreRatingRow, error) {
-	ctxt := "ReportRepository-FindStoreRating"
-	response, err := queryRow[models.StoreRatingRow](ctx, q.dbRead, ctxt, `SELECT t.id
-		, t.created_at
-		, t.customer_name
-		, t.rating
-		, t.comment
-		, t.tags
-		, s.receipt_number
-	FROM store_ratings t
-	LEFT JOIN sales s ON s.id = t.sale_id
-	WHERE t.id = $1
-		AND t.branch_id = $2`, ratingID, branchID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrStoreRatingNotFound
-	}
-	return response, err
 }
 
 func (q *reportRepository) FindDashboardTotals(ctx context.Context, f *models.DashboardFilter, day string) (*models.DashboardTotals, error) {
@@ -196,13 +172,4 @@ func (q *reportRepository) FindLowStockProducts(ctx context.Context, branchID uu
 		AND t.stock <= t.minimum_stock
 	ORDER BY t.stock - t.minimum_stock
 	LIMIT 10`, branchID)
-}
-
-func (q *reportRepository) FindStoreUsage(ctx context.Context, storeID uuid.UUID) (*models.StoreUsage, error) {
-	ctxt := "ReportRepository-FindStoreUsage"
-	return queryRow[models.StoreUsage](ctx, q.dbRead, ctxt, `SELECT t.plan_expires_at
-		, COALESCE((SELECT SUM(u.size) FROM uploads u WHERE u.store_id = t.id), 0) ::float8 / 1048576.0 AS used_mb
-		, t.storage_quota_mb::float8 AS storage_quota_mb
-	FROM stores t
-	WHERE t.id = $1`, storeID)
 }

@@ -31,9 +31,9 @@ func NewBranchProductController(
 	}
 }
 
-// Mount registers the routes of /branch-products; all of them need the business plugin.
+// Mount registers the routes of /branch-products.
 func (q *branchProductController) Mount(r fiber.Router) {
-	private := r.Group("", q.authService.Middleware(), middlewares.RequirePlugin("business"))
+	private := r.Group("", q.authService.Middleware())
 	private.Get("", q.V1Index)
 	private.Get("/export", q.V1Export)
 	private.Post("/sync-prices", q.V1SyncPrices)
@@ -51,7 +51,7 @@ func branchProductError(err error) error {
 // V1Index godoc
 //
 //	@Summary		List branch products
-//	@Description	The products of every branch of the store with the prices each branch sells them at. Needs the business plugin.
+//	@Description	The products of every branch of the store with the prices each branch sells them at.
 //	@Tags			Branch products
 //	@Param			q			query		string	false	"search in product_name, sku"
 //	@Param			branch_id	query		string	false	"only products of this branch"
@@ -62,7 +62,6 @@ func branchProductError(err error) error {
 //	@Param			per_page	query		int		false	"rows per page"		default(25)	maximum(1000)
 //	@Success		200			{object}	helper.Response{data=helper.Pagination{rows=[]models.BranchProduct}}
 //	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402			{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/branch-products [get]
 func (q *branchProductController) V1Index(c fiber.Ctx) error {
 	ctx := c.Context()
@@ -106,7 +105,6 @@ var branchProductExportColumns = []export.Column{
 //	@Param			order		query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
 //	@Success		200			{file}		binary
 //	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402			{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/branch-products/export [get]
 func (q *branchProductController) V1Export(c fiber.Ctx) error {
 	ctx := c.Context()
@@ -137,7 +135,6 @@ func (q *branchProductController) V1Export(c fiber.Ctx) error {
 //	@Param			request	body		models.BranchProductRequest	true	"attributes to change"
 //	@Success		200		{object}	helper.Response{data=models.BranchProduct}
 //	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/branch-products/{id} [put]
@@ -192,7 +189,6 @@ func (q *branchProductController) V1Update(c fiber.Ctx) error {
 //	@Param			request	body		models.BranchPriceSyncRequest	true	"branches and, optionally, products"
 //	@Success		200		{object}	helper.Response{data=models.UpdatedResponse}
 //	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/branch-products/sync-prices [post]
 func (q *branchProductController) V1SyncPrices(c fiber.Ctx) error {

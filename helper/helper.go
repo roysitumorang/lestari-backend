@@ -59,9 +59,6 @@ func Unauthorized(code, msg string, args ...any) *Error {
 	}
 	return NewError(401, code, msg, args...)
 }
-func PaymentRequired(code, msg string, args ...any) *Error {
-	return NewError(402, code, msg, args...)
-}
 func Forbidden(msg string, args ...any) *Error { return NewError(403, "forbidden", msg, args...) }
 
 // NotFound says "<what> not found"; what is an English noun ("Product") and is translated too.

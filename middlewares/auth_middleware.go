@@ -134,10 +134,9 @@ func (s *Service) Middleware() fiber.Handler {
 		var userBranch *string
 		err = s.DB.QueryRow(c.Context(), `
 			SELECT u.role, u.name, u.email, u.permissions, u.branch_id,
-			       (SELECT id FROM branches WHERE store_id = u.store_id AND is_head_office AND deleted_at IS NULL ORDER BY id LIMIT 1),
-			       COALESCE((SELECT array_agg(code) FROM store_plugins sp WHERE sp.store_id = u.store_id AND sp.status IN ('active','trial') AND (sp.expires_at IS NULL OR sp.expires_at > now())), '{}')
+			       (SELECT id FROM branches WHERE store_id = u.store_id AND is_head_office AND deleted_at IS NULL ORDER BY id LIMIT 1)
 			FROM users u WHERE u.id = $1 AND u.store_id = $2 AND u.deleted_at IS NULL AND u.status <> 'disabled'`,
-			p.UserID, p.StoreID).Scan(&p.Role, &p.Name, &p.Email, &p.Permissions, &userBranch, &p.HeadOffice, &p.Plugins)
+			p.UserID, p.StoreID).Scan(&p.Role, &p.Name, &p.Email, &p.Permissions, &userBranch, &p.HeadOffice)
 		if err != nil {
 			return helper.Unauthorized("", "Session expired, please sign in again.")
 		}
@@ -168,16 +167,6 @@ func (s *Service) Middleware() fiber.Handler {
 			if err := s.DB.QueryRow(c.Context(), `SELECT value->>'language' FROM settings WHERE branch_id=$1 AND key='display'`, p.BranchID).Scan(&lang); err == nil && lang != nil && i18n.Supported(*lang) {
 				helper.SetLang(c, i18n.Lang(*lang), false)
 			}
-		}
-		return c.Next()
-	}
-}
-
-// RequirePlugin rejects requests when the store has no active subscription for a plugin.
-func RequirePlugin(code string) fiber.Handler {
-	return func(c fiber.Ctx) error {
-		if !helper.P(c).HasPlugin(code) {
-			return helper.PaymentRequired("plugin_required", "This feature needs the {plugin} plugin.", "plugin", code)
 		}
 		return c.Next()
 	}

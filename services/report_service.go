@@ -26,11 +26,9 @@ type ReportService interface {
 	FindPurchaseFees(ctx context.Context, f *models.ReportFilter) ([]*models.FeeRow, *models.FeeSummary, int64, error)
 	FindMDRFees(ctx context.Context, f *models.ReportFilter) ([]*models.MDRFeeRow, *models.FeeSummary, int64, error)
 	FindTaxes(ctx context.Context, f *models.ReportFilter) ([]*models.TaxReportRow, *models.TaxReportSummary, int64, error)
-	FindPPOB(ctx context.Context, f *models.ReportFilter) ([]*models.PPOBReportRow, *models.PPOBReportSummary, int64, error)
 	FindVisitors(ctx context.Context, f *models.ReportFilter) ([]*models.VisitorsRow, *models.VisitorsSummary, int64, error)
 	FindPromotionTransactions(ctx context.Context, f *models.ReportFilter) ([]*models.PromotionTransactionsRow, *models.PromotionTransactionsSummary, int64, error)
 	FindPromotionProducts(ctx context.Context, f *models.ReportFilter) ([]*models.PromotionProductsRow, *models.PromotionProductsSummary, int64, error)
-	FindStoreRatings(ctx context.Context, f *models.ReportFilter) ([]*models.StoreRatingRow, *models.StoreRatingSummary, int64, error)
 	FindBranches(ctx context.Context, f *models.ReportFilter) ([]*models.BranchReportRow, *models.BranchReportSummary, int64, error)
 	FindStockTransfers(ctx context.Context, f *models.ReportFilter) ([]*models.StockTransferReportRow, *models.ReportNoSummary, int64, error)
 	FindStockTransferConfirmations(ctx context.Context, f *models.ReportFilter) ([]*models.StockTransferReportRow, *models.ReportNoSummary, int64, error)
@@ -193,15 +191,6 @@ func (q *reportService) FindTaxes(ctx context.Context, f *models.ReportFilter) (
 	return response, summary, total, err
 }
 
-func (q *reportService) FindPPOB(ctx context.Context, f *models.ReportFilter) ([]*models.PPOBReportRow, *models.PPOBReportSummary, int64, error) {
-	ctxt := "ReportService-FindPPOB"
-	response, summary, total, err := q.reportRepository.FindPPOB(ctx, f)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPPOB")
-	}
-	return response, summary, total, err
-}
-
 func (q *reportService) FindVisitors(ctx context.Context, f *models.ReportFilter) ([]*models.VisitorsRow, *models.VisitorsSummary, int64, error) {
 	ctxt := "ReportService-FindVisitors"
 	response, summary, total, err := q.reportRepository.FindVisitors(ctx, f)
@@ -225,15 +214,6 @@ func (q *reportService) FindPromotionProducts(ctx context.Context, f *models.Rep
 	response, summary, total, err := q.reportRepository.FindPromotionProducts(ctx, f)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionProducts")
-	}
-	return response, summary, total, err
-}
-
-func (q *reportService) FindStoreRatings(ctx context.Context, f *models.ReportFilter) ([]*models.StoreRatingRow, *models.StoreRatingSummary, int64, error) {
-	ctxt := "ReportService-FindStoreRatings"
-	response, summary, total, err := q.reportRepository.FindStoreRatings(ctx, f)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStoreRatings")
 	}
 	return response, summary, total, err
 }

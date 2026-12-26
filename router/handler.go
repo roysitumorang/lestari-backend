@@ -28,49 +28,44 @@ type Service struct {
 	DbWrite   *pgxpool.Pool
 	Migration *migrations.Migration
 	// AuthService issues and checks the access tokens; LoginService signs users in and registers stores.
-	AuthService           *middlewares.Service
-	Uploader              *controllers.Uploader
-	TaxService            services.TaxService
-	CategoryService       services.CategoryService
-	CashDrawerService     services.CashDrawerService
-	SupplierService       services.SupplierService
-	CustomerTypeService   services.CustomerTypeService
-	CustomerService       services.CustomerService
-	FinanceEntryService   services.FinanceEntryService
-	DiscountService       services.DiscountService
-	FeeService            services.FeeService
-	PaymentMethodService  services.PaymentMethodService
-	PromotionService      services.PromotionService
-	CommissionService     services.CommissionService
-	JobService            services.JobService
-	ProductService        services.ProductService
-	StockService          services.StockService
-	StockOpnameService    services.StockOpnameService
-	StockTransferService  services.StockTransferService
-	BranchProductService  services.BranchProductService
-	NotificationService   services.NotificationService
-	ActivityService       services.ActivityService
-	OTPService            services.OTPService
-	UploadService         services.UploadService
-	RegionService         services.RegionService
-	SettingService        services.SettingService
-	LoginService          services.AuthService
-	AccountService        services.AccountService
-	BillingService        services.BillingService
-	PPOBService           services.PPOBService
-	PointService          services.PointService
-	BranchService         services.BranchService
-	StaffService          services.StaffService
-	EngagementService     services.EngagementService
-	DataResetService      services.DataResetService
-	SaleService           services.SaleService
-	PurchaseService       services.PurchaseService
-	DebtService           services.DebtService
-	ReturnService         services.ReturnService
-	ShiftService          services.ShiftService
-	OrderService          services.OrderService
-	PaymentAccountService services.PaymentAccountService
-	ReportService         services.ReportService
+	AuthService          *middlewares.Service
+	Uploader             *controllers.Uploader
+	TaxService           services.TaxService
+	CategoryService      services.CategoryService
+	CashDrawerService    services.CashDrawerService
+	SupplierService      services.SupplierService
+	CustomerTypeService  services.CustomerTypeService
+	CustomerService      services.CustomerService
+	FinanceEntryService  services.FinanceEntryService
+	DiscountService      services.DiscountService
+	FeeService           services.FeeService
+	PaymentMethodService services.PaymentMethodService
+	PromotionService     services.PromotionService
+	CommissionService    services.CommissionService
+	JobService           services.JobService
+	ProductService       services.ProductService
+	StockService         services.StockService
+	StockOpnameService   services.StockOpnameService
+	StockTransferService services.StockTransferService
+	BranchProductService services.BranchProductService
+	NotificationService  services.NotificationService
+	ActivityService      services.ActivityService
+	OTPService           services.OTPService
+	UploadService        services.UploadService
+	RegionService        services.RegionService
+	SettingService       services.SettingService
+	LoginService         services.AuthService
+	AccountService       services.AccountService
+	PointService         services.PointService
+	BranchService        services.BranchService
+	StaffService         services.StaffService
+	DataResetService     services.DataResetService
+	SaleService          services.SaleService
+	PurchaseService      services.PurchaseService
+	DebtService          services.DebtService
+	ReturnService        services.ReturnService
+	ShiftService         services.ShiftService
+	ReportService        services.ReportService
 }
 
 // MakeHandler connects to the database and builds repositories and services.
@@ -100,10 +95,9 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 	}
 	repositories.SetDbWrite(dbWrite)
 	authService := &middlewares.Service{DB: dbWrite, Secret: []byte(cfg.JWTSecret), AccessTTL: cfg.AccessTokenTTL, RefreshTTL: cfg.RefreshTokenTTL}
-	// outgoing messages and payment links: plug an SMS / e-mail provider and a payment gateway in here
+	// outgoing messages: plug an SMS / e-mail provider in here
 	var (
-		sender   services.Sender   = services.LogSender{}
-		payments services.Payments = services.ManualPayments{}
+		sender services.Sender = services.LogSender{}
 	)
 	taxRepository := repositories.NewTaxRepository(dbRead, dbWrite)
 	categoryRepository := repositories.NewCategoryRepository(dbRead, dbWrite)
@@ -131,19 +125,14 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 	activityRepository := repositories.NewActivityRepository(dbRead, dbWrite)
 	uploadRepository := repositories.NewUploadRepository(dbRead, dbWrite)
 	regionRepository := repositories.NewRegionRepository(dbRead, dbWrite)
-	billingRepository := repositories.NewBillingRepository(dbRead, dbWrite)
-	ppobRepository := repositories.NewPPOBRepository(dbRead, dbWrite)
 	pointRepository := repositories.NewPointRepository(dbRead, dbWrite)
 	branchRepository := repositories.NewBranchRepository(dbRead, dbWrite)
 	staffRepository := repositories.NewStaffRepository(dbRead, dbWrite)
-	engagementRepository := repositories.NewEngagementRepository(dbRead, dbWrite)
 	saleRepository := repositories.NewSaleRepository(dbRead, dbWrite)
 	purchaseRepository := repositories.NewPurchaseRepository(dbRead, dbWrite)
 	debtRepository := repositories.NewDebtRepository(dbRead, dbWrite)
 	returnRepository := repositories.NewReturnRepository(dbRead, dbWrite)
 	shiftRepository := repositories.NewShiftRepository(dbRead, dbWrite)
-	orderRepository := repositories.NewOrderRepository(dbRead, dbWrite)
-	paymentAccountRepository := repositories.NewPaymentAccountRepository(dbRead, dbWrite)
 	reportRepository := repositories.NewReportRepository(dbRead, dbWrite)
 	taxService := services.NewTaxService(taxRepository)
 	categoryService := services.NewCategoryService(categoryRepository)
@@ -168,72 +157,62 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 	otpService := services.NewOTPService(otpRepository)
 	uploadService := services.NewUploadService(uploadRepository)
 	regionService := services.NewRegionService(regionRepository)
-	settingService := services.NewSettingService(settingRepository)
+	settingService := services.NewSettingService(settingRepository, storeRepository)
 	loginService := services.NewAuthService(authService, userRepository, storeRepository, settingRepository)
 	accountService := services.NewAccountService(userRepository, otpService, sender)
-	billingService := services.NewBillingService(billingRepository, storeRepository, notificationRepository, payments)
-	ppobService := services.NewPPOBService(ppobRepository, payments)
 	pointService := services.NewPointService(pointRepository, customerRepository)
 	branchService := services.NewBranchService(branchRepository, storeRepository, notificationRepository, jobService)
 	staffService := services.NewStaffService(staffRepository, sender)
-	engagementService := services.NewEngagementService(engagementRepository, storeRepository)
 	dataResetService := services.NewDataResetService(storeRepository, notificationRepository, jobService)
 	saleService := services.NewSaleService(saleRepository, stockRepository, pointRepository, debtRepository, settingService)
 	purchaseService := services.NewPurchaseService(purchaseRepository, stockRepository, debtRepository)
 	debtService := services.NewDebtService(debtRepository)
 	returnService := services.NewReturnService(returnRepository, saleRepository, stockRepository, debtRepository)
 	shiftService := services.NewShiftService(shiftRepository)
-	orderService := services.NewOrderService(orderRepository, saleRepository, stockRepository, notificationRepository, settingService)
-	paymentAccountService := services.NewPaymentAccountService(paymentAccountRepository)
 	reportService := services.NewReportService(reportRepository)
 	return &Service{
-		Config:                cfg,
-		DbRead:                dbRead,
-		DbWrite:               dbWrite,
-		Migration:             migrations.NewMigration(dbWrite),
-		AuthService:           authService,
-		Uploader:              controllers.NewUploader(cfg, uploadService),
-		TaxService:            taxService,
-		CategoryService:       categoryService,
-		CashDrawerService:     cashDrawerService,
-		SupplierService:       supplierService,
-		CustomerTypeService:   customerTypeService,
-		CustomerService:       customerService,
-		FinanceEntryService:   financeEntryService,
-		DiscountService:       discountService,
-		FeeService:            feeService,
-		PaymentMethodService:  paymentMethodService,
-		PromotionService:      promotionService,
-		CommissionService:     commissionService,
-		JobService:            jobService,
-		ProductService:        productService,
-		StockService:          stockService,
-		StockOpnameService:    stockOpnameService,
-		StockTransferService:  stockTransferService,
-		BranchProductService:  branchProductService,
-		NotificationService:   notificationService,
-		ActivityService:       activityService,
-		OTPService:            otpService,
-		UploadService:         uploadService,
-		RegionService:         regionService,
-		SettingService:        settingService,
-		LoginService:          loginService,
-		AccountService:        accountService,
-		BillingService:        billingService,
-		PPOBService:           ppobService,
-		PointService:          pointService,
-		BranchService:         branchService,
-		StaffService:          staffService,
-		EngagementService:     engagementService,
-		DataResetService:      dataResetService,
-		SaleService:           saleService,
-		PurchaseService:       purchaseService,
-		DebtService:           debtService,
-		ReturnService:         returnService,
-		ShiftService:          shiftService,
-		OrderService:          orderService,
-		PaymentAccountService: paymentAccountService,
-		ReportService:         reportService,
+		Config:               cfg,
+		DbRead:               dbRead,
+		DbWrite:              dbWrite,
+		Migration:            migrations.NewMigration(dbWrite),
+		AuthService:          authService,
+		Uploader:             controllers.NewUploader(cfg, uploadService),
+		TaxService:           taxService,
+		CategoryService:      categoryService,
+		CashDrawerService:    cashDrawerService,
+		SupplierService:      supplierService,
+		CustomerTypeService:  customerTypeService,
+		CustomerService:      customerService,
+		FinanceEntryService:  financeEntryService,
+		DiscountService:      discountService,
+		FeeService:           feeService,
+		PaymentMethodService: paymentMethodService,
+		PromotionService:     promotionService,
+		CommissionService:    commissionService,
+		JobService:           jobService,
+		ProductService:       productService,
+		StockService:         stockService,
+		StockOpnameService:   stockOpnameService,
+		StockTransferService: stockTransferService,
+		BranchProductService: branchProductService,
+		NotificationService:  notificationService,
+		ActivityService:      activityService,
+		OTPService:           otpService,
+		UploadService:        uploadService,
+		RegionService:        regionService,
+		SettingService:       settingService,
+		LoginService:         loginService,
+		AccountService:       accountService,
+		PointService:         pointService,
+		BranchService:        branchService,
+		StaffService:         staffService,
+		DataResetService:     dataResetService,
+		SaleService:          saleService,
+		PurchaseService:      purchaseService,
+		DebtService:          debtService,
+		ReturnService:        returnService,
+		ShiftService:         shiftService,
+		ReportService:        reportService,
 	}
 }
 

@@ -27,7 +27,6 @@ type StaffService interface {
 	UpdateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff) (*models.Staff, error)
 	// DeleteStaffs deletes every staff member of the list or none: a missing id is ErrStaffNotFound.
 	DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, at time.Time) error
-	EstimateBilling(ctx context.Context, storeID uuid.UUID, additionalStaff int64) (*models.StaffBillingEstimate, error)
 	FindPermissions(ctx context.Context, storeID, staffID uuid.UUID) (*models.StaffPermissions, error)
 	UpdatePermissions(ctx context.Context, tx pgx.Tx, storeID, staffID uuid.UUID, permissions []string, at time.Time) error
 	// ResendInvitation sends the invitation again to a staff member who has not signed in yet.
@@ -76,41 +75,33 @@ func (q *staffService) FindStaff(ctx context.Context, tx pgx.Tx, request *models
 	return response, err
 }
 
-// validate checks the rules of a staff member and hashes the secrets that were sent.
-func (q *staffService) validate(ctx context.Context, tx pgx.Tx, request *models.Staff) (passwordHash, pinHash string, err error) {
+// validate checks the rules of a staff member and hashes the password that was sent.
+func (q *staffService) validate(ctx context.Context, tx pgx.Tx, request *models.Staff) (passwordHash string, err error) {
 	ctxt := "StaffService-validate"
 	v := &helper.Validation{}
 	if !strings.Contains(request.Email, "@") {
 		v.Add("email", "Enter a valid email.")
 	}
-	if request.PPOBPin != "" && (len(request.PPOBPin) != 6 || strings.Trim(request.PPOBPin, "0123456789") != "") {
-		v.Add("ppob_pin", "The PIN must be 6 digits.")
-	}
 	if request.BranchID != nil {
 		exists, err := repositories.ReferenceExists(ctx, tx, "branches", "store_id", *request.BranchID, request.StoreID)
 		if err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReferenceExists")
-			return "", "", err
+			return "", err
 		}
 		if !exists {
 			v.Add("branch_id", "Not found.")
 		}
 	}
 	if err = v.Err(); err != nil {
-		return "", "", err
+		return "", err
 	}
 	if request.Password != "" {
 		if passwordHash, err = middlewares.HashPassword(request.Password); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
-			return "", "", err
+			return "", err
 		}
 	}
-	if request.PPOBPin != "" {
-		if pinHash, err = middlewares.HashPassword(request.PPOBPin); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
-		}
-	}
-	return passwordHash, pinHash, err
+	return passwordHash, err
 }
 
 // staffError names the write errors of a staff member.
@@ -123,11 +114,11 @@ func staffError(err error) error {
 
 func (q *staffService) CreateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff) (*models.Staff, error) {
 	ctxt := "StaffService-CreateStaff"
-	passwordHash, pinHash, err := q.validate(ctx, tx, request)
+	passwordHash, err := q.validate(ctx, tx, request)
 	if err != nil {
 		return nil, err
 	}
-	response, err := q.staffRepository.CreateStaff(ctx, tx, request, passwordHash, optional(pinHash))
+	response, err := q.staffRepository.CreateStaff(ctx, tx, request, passwordHash)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateStaff")
 	}
@@ -136,11 +127,11 @@ func (q *staffService) CreateStaff(ctx context.Context, tx pgx.Tx, request *mode
 
 func (q *staffService) UpdateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff) (*models.Staff, error) {
 	ctxt := "StaffService-UpdateStaff"
-	passwordHash, pinHash, err := q.validate(ctx, tx, request)
+	passwordHash, err := q.validate(ctx, tx, request)
 	if err != nil {
 		return nil, err
 	}
-	response, err := q.staffRepository.UpdateStaff(ctx, tx, request, passwordHash, pinHash)
+	response, err := q.staffRepository.UpdateStaff(ctx, tx, request, passwordHash)
 	if err != nil {
 		if !errors.Is(err, models.ErrStaffNotFound) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateStaff")
@@ -168,21 +159,6 @@ func (q *staffService) DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid
 		return models.ErrStaffNotFound
 	}
 	return nil
-}
-
-func (q *staffService) EstimateBilling(ctx context.Context, storeID uuid.UUID, additionalStaff int64) (*models.StaffBillingEstimate, error) {
-	ctxt := "StaffService-EstimateBilling"
-	current, err := q.staffRepository.CountStaffs(ctx, storeID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountStaffs")
-		return nil, err
-	}
-	return &models.StaffBillingEstimate{
-		MonthlyCost:   float64(max(current+additionalStaff-models.IncludedStaff, 0)) * models.StaffMonthly,
-		Currency:      "IDR",
-		IncludedStaff: models.IncludedStaff,
-		CurrentStaff:  current,
-	}, nil
 }
 
 func (q *staffService) FindPermissions(ctx context.Context, storeID, staffID uuid.UUID) (*models.StaffPermissions, error) {

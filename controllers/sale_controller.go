@@ -199,11 +199,10 @@ func (q *saleController) V1Create(c fiber.Ctx) error {
 	var response *models.Sale
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		if response, err = q.saleService.CreateSale(ctx, tx, &models.SaleCreate{
-			SaleRequest:    request,
-			BranchID:       currentBranchID(c),
-			Actor:          currentActor(c),
-			BusinessPlugin: helper.P(c).HasPlugin(models.PluginBusiness),
-			At:             at,
+			SaleRequest: request,
+			BranchID:    currentBranchID(c),
+			Actor:       currentActor(c),
+			At:          at,
 		}); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateSale")
 		}

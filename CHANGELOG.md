@@ -2,6 +2,26 @@
 
 Notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+This version removes features. **Back up the database before upgrading:** the migration deletes their data for good.
+
+### Removed
+
+- **Growth extras:** reward missions, referral program, business loans and integrations
+- **Subscription billing:** plans, premium coins, vouchers, invoices, paid plugins, branch renewals, storage quotas and the payment webhook
+- **PPOB:** deposits, price lists, sales, the PPOB PIN and the PPOB report
+- **Online selling:** online orders, payout accounts, online store, link page, QR ordering and store ratings
+
+These endpoints now answer `404`. `active_plugins`, `store.plan` and `store.plan_expires_at` are gone from the signed-in user, `show_in_online_store` and `online_description` from products, `subscription_expires_at` from branches, and the `ppob` and `online_store` access rights from staff.
+
+### Changed
+
+- Features that needed a plugin are always available. A service charge or rounding that was switched on but inactive without the plugin now applies to new sales
+- `GET /settings/storage` reports the space used, without a quota
+
+Sales, purchases, stock and stock history are not affected.
+
 ## 1.0.0 - 2026-12-26
 
 First release of the Lestari back-office API: point of sale, stock, purchasing, finance and multi-branch management for small shops.

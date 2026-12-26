@@ -51,7 +51,6 @@ func ValidateStaff(c fiber.Ctx, create bool) (*models.StaffRequest, error) {
 	response.Password = b.password(v, response, "password")
 	response.Phone = b.text(v, response, "phone")
 	response.Role = b.text(v, response, "role", models.StaffRoles...)
-	response.PPOBPin = b.text(v, response, "ppob_pin")
 	response.BranchID = b.id(v, response, "branch_id")
 	response.Address = b.text(v, response, "address")
 	if response.Email != nil {

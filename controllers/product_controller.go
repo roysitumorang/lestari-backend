@@ -69,7 +69,7 @@ func productError(err error) error {
 //	@Param			item_type		query		string	false	"only rows with this item type"	Enums(product, service)
 //	@Param			category_id		query		string	false	"only rows with this category id"
 //	@Param			stock_status	query		string	false	"in_stock, low or out"	Enums(in_stock, low, out)
-//	@Param			sort			query		string	false	"sort field"			Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, customer_type_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, points_earned, points_to_redeem, show_in_online_store, description, online_description, category.name, tax.name, created_at, updated_at)
+//	@Param			sort			query		string	false	"sort field"			Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, customer_type_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, points_earned, points_to_redeem, description, category.name, tax.name, created_at, updated_at)
 //	@Param			order			query		string	false	"sort direction"		Enums(asc, desc)	default(asc)
 //	@Param			page			query		int		false	"page, from 1"			default(1)
 //	@Param			per_page		query		int		false	"rows per page"			default(25)	maximum(1000)
@@ -337,9 +337,7 @@ var productExportColumns = []export.Column{
 	{Key: "ingredients", Label: "ingredients"},
 	{Key: "points_earned", Label: "points_earned", Format: "number"},
 	{Key: "points_to_redeem", Label: "points_to_redeem", Format: "number"},
-	{Key: "show_in_online_store", Label: "show_in_online_store", Format: "boolean"},
 	{Key: "description", Label: "description"},
-	{Key: "online_description", Label: "online_description"},
 	{Key: "created_at", Label: "created_at", Format: "datetime"},
 }
 
@@ -354,7 +352,7 @@ var productExportColumns = []export.Column{
 //	@Param			item_type		query		string	false	"only rows with this item type"	Enums(product, service)
 //	@Param			category_id		query		string	false	"only rows with this category id"
 //	@Param			stock_status	query		string	false	"in_stock, low or out"	Enums(in_stock, low, out)
-//	@Param			sort			query		string	false	"sort field"			Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, customer_type_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, points_earned, points_to_redeem, show_in_online_store, description, online_description, category.name, tax.name, created_at, updated_at)
+//	@Param			sort			query		string	false	"sort field"			Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, customer_type_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, points_earned, points_to_redeem, description, category.name, tax.name, created_at, updated_at)
 //	@Param			order			query		string	false	"sort direction"		Enums(asc, desc)	default(asc)
 //	@Success		200				{file}		binary
 //	@Failure		401				{object}	helper.Response{data=helper.ErrorData}
@@ -418,11 +416,9 @@ func (q *productController) V1ImportTemplate(c fiber.Ctx) error {
 		{Key: "ingredients", Label: "ingredients"},
 		{Key: "points_earned", Label: "points_earned"},
 		{Key: "points_to_redeem", Label: "points_to_redeem"},
-		{Key: "show_in_online_store", Label: "show_in_online_store"},
 		{Key: "description", Label: "description"},
-		{Key: "online_description", Label: "online_description"},
 	}
-	example := map[string]any{"item_type": "product", "selling_price": float64(0), "purchase_price": float64(0), "price_type": "single", "discount_type": "percent", "discount_value": float64(0), "track_stock": "true", "stock": float64(0), "minimum_stock": float64(0), "weight_grams": float64(0), "track_imei": "true", "points_earned": float64(0), "points_to_redeem": float64(0), "show_in_online_store": "true"}
+	example := map[string]any{"item_type": "product", "selling_price": float64(0), "purchase_price": float64(0), "price_type": "single", "discount_type": "percent", "discount_value": float64(0), "track_stock": "true", "stock": float64(0), "minimum_stock": float64(0), "weight_grams": float64(0), "track_imei": "true", "points_earned": float64(0), "points_to_redeem": float64(0)}
 	response, err := export.XLSX(helper.Lang(c), "Products", columns, []map[string]any{example})
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrXLSX")

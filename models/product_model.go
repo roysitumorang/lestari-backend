@@ -46,9 +46,7 @@ var (
 		"ingredients":          {},
 		"points_earned":        {},
 		"points_to_redeem":     {},
-		"show_in_online_store": {},
 		"description":          {},
-		"online_description":   {},
 		"category.name":        {},
 		"tax.name":             {},
 	}
@@ -88,9 +86,7 @@ type Product struct {
 	Ingredients        json.RawMessage `json:"ingredients" swaggertype:"array,object"`
 	PointsEarned       *float64        `json:"points_earned" example:"1"`
 	PointsToRedeem     *float64        `json:"points_to_redeem" example:"20"`
-	ShowInOnlineStore  bool            `json:"show_in_online_store" example:"true"`
 	Description        *string         `json:"description" example:"Iced milk coffee with palm sugar"`
-	OnlineDescription  *string         `json:"online_description" example:"Best seller"`
 	CreatedAt          time.Time       `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
 	UpdatedAt          time.Time       `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
 }
@@ -125,9 +121,7 @@ type ProductRequest struct {
 	Ingredients        json.RawMessage `json:"ingredients" swaggertype:"array,object"`
 	PointsEarned       *float64        `json:"points_earned" example:"1" minimum:"0"`
 	PointsToRedeem     *float64        `json:"points_to_redeem" example:"20" minimum:"0"`
-	ShowInOnlineStore  *bool           `json:"show_in_online_store" example:"true"`
 	Description        *string         `json:"description" example:"Iced milk coffee with palm sugar"`
-	OnlineDescription  *string         `json:"online_description" example:"Best seller"`
 }
 
 // Apply copies the attributes present in the request onto the product.
@@ -210,14 +204,8 @@ func (q *ProductRequest) Apply(product *Product) *Product {
 	if q.PointsToRedeem != nil || q.IsNull("points_to_redeem") {
 		product.PointsToRedeem = q.PointsToRedeem
 	}
-	if q.ShowInOnlineStore != nil {
-		product.ShowInOnlineStore = *q.ShowInOnlineStore
-	}
 	if q.Description != nil || q.IsNull("description") {
 		product.Description = q.Description
-	}
-	if q.OnlineDescription != nil || q.IsNull("online_description") {
-		product.OnlineDescription = q.OnlineDescription
 	}
 	return product
 }

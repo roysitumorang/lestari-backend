@@ -267,26 +267,6 @@ type TaxReportSummary struct {
 	TaxAmount     float64 `json:"tax_amount" example:"15950"`
 }
 
-// PPOBReportRow is a row of the ppob sales report.
-type PPOBReportRow struct {
-	CreatedAt      time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	ReferenceID    string    `json:"reference_id" example:"PP2611080001"`
-	ProductName    string    `json:"product_name" example:"Telkomsel_10.000"`
-	CustomerNumber *string   `json:"customer_number" example:"081234567890"`
-	BasePrice      float64   `json:"base_price" example:"10150"`
-	SellingPrice   float64   `json:"selling_price" example:"12000"`
-	Profit         float64   `json:"profit" example:"1850"`
-	CashierName    *string   `json:"cashier_name" example:"Abigael Lestari"`
-	Status         string    `json:"status" example:"success"`
-}
-
-// PPOBReportSummary sums the ppob sales report up.
-type PPOBReportSummary struct {
-	TransactionCount int64   `json:"transaction_count" example:"12"`
-	SellingTotal     float64 `json:"selling_total" example:"240000"`
-	Profit           float64 `json:"profit" example:"37000"`
-}
-
 // VisitorsRow is a row of the visitors report.
 type VisitorsRow struct {
 	Period       string  `json:"period" example:"10:00"`
@@ -336,24 +316,6 @@ type PromotionProductsSummary struct {
 	TransactionCount int64   `json:"transaction_count" example:"3"`
 	Profit           float64 `json:"profit" example:"40200"`
 	NetSales         float64 `json:"net_sales" example:"97200"`
-}
-
-// StoreRatingRow is a row of the store ratings report.
-type StoreRatingRow struct {
-	ID            uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	CreatedAt     time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	CustomerName  *string   `json:"customer_name" example:"Ruth Simanjuntak"`
-	Rating        int64     `json:"rating" example:"5"`
-	Comment       *string   `json:"comment" example:"Friendly service"`
-	Tags          []string  `json:"tags" example:"friendly,fast"`
-	ReceiptNumber *string   `json:"receipt_number" example:"S/20261108/0007"`
-}
-
-// StoreRatingSummary sums the store ratings report up.
-type StoreRatingSummary struct {
-	AverageRating   float64          `json:"average_rating" example:"4.6"`
-	ReviewCount     int64            `json:"review_count" example:"12"`
-	RatingBreakdown map[string]int64 `json:"rating_breakdown"`
 }
 
 // BranchReportRow is a row of the branch performance report.

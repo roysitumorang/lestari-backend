@@ -8,7 +8,6 @@ import (
 	"uuid"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/utils/v2"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/roysitumorang/lestari-backend/export"
@@ -40,14 +39,13 @@ func NewStaffController(
 	}
 }
 
-// Mount registers the routes of /staff, /staff-attendances (attendance plugin) and /help-access.
+// Mount registers the routes of /staff, /staff-attendances and /help-access.
 func (q *staffController) Mount(r fiber.Router) {
 	private := r.Group("", q.authService.Middleware())
 	staff := private.Group("/staff")
 	staff.Get("", q.V1Index)
 	staff.Post("", q.V1Create)
 	staff.Post("/bulk-delete", q.V1BulkDelete)
-	staff.Get("/billing-estimate", q.V1BillingEstimate)
 	staff.Get("/:id<guid>", q.V1Show)
 	staff.Put("/:id<guid>", q.V1Update)
 	staff.Delete("/:id<guid>", q.V1Delete)
@@ -55,7 +53,7 @@ func (q *staffController) Mount(r fiber.Router) {
 	staff.Put("/:id<guid>/permissions", q.V1UpdatePermissions)
 	staff.Post("/:id<guid>/resend-invitation", q.V1ResendInvitation)
 	staff.Get("/:id<guid>/activity-logs", q.V1Activity)
-	attendances := private.Group("/staff-attendances", middlewares.RequirePlugin("attendance"))
+	attendances := private.Group("/staff-attendances")
 	attendances.Get("", q.V1Attendances)
 	attendances.Get("/export", q.V1ExportAttendances)
 	attendances.Post("/clock-in", q.V1ClockIn)
@@ -299,27 +297,6 @@ func (q *staffController) V1BulkDelete(c fiber.Ctx) error {
 	return helper.OK(c, models.DeletedResponse{Deleted: len(staffIDs)})
 }
 
-// V1BillingEstimate godoc
-//
-//	@Summary		Estimate the cost of staff accounts
-//	@Description	Two staff accounts are included; each one more costs Rp 15,000 a month.
-//	@Tags			Staff
-//	@Param			additional_staff	query		int	false	"accounts about to be added"	default(1)
-//	@Success		200					{object}	helper.Response{data=models.StaffBillingEstimate}
-//	@Failure		401					{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/staff/billing-estimate [get]
-func (q *staffController) V1BillingEstimate(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "StaffController-V1BillingEstimate"
-	additionalStaff, _ := utils.ParseInt(c.Query("additional_staff", "1"))
-	response, err := q.staffService.EstimateBilling(ctx, currentStoreID(c), additionalStaff)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEstimateBilling")
-		return err
-	}
-	return helper.OK(c, response)
-}
-
 // V1Permissions godoc
 //
 //	@Summary	Get the access rights of a staff member
@@ -434,7 +411,7 @@ func (q *staffController) V1Activity(c fiber.Ctx) error {
 // V1Attendances godoc
 //
 //	@Summary		List staff attendance
-//	@Description	The attendance of the active branch in a date range (today by default), with totals in the summary. Needs the attendance plugin.
+//	@Description	The attendance of the active branch in a date range (today by default), with totals in the summary.
 //	@Tags			Attendance
 //	@Param			start_date	query		string	false	"from this date (YYYY-MM-DD)"
 //	@Param			end_date	query		string	false	"to this date (YYYY-MM-DD)"
@@ -443,7 +420,6 @@ func (q *staffController) V1Activity(c fiber.Ctx) error {
 //	@Param			per_page	query		int		false	"rows per page"	default(50)	maximum(1000)
 //	@Success		200			{object}	helper.Response{data=helper.Pagination{rows=[]models.Attendance,summary=models.AttendanceSummary}}
 //	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402			{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/staff-attendances [get]
 func (q *staffController) V1Attendances(c fiber.Ctx) error {
 	ctx := c.Context()
@@ -484,7 +460,6 @@ var attendanceExportColumns = []export.Column{
 //	@Param		staff_id	query		string	false	"only this staff member (UUID)"
 //	@Success	200			{file}		binary
 //	@Failure	401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure	402			{object}	helper.Response{data=helper.ErrorData}
 //	@Router		/staff-attendances/export [get]
 func (q *staffController) V1ExportAttendances(c fiber.Ctx) error {
 	ctx := c.Context()
@@ -515,7 +490,6 @@ func (q *staffController) V1ExportAttendances(c fiber.Ctx) error {
 //	@Param		id	path		string	true	"attendance id (UUID)"
 //	@Success	200	{object}	helper.Response{data=models.Attendance}
 //	@Failure	401	{object}	helper.Response{data=helper.ErrorData}
-//	@Failure	402	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure	404	{object}	helper.Response{data=helper.ErrorData}
 //	@Router		/staff-attendances/{id} [get]
 func (q *staffController) V1Attendance(c fiber.Ctx) error {
@@ -542,7 +516,6 @@ func (q *staffController) V1Attendance(c fiber.Ctx) error {
 //	@Param			request	body		models.ClockInRequest	false	"shift start, photo and location"
 //	@Success		201		{object}	helper.Response{data=models.Clocking}
 //	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/staff-attendances/clock-in [post]
 func (q *staffController) V1ClockIn(c fiber.Ctx) error {
 	ctx := c.Context()
@@ -572,7 +545,6 @@ func (q *staffController) V1ClockIn(c fiber.Ctx) error {
 //	@Param			request	body		models.ClockOutRequest	false	"photo"
 //	@Success		200		{object}	helper.Response{data=models.Clocking}
 //	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		402		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		409		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/staff-attendances/clock-out [post]
 func (q *staffController) V1ClockOut(c fiber.Ctx) error {

@@ -57,7 +57,6 @@ func (q *reportController) Mount(r fiber.Router) {
 	private.Get("/point-earnings/:product_id<guid>", q.V1SalesOfEarning)
 	private.Get("/promotions/transactions/:promotion_id<guid>", q.V1SalesOfPromotion)
 	private.Get("/promotions/products/:product_id<guid>", q.V1SalesOfPromotionProduct)
-	private.Get("/store-ratings/:id<guid>", q.V1StoreRating)
 }
 
 // reportFilter reads the parameters of a report of the signed-in user's store and active branch.
@@ -498,34 +497,6 @@ func (q *reportController) V1SalesOfPromotionProduct(c fiber.Ctx) error {
 	return q.salesOf(c, "ReportController-V1SalesOfPromotionProduct", "product_id", models.ReportSalesOfPromotionItem)
 }
 
-// V1StoreRating godoc
-//
-//	@Summary	Show a store rating
-//	@Tags		Reports
-//	@Param		id	path		string	true	"rating id (UUID)"
-//	@Success	200	{object}	helper.Response{data=models.StoreRatingRow}
-//	@Failure	401	{object}	helper.Response{data=helper.ErrorData}
-//	@Failure	404	{object}	helper.Response{data=helper.ErrorData}
-//	@Router		/reports/store-ratings/{id} [get]
-func (q *reportController) V1StoreRating(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "ReportController-V1StoreRating"
-	ratingID, err := sanitizers.ParamID(c, "id", "Review")
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
-		return err
-	}
-	response, err := q.reportService.FindStoreRating(ctx, currentBranchID(c), ratingID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStoreRating")
-		if errors.Is(err, models.ErrStoreRatingNotFound) {
-			return helper.NotFound("Review")
-		}
-		return err
-	}
-	return helper.OK(c, response)
-}
-
 type dashboardController struct {
 	authService    *middlewares.Service
 	reportService  services.ReportService
@@ -552,7 +523,7 @@ func (q *dashboardController) Mount(r fiber.Router) {
 // V1Show godoc
 //
 //	@Summary		Show the dashboard
-//	@Description	The sales of a day of the active branch next to the day before, the sales per hour, the best sellers, the products low on stock and what needs the owner's attention (store location, subscription, storage).
+//	@Description	The sales of a day of the active branch next to the day before, the sales per hour, the best sellers, the products low on stock and what needs the owner's attention (store location).
 //	@Tags			Dashboard
 //	@Param			date					query		string	false	"day (YYYY-MM-DD); today by default"
 //	@Param			include_unpaid_revenue	query		bool	false	"count the unpaid part of credit sales as revenue"
@@ -590,22 +561,6 @@ func (q *dashboardController) V1Show(c fiber.Ctx) error {
 	}
 	if store.Latitude == nil {
 		alert("store_location", i18n.Tr("Your store has no map location yet."), "Set location", "store")
-	}
-	usage, err := q.reportService.FindStoreUsage(ctx, currentStoreID(c))
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStoreUsage")
-		return err
-	}
-	now := time.Now()
-	if expires := usage.PlanExpiresAt; expires != nil && expires.Sub(now) < 7*24*time.Hour {
-		message := i18n.Tr("Your subscription ends on {date}.", "date", expires.In(helper.Location).Format("02-01-2006"))
-		if expires.Before(now) {
-			message = i18n.Tr("Your subscription has ended.")
-		}
-		alert("subscription", message, "Renew", "billing")
-	}
-	if usage.StorageQuotaMB > 0 && usage.UsedMB/usage.StorageQuotaMB > 0.9 {
-		alert("storage", i18n.Tr("Your storage is almost full."), "Add storage", "storage")
 	}
 	return helper.OK(c, response)
 }

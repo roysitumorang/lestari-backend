@@ -207,23 +207,11 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 	controllers.NewBranchController(
 		q.AuthService,
 		q.BranchService,
-		q.BillingService,
 	).Mount(v1)
-	controllers.NewOrderController(
-		q.AuthService,
-		q.OrderService,
-		q.SettingService,
-		q.ActivityService,
-	).Mount(v1)
-	controllers.NewPaymentAccountController(
-		q.AuthService,
-		q.PaymentAccountService,
-	).Mount(v1.Group("/catalog/payment-accounts"))
 	controllers.NewSettingController(
 		cfg,
 		q.AuthService,
 		q.SettingService,
-		q.BillingService,
 		q.AccountService,
 		q.DataResetService,
 		q.ActivityService,
@@ -231,24 +219,6 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 	controllers.NewStaffController(
 		q.AuthService,
 		q.StaffService,
-		q.ActivityService,
-	).Mount(v1)
-	controllers.NewPPOBController(
-		q.AuthService,
-		q.PPOBService,
-		q.Uploader,
-	).Mount(v1.Group("/ppob"))
-	controllers.NewBillingController(
-		cfg,
-		q.AuthService,
-		q.BillingService,
-		q.PPOBService,
-		q.Uploader,
-	).Mount(v1)
-	controllers.NewEngagementController(
-		cfg,
-		q.AuthService,
-		q.EngagementService,
 		q.ActivityService,
 	).Mount(v1)
 	return app

@@ -35,10 +35,10 @@ func NewCustomerTypeController(
 func (q *customerTypeController) Mount(r fiber.Router) {
 	private := r.Group("", q.authService.Middleware())
 	private.Get("", q.V1Index)
-	private.Post("", middlewares.RequirePlugin("business"), q.V1Create)
+	private.Post("", q.V1Create)
 	private.Get("/:id<guid>", q.V1Show)
-	private.Put("/:id<guid>", middlewares.RequirePlugin("business"), q.V1Update)
-	private.Delete("/:id<guid>", middlewares.RequirePlugin("business"), q.V1Delete)
+	private.Put("/:id<guid>", q.V1Update)
+	private.Delete("/:id<guid>", q.V1Delete)
 }
 
 // customerTypeError turns the customer type errors into responses; anything else goes to the error handler as it is.

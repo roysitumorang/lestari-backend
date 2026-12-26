@@ -112,15 +112,7 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 			return err
 		}
 		userID, info.StoreID = user.String(), store.String()
-		if _, err := tx.Exec(ctx, `UPDATE stores SET plan='pro', plan_expires_at = now() + interval '1 year', coin_balance = 250000, reward_balance = 50000, referral_code = 'LESTARI' WHERE id=$1`, info.StoreID); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO store_plugins (store_id, code, status, trial_used, expires_at) VALUES ($1,'business','active',true, now() + interval '1 year'), ($1,'attendance','trial',true, now() + interval '7 days')`, info.StoreID)
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO vouchers (code, reward_type, reward_amount, max_uses) VALUES ('WELCOME50K','coin',50000,1000), ('HEMAT10','discount_percent',10,1000), ('PPOBGRATIS','ppob_free_fee',0,1000) ON CONFLICT DO NOTHING`)
-		return err
+		return nil
 	})
 	if err != nil {
 		return info, err
@@ -141,8 +133,6 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 	c.do("PUT", "/settings/store", map[string]any{"name": "Apotik Lestari", "owner_name": "Abigael Lestari", "phone": "+6281234567890", "address": "Jl. Sisingamangaraja No. 12, Balige",
 		"business_type": "Pharmacy & beauty", "province_id": province, "city_id": city, "latitude": 2.3333, "longitude": 99.0667, "motto": "Sehat bersama Lestari"})
 	c.do("PUT", "/settings/points", map[string]any{"is_enabled": true, "earn_spend_amount": 10000, "earn_points": 1, "redeem_point_value": 100})
-	c.do("PUT", "/settings/link-page", map[string]any{"is_enabled": true, "username": "apotiklestari", "slogan": "Apotek keluarga di Balige",
-		"links": []any{map[string]any{"type": "whatsapp", "label": "Chat with us", "url": "https://wa.me/6281234567890", "is_active": true}}})
 
 	// ---------- master data ----------
 	cats := map[string]string{}
@@ -176,7 +166,7 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 	left := map[string]float64{} // stock the seed may still sell
 	for i, p := range prods {
 		body := map[string]any{"name": p.name, "category_id": cats[p.cat], "unit": p.unit, "selling_price": p.price, "purchase_price": p.cost, "stock": p.stock,
-			"minimum_stock": p.min, "barcode": fmt.Sprintf("899%010d", 1000+i), "show_in_online_store": true}
+			"minimum_stock": p.min, "barcode": fmt.Sprintf("899%010d", 1000+i)}
 		if p.cat == "Drinks" {
 			body["price_type"] = "wholesale"
 			body["wholesale_prices"] = []any{map[string]any{"min_quantity": 12, "price": p.price * 0.9}, map[string]any{"min_quantity": 24, "price": p.price * 0.85}}
@@ -297,8 +287,7 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 			}
 		}
 	}
-	// a paid invoice (storage bought with coins) and a support-access grant
-	c.do("POST", "/settings/storage/purchases", map[string]any{"package": "1gb_monthly", "payment_method": "coin"})
+	// a support-access grant
 	c.do("POST", "/help-access", map[string]any{"platform": "web", "account_id": userID, "duration_hours": 24, "description": "Help setting up receipt printer"})
 
 	// ---------- cash in / out ----------
@@ -320,30 +309,7 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 			"items": []any{map[string]any{"product_id": productIDs[8], "quantity": 10}}})
 	}
 
-	// ---------- online orders, PPOB, ratings ----------
-	ord := c.do("POST", "/catalog/orders", map[string]any{"customer_name": "Dewi Sinaga", "customer_phone": "+6281311112222", "shipping_address": "Jl. Pagar Batu, Balige",
-		"shipping_method": "own_courier", "shipping_fee": 5000, "payment_method": "bank_transfer", "items": []any{map[string]any{"product_id": productIDs[5], "quantity": 2}}})
-	if ord != nil {
-		c.do("PATCH", fmt.Sprintf("/catalog/orders/%s/status", id(ord)), map[string]any{"status": "processing"})
-	}
-	c.do("POST", "/catalog/orders", map[string]any{"customer_name": "Andi Pardede", "customer_phone": "+6281333334444", "shipping_method": "takeaway", "payment_method": "direct",
-		"items": []any{map[string]any{"product_id": productIDs[13], "quantity": 1}}})
-	c.do("POST", "/catalog/payment-accounts", map[string]any{"type": "bank", "provider": "BCA", "account_name": "Abigael Lestari", "account_number": "1234567890"})
-	if c.err == nil {
-		// a paid PPOB balance so the cashier can sell
-		ref := "SEED-" + info.StoreID
-		_, c.err = a.DB.Exec(ctx, `INSERT INTO ppob_deposits (branch_id, reference_id, type, payment_method, amount, status, balance_after) SELECT id, $2, 'top_up', 'virtual_account', 500000, 'success', 500000 FROM branches WHERE store_id=$1 AND is_head_office`, info.StoreID, ref)
-	}
-	if prices := c.do("GET", "/ppob/prices/prepaid?per_page=5", nil); prices != nil {
-		if arr, ok := prices["rows"].([]any); ok {
-			for i, x := range arr {
-				c.do("POST", "/ppob/transactions", map[string]any{"price_id": x.(map[string]any)["id"], "customer_number": fmt.Sprintf("08121111%04d", i)})
-			}
-		}
-	}
-	for i, r := range []int{5, 5, 4, 3, 5, 4} {
-		c.do("POST", "/store-ratings", map[string]any{"rating": r, "customer_name": []string{"Rina", "Budi", "Sari", "Joko", "Maria", "Andi"}[i], "comment": []string{"Friendly staff", "Complete stock", "", "Queue was long", "Great service", "Fast"}[i]})
-	}
+	// ---------- attendance, notifications ----------
 	if c.err == nil && cashier != "" {
 		_, c.err = a.DB.Exec(ctx, `INSERT INTO staff_attendances (branch_id, staff_id, date, clock_in_at, clock_out_at, status, location)
 			SELECT b.id, $2, d::date, d + interval '7 hours 55 minutes', d + interval '16 hours', CASE WHEN extract(dow FROM d) = 1 THEN 'late' ELSE 'present' END, 'Balige'

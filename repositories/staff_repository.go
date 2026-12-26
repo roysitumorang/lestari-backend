@@ -18,9 +18,9 @@ type StaffRepository interface {
 	FindStaff(ctx context.Context, tx pgx.Tx, request *models.StaffFilter) (*models.Staff, error)
 	// CreateStaff creates an invited account with the default access rights of its role; an email in use is
 	// ErrEmailTaken.
-	CreateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff, passwordHash string, pinHash *string) (*models.Staff, error)
+	CreateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff, passwordHash string) (*models.Staff, error)
 	// UpdateStaff writes only the attributes that differ from the stored ones; empty hashes keep the secrets.
-	UpdateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff, passwordHash, pinHash string) (*models.Staff, error)
+	UpdateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff, passwordHash string) (*models.Staff, error)
 	// DeleteStaffs marks staff members as deleted, ends their sessions and returns how many went.
 	DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, deletedAt time.Time) (int64, error)
 	CountStaffs(ctx context.Context, storeID uuid.UUID) (int64, error)
@@ -131,7 +131,7 @@ func (q *staffRepository) FindStaff(ctx context.Context, tx pgx.Tx, request *mod
 	return response, err
 }
 
-func (q *staffRepository) CreateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff, passwordHash string, pinHash *string) (*models.Staff, error) {
+func (q *staffRepository) CreateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff, passwordHash string) (*models.Staff, error) {
 	ctxt := "StaffRepository-CreateStaff"
 	id, err := queryValue[uuid.UUID](ctx, tx, ctxt, `INSERT INTO users (
 		store_id
@@ -141,14 +141,13 @@ func (q *staffRepository) CreateStaff(ctx context.Context, tx pgx.Tx, request *m
 		, password_hash
 		, phone
 		, role
-		, ppob_pin_hash
 		, address
 		, status
 		, permissions
 		, notifications
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14)
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13)
 	RETURNING id`,
 		request.StoreID,
 		request.BranchID,
@@ -157,7 +156,6 @@ func (q *staffRepository) CreateStaff(ctx context.Context, tx pgx.Tx, request *m
 		passwordHash,
 		request.Phone,
 		request.Role,
-		pinHash,
 		request.Address,
 		request.Status,
 		models.DefaultPermissions[request.Role],
@@ -177,7 +175,7 @@ func (q *staffRepository) CreateStaff(ctx context.Context, tx pgx.Tx, request *m
 	return q.FindStaff(ctx, tx, models.NewStaffFilter().WithStaffIDs(id))
 }
 
-func (q *staffRepository) UpdateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff, passwordHash, pinHash string) (*models.Staff, error) {
+func (q *staffRepository) UpdateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff, passwordHash string) (*models.Staff, error) {
 	ctxt := "StaffRepository-UpdateStaff"
 	current, err := queryRow[models.Staff](ctx, tx, ctxt, `SELECT t.name
 		, t.email
@@ -206,7 +204,6 @@ func (q *staffRepository) UpdateStaff(ctx context.Context, tx pgx.Tx, request *m
 	update.set(!equalPtr(current.Address, request.Address), "address", request.Address)
 	// a hash differs from the stored one even for the same secret, so a secret that was sent is always written
 	update.set(passwordHash != "", "password_hash", passwordHash)
-	update.set(pinHash != "", "ppob_pin_hash", pinHash)
 	err = update.apply(ctx, tx, ctxt, "users", request.ID, request.UpdatedAt)
 	if IsUniqueViolation(err) {
 		return nil, models.ErrEmailTaken

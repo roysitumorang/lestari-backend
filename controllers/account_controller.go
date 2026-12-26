@@ -43,7 +43,6 @@ func (q *accountController) Mount(r fiber.Router) {
 	account := private.Group("/account")
 	account.Get("/profile", q.V1Profile)
 	account.Put("/profile", q.V1UpdateProfile)
-	account.Put("/ppob-pin", q.V1ChangePPOBPin)
 	account.Post("/phone-verification", q.V1SendPhoneCode)
 	account.Post("/phone-verification/confirm", q.V1ConfirmPhone)
 	account.Post("/two-factor/setup", q.V1TwoFactorSetup)
@@ -122,36 +121,6 @@ func (q *accountController) V1UpdateProfile(c fiber.Ctx) error {
 	}
 	record(c, q.activityService, "profile_updated", i18n.Tr("Updated profile"))
 	return helper.OK(c, response)
-}
-
-// V1ChangePPOBPin godoc
-//
-//	@Summary		Change my PPOB PIN
-//	@Description	The PIN (6 digits) confirms PPOB sales in the cashier app. The account password travels base64-encoded.
-//	@Tags			Account
-//	@Param			request	body		models.PPOBPinRequest	true	"password and new PIN"
-//	@Success		200		{object}	helper.Response{data=models.ChangedResponse}
-//	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/account/ppob-pin [put]
-func (q *accountController) V1ChangePPOBPin(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "AccountController-V1ChangePPOBPin"
-	request, err := sanitizers.PPOBPin(c)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPPOBPin")
-		return err
-	}
-	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
-		err := q.accountService.ChangePPOBPin(ctx, tx, currentUserID(c), request)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangePPOBPin")
-		}
-		return userError(err)
-	}); err != nil {
-		return err
-	}
-	return helper.OK(c, models.ChangedResponse{Changed: true})
 }
 
 // V1SendPhoneCode godoc

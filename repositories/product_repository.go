@@ -121,9 +121,7 @@ const productColumns = `t.id
 	, t.ingredients
 	, t.points_earned::float8
 	, t.points_to_redeem::float8
-	, t.show_in_online_store
 	, t.description
-	, t.online_description
 	, t.created_at
 	, t.updated_at`
 
@@ -158,9 +156,7 @@ var productSortings = map[string]string{
 	"ingredients":          "t.ingredients",
 	"points_earned":        "t.points_earned",
 	"points_to_redeem":     "t.points_to_redeem",
-	"show_in_online_store": "t.show_in_online_store",
 	"description":          "t.description",
-	"online_description":   "t.online_description",
 	"category.name":        "(SELECT r.name FROM categories r WHERE r.id = t.category_id)",
 	"tax.name":             "(SELECT r.name FROM taxes r WHERE r.id = t.tax_id)",
 }
@@ -200,9 +196,7 @@ func scanProduct(row pgx.Row) (*models.Product, error) {
 		&response.Ingredients,
 		&response.PointsEarned,
 		&response.PointsToRedeem,
-		&response.ShowInOnlineStore,
 		&response.Description,
-		&response.OnlineDescription,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 	)
@@ -334,12 +328,10 @@ func (q *productRepository) CreateProduct(
 		, ingredients
 		, points_earned
 		, points_to_redeem
-		, show_in_online_store
 		, description
-		, online_description
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, $16::jsonb, $17, $18, $19, $20, $21, $22, $23::jsonb, $24::jsonb, $25::jsonb, $26, $27, $28, $29, $30, $31, $32)
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, $16::jsonb, $17, $18, $19, $20, $21, $22, $23::jsonb, $24::jsonb, $25::jsonb, $26, $27, $28, $29, $30)
 	RETURNING id`)
 	var id uuid.UUID
 	err := tx.QueryRow(
@@ -372,9 +364,7 @@ func (q *productRepository) CreateProduct(
 		request.Ingredients,
 		request.PointsEarned,
 		request.PointsToRedeem,
-		request.ShowInOnlineStore,
 		request.Description,
-		request.OnlineDescription,
 		request.CreatedAt,
 		request.UpdatedAt,
 	).Scan(&id)
@@ -424,9 +414,7 @@ func (q *productRepository) UpdateProduct(
 		, t.ingredients
 		, t.points_earned::float8
 		, t.points_to_redeem::float8
-		, t.show_in_online_store
 		, t.description
-		, t.online_description
 	FROM products t
 	WHERE t.id = $1
 		AND t.branch_id = $2
@@ -465,9 +453,7 @@ func (q *productRepository) UpdateProduct(
 		&current.Ingredients,
 		&current.PointsEarned,
 		&current.PointsToRedeem,
-		&current.ShowInOnlineStore,
 		&current.Description,
-		&current.OnlineDescription,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrProductNotFound
@@ -655,26 +641,12 @@ func (q *productRepository) UpdateProduct(
 		}
 		_, _ = fmt.Fprintf(sb, " points_to_redeem = $%d", n)
 	}
-	if current.ShowInOnlineStore != request.ShowInOnlineStore {
-		params = append(params, request.ShowInOnlineStore)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " show_in_online_store = $%d", n)
-	}
 	if !equalPtr(current.Description, request.Description) {
 		params = append(params, request.Description)
 		if n = len(params); n > 1 {
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " description = $%d", n)
-	}
-	if !equalPtr(current.OnlineDescription, request.OnlineDescription) {
-		params = append(params, request.OnlineDescription)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " online_description = $%d", n)
 	}
 	if len(params) > 0 {
 		params = append(params, request.UpdatedAt)
@@ -870,7 +842,6 @@ func (q *productRepository) CopyProductToBranch(
 		, track_stock
 		, units
 		, variants
-		, show_in_online_store
 		, image_url
 		, created_at
 		, updated_at
@@ -888,7 +859,6 @@ func (q *productRepository) CopyProductToBranch(
 		, TRUE
 		, t.units
 		, t.variants
-		, t.show_in_online_store
 		, t.image_url
 		, $3
 		, $3

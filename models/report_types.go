@@ -1,7 +1,6 @@
 package models
 
 import (
-	"errors"
 	"time"
 	"uuid"
 )
@@ -15,8 +14,6 @@ const (
 	ReportSalesOfPromotion      = "promotion"
 	ReportSalesOfPromotionItem  = "promotion_product"
 )
-
-var ErrStoreRatingNotFound = errors.New("store rating not found")
 
 // ReportFilter carries the parameters of every report; each report reads the ones it knows.
 type ReportFilter struct {
@@ -39,7 +36,6 @@ type ReportFilter struct {
 	CustomerID,
 	PromotionID,
 	CashDrawerID *uuid.UUID
-	Rating        int64
 	IncludeUnpaid bool
 	Limit,
 	Page int64
@@ -125,10 +121,10 @@ type LowStockProduct struct {
 
 // DashboardAlert is something the owner should act on.
 type DashboardAlert struct {
-	Type        string `json:"type" example:"subscription" enums:"store_location,subscription,storage"`
-	Message     string `json:"message" example:"Your subscription ends on 15-11-2026."`
-	ActionLabel string `json:"action_label" example:"Renew"`
-	ActionRoute string `json:"action_route" example:"billing"`
+	Type        string `json:"type" example:"store_location" enums:"store_location"`
+	Message     string `json:"message" example:"Your store has no map location yet."`
+	ActionLabel string `json:"action_label" example:"Set location"`
+	ActionRoute string `json:"action_route" example:"store"`
 }
 
 // Dashboard is the home screen of the back office.
@@ -148,11 +144,4 @@ type DashboardFilter struct {
 	PreviousDate string
 	IncludeUnpaidRevenue,
 	IncludeUnpaidProfit bool
-}
-
-// StoreUsage is what the dashboard alerts are worked out from.
-type StoreUsage struct {
-	PlanExpiresAt  *time.Time
-	UsedMB         float64
-	StorageQuotaMB float64
 }

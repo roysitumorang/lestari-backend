@@ -38,11 +38,9 @@ var (
 
 // UserStore is the store of the signed-in user.
 type UserStore struct {
-	ID            uuid.UUID  `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	Name          string     `json:"name" example:"Apotik Lestari"`
-	LogoURL       *string    `json:"logo_url" example:"/uploads/logo.png"`
-	Plan          string     `json:"plan" example:"pro"`
-	PlanExpiresAt *time.Time `json:"plan_expires_at" example:"2027-11-08T10:32:00+07:00"`
+	ID      uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	Name    string    `json:"name" example:"Apotik Lestari"`
+	LogoURL *string   `json:"logo_url" example:"/uploads/logo.png"`
 }
 
 // UserBranch is the branch the signed-in user works in.
@@ -66,7 +64,6 @@ type User struct {
 	PhoneVerified    bool        `json:"phone_verified" example:"true"`
 	Store            *UserStore  `json:"store"`
 	Branch           *UserBranch `json:"branch"`
-	ActivePlugins    []string    `json:"active_plugins" example:"attendance,business"`
 }
 
 // Credentials is what signing in checks.
@@ -101,9 +98,8 @@ type RegisterRequest struct {
 	Name      string `json:"name" example:"Abigael Lestari"`
 	Email     string `json:"email" example:"owner@example.com"`
 	// base64 of the password, at least 8 characters
-	Password     string `json:"password" example:"cmFoYXNpYTEyMw=="`
-	Phone        string `json:"phone" example:"+6281234567890"`
-	ReferralCode string `json:"referral_code" example:"LESTARI"`
+	Password string `json:"password" example:"cmFoYXNpYTEyMw=="`
+	Phone    string `json:"phone" example:"+6281234567890"`
 }
 
 // PasswordRequest is the body of PUT /auth/password; all three are base64.
@@ -146,7 +142,7 @@ type Profile struct {
 	BirthYear     *int64    `json:"birth_year" example:"1990"`
 	Gender        *string   `json:"gender" example:"female" enums:"male,female"`
 	Address       *string   `json:"address" example:"Jl. Sisingamangaraja No. 12, Balige"`
-	// which messages arrive on which channel: {"app": {"billing": true, …}, "email": {…}, "whatsapp": {…}}
+	// which messages arrive on which channel: {"app": {"promotions": true, …}, "email": {…}, "whatsapp": {…}}
 	Notifications    json.RawMessage `json:"notifications" swaggertype:"object"`
 	TwoFactorEnabled bool            `json:"two_factor_enabled" example:"false"`
 	UpdatedAt        time.Time       `json:"-"`
@@ -165,14 +161,7 @@ type ProfileRequest struct {
 }
 
 // DefaultNotifications is what a new account receives.
-const DefaultNotifications = `{"app":{"billing":true,"ppob":true,"promotions":true,"newsletter":false},"email":{"billing":true,"promotions":false,"newsletter":false},"whatsapp":{"billing":true,"promotions":false,"newsletter":false}}`
-
-// PPOBPinRequest is the body of PUT /account/ppob-pin.
-type PPOBPinRequest struct {
-	// base64 of the account password
-	Password string `json:"password" example:"ZGVtbzEyMzQ1"`
-	NewPin   string `json:"new_pin" example:"123456"`
-}
+const DefaultNotifications = `{"app":{"promotions":true,"newsletter":false},"email":{"promotions":false,"newsletter":false},"whatsapp":{"promotions":false,"newsletter":false}}`
 
 // PhoneVerificationRequest is the body of POST /account/phone-verification.
 type PhoneVerificationRequest struct {
@@ -235,7 +224,6 @@ type Provision struct {
 	OwnerName,
 	Email,
 	Password,
-	Phone,
-	ReferralCode string
+	Phone string
 	At time.Time
 }

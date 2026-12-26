@@ -18,34 +18,32 @@ var (
 
 	// MapBranchSortings lists the fields a client may sort by (?sort=).
 	MapBranchSortings = map[string]struct{}{
-		"id":                      {},
-		"created_at":              {},
-		"updated_at":              {},
-		"name":                    {},
-		"code":                    {},
-		"manager_name":            {},
-		"phone":                   {},
-		"email":                   {},
-		"address":                 {},
-		"is_head_office":          {},
-		"subscription_expires_at": {},
+		"id":             {},
+		"created_at":     {},
+		"updated_at":     {},
+		"name":           {},
+		"code":           {},
+		"manager_name":   {},
+		"phone":          {},
+		"email":          {},
+		"address":        {},
+		"is_head_office": {},
 	}
 )
 
 // Branch is one outlet of a store. Every store has a head office; other branches have a login of their own.
 type Branch struct {
-	ID                    uuid.UUID  `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	StoreID               uuid.UUID  `json:"-"`
-	Name                  string     `json:"name" example:"Lestari Laguboti"`
-	Code                  *string    `json:"code" example:"LGB"`
-	ManagerName           *string    `json:"manager_name" example:"Sari"`
-	Phone                 *string    `json:"phone" example:"+6281277770000"`
-	Email                 *string    `json:"email" example:"laguboti@lestari.id"`
-	Address               *string    `json:"address" example:"Laguboti, Toba"`
-	IsHeadOffice          bool       `json:"is_head_office" example:"false"`
-	SubscriptionExpiresAt *time.Time `json:"subscription_expires_at" example:"2027-11-08T10:32:00+07:00"`
-	CreatedAt             time.Time  `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	UpdatedAt             time.Time  `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
+	ID           uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	StoreID      uuid.UUID `json:"-"`
+	Name         string    `json:"name" example:"Lestari Laguboti"`
+	Code         *string   `json:"code" example:"LGB"`
+	ManagerName  *string   `json:"manager_name" example:"Sari"`
+	Phone        *string   `json:"phone" example:"+6281277770000"`
+	Email        *string   `json:"email" example:"laguboti@lestari.id"`
+	Address      *string   `json:"address" example:"Laguboti, Toba"`
+	IsHeadOffice bool      `json:"is_head_office" example:"false"`
+	CreatedAt    time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
+	UpdatedAt    time.Time `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
 	// Password is the new password of the branch login, when one was sent.
 	Password string `json:"-" db:"-"`
 }
@@ -151,23 +149,4 @@ type ProductCopy struct {
 	CategoryIDs  []uuid.UUID
 	IncludeStock bool
 	At           time.Time
-}
-
-// BranchBilling is the subscription of one branch.
-type BranchBilling struct {
-	BranchID     uuid.UUID  `json:"branch_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	ID           uuid.UUID  `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	BranchName   string     `json:"branch_name" example:"Lestari Laguboti"`
-	Plan         string     `json:"plan" example:"pro"`
-	ExpiresAt    *time.Time `json:"expires_at" example:"2027-11-08T10:32:00+07:00"`
-	Status       string     `json:"status" example:"active" enums:"active,expiring,expired"`
-	RenewalPrice float64    `json:"renewal_price" example:"99000"`
-}
-
-// BranchRenewalRequest is the body of POST /billing/branch-renewals.
-type BranchRenewalRequest struct {
-	BranchIDs     []uuid.UUID `json:"branch_ids" swaggertype:"array,string" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	Period        string      `json:"period" example:"monthly" enums:"monthly,quarterly,yearly"`
-	PaymentMethod string      `json:"payment_method" example:"qris" enums:"coin,virtual_account,qris,e_wallet,credit_card,convenience_store,manual_transfer"`
-	PromoCode     string      `json:"promo_code" example:"HEMAT10"`
 }

@@ -134,13 +134,12 @@ func (q *authController) V1Register(c fiber.Ctx) error {
 		return err
 	}
 	provision := &models.Provision{
-		StoreName:    request.StoreName,
-		OwnerName:    request.Name,
-		Email:        request.Email,
-		Password:     request.Password,
-		Phone:        request.Phone,
-		ReferralCode: request.ReferralCode,
-		At:           time.Now(),
+		StoreName: request.StoreName,
+		OwnerName: request.Name,
+		Email:     request.Email,
+		Password:  request.Password,
+		Phone:     request.Phone,
+		At:        time.Now(),
 	}
 	var userID, storeID uuid.UUID
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
@@ -180,7 +179,7 @@ func (q *authController) V1Logout(c fiber.Ctx) error {
 // V1Me godoc
 //
 //	@Summary		Get the signed-in user
-//	@Description	The user with their store, active plugins and the branch they work in (X-Branch-Id, or their own).
+//	@Description	The user with their store and the branch they work in (X-Branch-Id, or their own).
 //	@Tags			Auth
 //	@Success		200	{object}	helper.Response{data=models.User}
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}

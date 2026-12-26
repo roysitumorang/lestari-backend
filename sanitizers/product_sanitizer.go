@@ -82,9 +82,7 @@ func ValidateProductRow(row map[string]any, create bool) (*models.ProductRequest
 	response.Ingredients = b.document(v, response, "ingredients")
 	response.PointsEarned = b.number(v, response, "points_earned", new(float64(0)), nil)
 	response.PointsToRedeem = b.number(v, response, "points_to_redeem", new(float64(0)), nil)
-	response.ShowInOnlineStore = b.boolean(v, response, "show_in_online_store")
 	response.Description = b.text(v, response, "description")
-	response.OnlineDescription = b.text(v, response, "online_description")
 	required(v, "name", response.Name == nil && (create || response.IsNull("name")))
 	if response.ItemType == nil && create {
 		response.ItemType = new("product")
@@ -122,9 +120,6 @@ func ValidateProductRow(row map[string]any, create bool) (*models.ProductRequest
 	}
 	if response.Ingredients == nil && (create || response.IsNull("ingredients")) {
 		response.Ingredients = json.RawMessage("[]")
-	}
-	if response.ShowInOnlineStore == nil && (create || response.IsNull("show_in_online_store")) {
-		response.ShowInOnlineStore = new(true)
 	}
 	return response, v.Err()
 }

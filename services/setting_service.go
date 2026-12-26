@@ -4,8 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"maps"
-	"regexp"
-	"strings"
 	"uuid"
 
 	"github.com/goccy/go-json"
@@ -16,15 +14,6 @@ import (
 	"github.com/roysitumorang/lestari-backend/repositories"
 )
 
-// slugPattern is a subdomain or link-page username: 3–40 lowercase letters, numbers or dashes.
-var slugPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$`)
-
-// slugAttributes names the attribute of a setting that must be unique across all branches.
-var slugAttributes = map[string]string{
-	models.SettingOnlineStore: "subdomain",
-	models.SettingLinkPage:    "username",
-}
-
 type SettingService interface {
 	// FindSetting fills `into` (a pointer from models.NewSetting, or to the same type) with the defaults of the
 	// setting overlaid by what the branch saved.
@@ -32,24 +21,22 @@ type SettingService interface {
 	// UpdateSetting changes the attributes of the patch and returns the setting as it is afterwards. When no
 	// value differs from the stored one nothing is written.
 	UpdateSetting(ctx context.Context, tx pgx.Tx, request *models.SettingUpdate) (any, error)
-	// SlugAvailable tells whether a link-page username is well-formed and free.
-	SlugAvailable(ctx context.Context, branchID uuid.UUID, key, value string) (bool, error)
-	FindLinkPageVisits(ctx context.Context, branchID uuid.UUID, limit, page int64) ([]*models.LinkPageVisit, int64, error)
-	// FindMenuItems lists the products of the printable menu of the QR ordering page.
-	FindMenuItems(ctx context.Context, branchID uuid.UUID) ([]*models.MenuItem, error)
-	// PublicURL is the address customers reach the branch at: its link page, its online store or its id.
-	PublicURL(ctx context.Context, branchID uuid.UUID, baseURL string) (string, error)
+	// FindStorage tells how much space the data of a store takes.
+	FindStorage(ctx context.Context, storeID uuid.UUID) (*models.Storage, error)
 }
 
 type settingService struct {
 	settingRepository repositories.SettingRepository
+	storeRepository   repositories.StoreRepository
 }
 
 func NewSettingService(
 	settingRepository repositories.SettingRepository,
+	storeRepository repositories.StoreRepository,
 ) SettingService {
 	return &settingService{
 		settingRepository: settingRepository,
+		storeRepository:   storeRepository,
 	}
 }
 
@@ -97,23 +84,6 @@ func (q *settingService) FindSetting(ctx context.Context, tx pgx.Tx, branchID uu
 
 func (q *settingService) UpdateSetting(ctx context.Context, tx pgx.Tx, request *models.SettingUpdate) (any, error) {
 	ctxt := "SettingService-UpdateSetting"
-	if attribute, ok := slugAttributes[request.Key]; ok {
-		if slug, sent := request.Patch[attribute].(string); sent && slug != "" {
-			slug = strings.ToLower(slug)
-			request.Patch[attribute] = slug
-			if !slugPattern.MatchString(slug) {
-				return nil, helper.Invalid(attribute, "Use 3–40 lowercase letters, numbers or dashes.")
-			}
-			taken, err := q.settingRepository.SlugTaken(ctx, request.BranchID, request.Key, attribute, slug)
-			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSlugTaken")
-				return nil, err
-			}
-			if taken {
-				return nil, helper.Invalid(attribute, "This name is already taken.")
-			}
-		}
-	}
 	defaults := models.NewSetting(request.Key)
 	if defaults == nil {
 		return nil, models.ErrSettingUnknown
@@ -169,55 +139,11 @@ func (q *settingService) UpdateSetting(ctx context.Context, tx pgx.Tx, request *
 	return response, nil
 }
 
-func (q *settingService) SlugAvailable(ctx context.Context, branchID uuid.UUID, key, value string) (bool, error) {
-	ctxt := "SettingService-SlugAvailable"
-	value = strings.ToLower(strings.TrimSpace(value))
-	if !slugPattern.MatchString(value) {
-		return false, nil
-	}
-	taken, err := q.settingRepository.SlugTaken(ctx, branchID, key, slugAttributes[key], value)
+func (q *settingService) FindStorage(ctx context.Context, storeID uuid.UUID) (*models.Storage, error) {
+	ctxt := "SettingService-FindStorage"
+	response, err := q.storeRepository.FindStorage(ctx, storeID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSlugTaken")
-	}
-	return !taken, err
-}
-
-func (q *settingService) FindLinkPageVisits(ctx context.Context, branchID uuid.UUID, limit, page int64) ([]*models.LinkPageVisit, int64, error) {
-	ctxt := "SettingService-FindLinkPageVisits"
-	response, total, err := q.settingRepository.FindLinkPageVisits(ctx, branchID, limit, page)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindLinkPageVisits")
-	}
-	return response, total, err
-}
-
-func (q *settingService) FindMenuItems(ctx context.Context, branchID uuid.UUID) ([]*models.MenuItem, error) {
-	ctxt := "SettingService-FindMenuItems"
-	var qrOrder models.QROrderSetting
-	if err := q.FindSetting(ctx, nil, branchID, models.SettingQROrder, &qrOrder); err != nil {
-		return nil, err
-	}
-	response, err := q.settingRepository.FindMenuItems(ctx, branchID, qrOrder.CategoryIDs)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMenuItems")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStorage")
 	}
 	return response, err
-}
-
-func (q *settingService) PublicURL(ctx context.Context, branchID uuid.UUID, baseURL string) (string, error) {
-	var linkPage models.LinkPageSetting
-	if err := q.FindSetting(ctx, nil, branchID, models.SettingLinkPage, &linkPage); err != nil {
-		return "", err
-	}
-	if linkPage.Username != "" {
-		return baseURL + "/l/" + linkPage.Username, nil
-	}
-	var onlineStore models.OnlineStoreSetting
-	if err := q.FindSetting(ctx, nil, branchID, models.SettingOnlineStore, &onlineStore); err != nil {
-		return "", err
-	}
-	if subdomain := deref(onlineStore.Subdomain); subdomain != "" {
-		return baseURL + "/shop/" + subdomain, nil
-	}
-	return baseURL + "/s/" + branchID.String(), nil
 }

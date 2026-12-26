@@ -29,7 +29,7 @@ import (
 var paramRe = regexp.MustCompile(`\{[a-z_]+\}|:[a-z_]+`)
 
 // endpoints that answer with a file instead of JSON
-var fileRe = regexp.MustCompile(`(/(export|pdf|qr-code|qr-codes|barcodes|labels|import-template|print|invoice|menu-book|delivery-note)|^/sales/[0-9a-f-]+/receipt)$`)
+var fileRe = regexp.MustCompile(`(/(export|pdf|qr-codes|barcodes|labels|import-template|print|delivery-note)|^/sales/[0-9a-f-]+/receipt)$`)
 
 func normalize(route string) string { return paramRe.ReplaceAllString(route, "{}") }
 
@@ -60,7 +60,7 @@ func TestRoutesCoverContract(t *testing.T) {
 	if err = sc.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if n < 300 {
+	if n < 250 {
 		t.Fatalf("contract looks truncated: %d endpoints", n)
 	}
 }
@@ -208,7 +208,7 @@ func (h *harness) resolveParams(path string, query string) (string, bool) {
 		return "", false
 	}
 	listPath := base
-	if base == "/billing/invoices" || strings.HasPrefix(base, "/reports/") || base == "/staff-attendances" {
+	if strings.HasPrefix(base, "/reports/") || base == "/staff-attendances" {
 		listPath += "?" + query
 	}
 	if base == "/notifications" {
@@ -288,7 +288,7 @@ func TestIntegrationEveryGET(t *testing.T) {
 	if len(skipped) > 0 {
 		t.Errorf("endpoints not exercised (seed has no matching row): %v", skipped)
 	}
-	if tested < 190 {
+	if tested < 150 {
 		t.Errorf("only %d GET endpoints tested", tested)
 	}
 }
@@ -296,7 +296,7 @@ func TestIntegrationEveryGET(t *testing.T) {
 func TestIntegrationRoundTrips(t *testing.T) {
 	h := setup(t)
 	// every settings page: read, write back unchanged
-	for _, key := range []string{"points", "store", "online-store", "link-page", "qr-order", "default-tax", "service-charge", "rounding", "receipt", "display", "catalog"} {
+	for _, key := range []string{"points", "store", "default-tax", "service-charge", "rounding", "receipt", "display"} {
 		got := h.json("GET", "/settings/"+key, nil, 200)
 		if got == nil {
 			continue
@@ -307,17 +307,14 @@ func TestIntegrationRoundTrips(t *testing.T) {
 
 	// every editable resource: GET one row and PUT it back unchanged
 	for _, base := range []string{"/products", "/categories", "/customers", "/customer-types", "/suppliers", "/discounts", "/taxes", "/fees", "/cash-drawers",
-		"/promotions", "/commissions", "/purchases", "/finance-entries", "/branches", "/staff", "/payment-methods", "/catalog/payment-accounts", "/ppob/prices/prepaid", "/ppob/prices/postpaid"} {
+		"/promotions", "/commissions", "/purchases", "/finance-entries", "/branches", "/staff", "/payment-methods"} {
 		row := first(h.json("GET", base, nil, 200))
 		if row == nil {
 			t.Errorf("%s: no rows to round-trip", base)
 			continue
 		}
 		id := fmt.Sprint(row["id"])
-		full := map[string]any{"data": row}
-		if !strings.HasPrefix(base, "/ppob/prices") { // PPOB prices have no single-item GET
-			full = h.json("GET", base+"/"+id, nil, 200)
-		}
+		full := h.json("GET", base+"/"+id, nil, 200)
 		h.json("PUT", base+"/"+id, full["data"], 200)
 	}
 }
@@ -384,23 +381,6 @@ func TestIntegrationWorkflows(t *testing.T) {
 		t.Errorf("receiving branch stock: %v", r)
 	}
 	h.branch = ""
-
-	// billing: voucher, coin purchase of storage, plugin trial
-	h.json("POST", "/billing/vouchers/redeem", map[string]any{"code": "WELCOME50K"}, 200)
-	h.json("POST", "/billing/vouchers/redeem", map[string]any{"code": "WELCOME50K"}, 422)
-	h.json("POST", "/settings/storage/purchases", map[string]any{"package": "1gb_monthly", "payment_method": "coin"}, 200)
-	h.json("POST", "/plugins/food_menu/trial", nil, 200)
-	inv := h.json("POST", "/billing/coin-top-ups", map[string]any{"amount": 50000, "payment_method": "qris"}, 200)
-	if inv["data"].(map[string]any)["status"] != "pending" {
-		t.Errorf("top-up should be pending: %v", inv)
-	}
-
-	// online order status flow and an invalid jump
-	o := first(h.json("GET", "/catalog/orders?status=unpaid", nil, 200))
-	if o != nil {
-		h.json("PATCH", fmt.Sprintf("/catalog/orders/%v/status", o["id"]), map[string]any{"status": "completed"}, 409)
-		h.json("PATCH", fmt.Sprintf("/catalog/orders/%v/status", o["id"]), map[string]any{"status": "processing"}, 200)
-	}
 
 	// uploads
 	var buf bytes.Buffer
@@ -843,7 +823,7 @@ func TestIntegrationSalesAndPurchases(t *testing.T) {
 	num := func(m map[string]any, key string) float64 { f, _ := m[key].(float64); return f }
 	stock := func(id string) float64 { return num(data(h.json("GET", "/products/"+id, nil, 200)), "stock") }
 
-	p := data(h.json("POST", "/products", map[string]any{"name": "Trade probe", "selling_price": 10000, "purchase_price": 4000, "stock": 10, "show_in_online_store": true}, 201))
+	p := data(h.json("POST", "/products", map[string]any{"name": "Trade probe", "selling_price": 10000, "purchase_price": 4000, "stock": 10}, 201))
 	pid := p["id"].(string)
 	supplier := data(h.json("POST", "/suppliers", map[string]any{"name": "Trade probe supplier"}, 201))["id"]
 	customer := data(h.json("POST", "/customers", map[string]any{"name": "Trade probe customer"}, 201))["id"]
@@ -948,27 +928,6 @@ func TestIntegrationSalesAndPurchases(t *testing.T) {
 	}
 	h.json("POST", "/shifts/"+shift["id"].(string)+"/close", map[string]any{"actual_cash": 1}, 409)
 	h.json("DELETE", "/sales/"+in["id"].(string), nil, 204)
-
-	// online orders take stock while they are being processed
-	order := data(h.json("POST", "/catalog/orders", map[string]any{"customer_name": "Probe buyer", "shipping_fee": 5000, "items": item(2)}, 201))
-	orderID := order["id"].(string)
-	if order["status"] != "unpaid" || num(order, "grand_total") != 25000 || !strings.HasPrefix(order["order_number"].(string), "ORD/") {
-		t.Fatalf("order: %v", order)
-	}
-	h.json("POST", "/catalog/orders", map[string]any{"items": item(1)}, 422)
-	h.json("PATCH", "/catalog/orders/"+orderID+"/status", map[string]any{"status": "delivered"}, 409)
-	h.json("PATCH", "/catalog/orders/"+orderID+"/status", map[string]any{"status": "processing"}, 200)
-	if stock(pid) != 9 {
-		t.Errorf("stock while the order is processed: %v", stock(pid))
-	}
-	h.json("PATCH", "/catalog/orders/"+orderID+"/status", map[string]any{"status": "cancelled"}, 422)
-	done := data(h.json("PATCH", "/catalog/orders/"+orderID+"/status", map[string]any{"status": "cancelled", "reason": "probe"}, 200))
-	if done["status"] != "cancelled" || done["status_reason"] != "probe" || stock(pid) != 11 {
-		t.Errorf("cancelled order: %v, stock %v", done["status"], stock(pid))
-	}
-	account := data(h.json("POST", "/catalog/payment-accounts", map[string]any{"type": "bank", "provider": "BCA", "account_name": "Probe", "account_number": "123"}, 201))
-	h.json("POST", "/catalog/payment-accounts", map[string]any{"type": "qris", "provider": "QRIS", "account_name": "Probe"}, 422)
-	h.json("DELETE", "/catalog/payment-accounts/"+account["id"].(string), nil, 204)
 
 	// reports: summaries, totals rows and details
 	daily := data(h.json("GET", "/reports/daily-sales?start_date="+today+"&end_date="+today, nil, 200))
