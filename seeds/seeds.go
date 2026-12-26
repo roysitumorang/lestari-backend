@@ -95,6 +95,9 @@ type Deps struct {
 	Cfg          config.Config
 	Auth         *middlewares.Service
 	LoginService services.AuthService
+	// for Products
+	CategoryService services.CategoryService
+	ProductService  services.ProductService
 }
 
 // Demo creates (or recreates) the demo store.

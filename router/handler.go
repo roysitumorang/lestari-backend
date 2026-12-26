@@ -268,7 +268,7 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool, kafka *config.
 
 // SeedDeps is what the demo seeder needs from the application.
 func (q *Service) SeedDeps() seeds.Deps {
-	return seeds.Deps{DB: q.DbWrite, Cfg: q.Config, Auth: q.AuthService, LoginService: q.LoginService}
+	return seeds.Deps{DB: q.DbWrite, Cfg: q.Config, Auth: q.AuthService, LoginService: q.LoginService, CategoryService: q.CategoryService, ProductService: q.ProductService}
 }
 
 // Close releases the database pools.

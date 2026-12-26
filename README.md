@@ -64,8 +64,15 @@ lestari migration status  # list the migrations, and whether each one ran
 lestari migration new NAME  # create an empty migration file; NAME says what it does
 lestari version         # version, commit and build time
 lestari seed      # (re)create the demo store with sample data
+lestari seed products --email OWNER FILE  # add the products of an .xlsx or .csv file
 lestari routes    # list every endpoint
 ```
+
+`seed products` takes the columns of the product import template, and `category`: a name, which is created when the store doesn't
+have it. Every product gets a new barcode of the shop, also when the file has one, and a SKU when it has none. It saves the whole file or nothing, and skips names that the store already
+has, so it can run again. `OWNER` is the email of the store's owner. In Docker:
+`docker compose run --rm -v "$PWD/products.xlsx:/tmp/products.xlsx:ro" api seed products --email OWNER /tmp/products.xlsx`.
+Keep such files out of the repository: they hold cost prices (`*.xlsx` in this folder is git-ignored).
 
 ### Configuration (environment)
 

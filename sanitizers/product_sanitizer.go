@@ -58,9 +58,9 @@ func ValidateProductRow(row map[string]any, create bool) (*models.ProductRequest
 	if create {
 		response.ParentID = b.id(v, response, "parent_id")
 	}
-	response.VariantName = b.text(v, response, "variant_name")
+	response.VariantName = productName(b.text(v, response, "variant_name"))
 	response.ImageURL = b.text(v, response, "image_url")
-	response.Name = b.text(v, response, "name")
+	response.Name = productName(b.text(v, response, "name"))
 	response.ItemType = b.text(v, response, "item_type", "product", "service")
 	response.SKU = b.text(v, response, "sku")
 	response.Barcode = b.text(v, response, "barcode")
@@ -137,6 +137,14 @@ func ValidateProductRow(row map[string]any, create bool) (*models.ProductRequest
 	return response, v.Err()
 }
 
+// productName writes the name of a product or variant the same way whoever types it.
+func productName(name *string) *string {
+	if name == nil {
+		return nil
+	}
+	return new(helper.NormalizeProductName(*name))
+}
+
 // productVariants reads the variants of a parent (also JSON text, from a spreadsheet). nil means "not sent".
 func (b body) productVariants(v *helper.Validation, n nuller) []*models.ProductVariantRequest {
 	raw := b.document(v, n, "variants")
@@ -153,7 +161,7 @@ func (b body) productVariants(v *helper.Validation, n nuller) []*models.ProductV
 		row, errs := body(item), &helper.Validation{}
 		variant := &models.ProductVariantRequest{}
 		variant.ID = row.id(errs, variant, "id")
-		variant.Name = row.text(errs, variant, "name")
+		variant.Name = productName(row.text(errs, variant, "name"))
 		variant.SKU = row.text(errs, variant, "sku")
 		variant.Barcode = row.text(errs, variant, "barcode")
 		variant.SellingPrice = row.number(errs, variant, "selling_price", new(float64(0)), nil)

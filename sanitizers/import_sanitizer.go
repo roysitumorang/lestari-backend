@@ -25,6 +25,11 @@ func ImportRows(c fiber.Ctx) ([]map[string]any, error) {
 	if err != nil {
 		return nil, helper.Invalid("file", err.Error())
 	}
+	return TableRows(head, rows), nil
+}
+
+// TableRows names the cells of a table after its header.
+func TableRows(head []string, rows [][]string) []map[string]any {
 	response := make([]map[string]any, 0, len(rows))
 	for _, rec := range rows {
 		m := map[string]any{}
@@ -41,7 +46,7 @@ func ImportRows(c fiber.Ctx) ([]map[string]any, error) {
 			response = append(response, m)
 		}
 	}
-	return response, nil
+	return response
 }
 
 // ImportMode is "create" (default) or "update" (match rows by their key column).
