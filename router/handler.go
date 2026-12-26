@@ -24,10 +24,10 @@ import (
 
 // Service is the composition root: everything a controller can ask for.
 type Service struct {
-	Config    config.Config
-	DbRead    *pgxpool.Pool
-	DbWrite   *pgxpool.Pool
-	Migration *migrations.Migration
+	Config   config.Config
+	DbRead   *pgxpool.Pool
+	DbWrite  *pgxpool.Pool
+	Migrator *migrations.Migrator
 	// AuthService issues and checks the access tokens; LoginService signs users in and registers stores.
 	AuthService          *middlewares.Service
 	Uploader             *controllers.Uploader
@@ -156,7 +156,7 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 		Config:               cfg,
 		DbRead:               dbRead,
 		DbWrite:              dbWrite,
-		Migration:            migrations.NewMigration(dbWrite),
+		Migrator:             migrations.NewMigrator(dbWrite),
 		AuthService:          authService,
 		Uploader:             controllers.NewUploader(cfg, uploadService),
 		TaxService:           taxService,

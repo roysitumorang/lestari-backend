@@ -48,7 +48,8 @@ curl http://localhost:8080/api/v1/auth/register -H 'Content-Type: application/js
 ```
 lestari run             # run pending migrations, then serve HTTP (alias: serve)
 lestari migration run   # apply migrations and exit
-lestari migration new   # create an empty migration file
+lestari migration status  # list the migrations, and whether each one ran
+lestari migration new NAME  # create an empty migration file; NAME says what it does
 lestari version         # version, commit and build time
 lestari seed      # (re)create the demo store with sample data
 lestari routes    # list every endpoint
@@ -77,10 +78,33 @@ lestari routes    # list every endpoint
 | `TRUSTED_PROXIES` | `loopback` | reverse proxies whose `PROXY_HEADER` is believed for the client IP (activity logs, access log): comma-separated IPs/CIDRs and the keywords `loopback`, `private`, `linklocal`, `unix`; `none` = always use the TCP peer. nginx on the same machine needs the default; the API in Docker behind host nginx needs `private` (or the bridge subnet) |
 | `PROXY_HEADER` | `X-Forwarded-For` | or `X-Real-IP`. A forwarded chain is walked right to left past trusted proxies, so clients cannot spoof their address |
 
+## Migrations
+
+| Command | Does |
+|---|---|
+| `make migration name=add_language_to_users` | creates `migrations/<version>_add_language_to_users.go`, an empty migration. It needs a name that says what the migration does |
+| `make migration-status` | lists the migrations: `up` ran, `down` didn't, and `(no file)` ran but isn't in this version of the code |
+| `lestari migration run` | only migrates, without starting the server |
+
+The version is the time the file was created, in nanoseconds since 1970, and never changes afterwards. The server runs every
+missing migration when it starts, in version order, also one that is older than the last one that ran. They share one
+transaction, and servers that start together wait for each other.
+
+Every table has its own migration, which creates it with its indexes and first rows; the view `product_details` has one too.
+Tables come after the ones they refer to. Once a shop uses a version, its migrations never change: a new one changes the
+table instead, and only that table. `Up` makes the change and `Down` undoes it. `Down` runs when `Up` fails; PostgreSQL rolls
+everything back by itself, and logs an extra error because it refuses `Down` in a failed transaction.
+
+The table `migrations` keeps the version, the description and the time of each one that ran. To change a description, rename
+the file with it; a test compares the two.
+
+**Databases of version 1.0.0 cannot be upgraded.** The server refuses to start with one and changes nothing in it. Create a
+new, empty database; in Docker that means a new `pgdata` volume.
+
 ## Project layout
 
 ```
-main.go                 entry point: version / run / migration new|run / seed / routes (urfave/cli)
+main.go                 entry point: version / run / migration new|run|status / seed / routes (urfave/cli)
 config/                 environment, build info (ldflags), database pools
 router/handler.go       composition root: pools → repositories → services (Service)
 router/http.go          Fiber app, middleware chain, controllers mounted per resource (+ integration tests)
@@ -90,7 +114,7 @@ services/               business rules (interface + implementation), given the t
 repositories/           SQL per entity (interface + implementation), read and write pools, BeginTx
 models/                 entities, request bodies, filters with With…() builders, errors
 middlewares/            JWT, refresh tokens, bcrypt, TOTP, auth middleware
-migrations/             schema as Go functions registered by version, applied in one transaction
+migrations/             one Go file per table, applied in one transaction (see Migrations)
 helper/                 response envelope, errors, principal, language, logging (Log / Capture)
 i18n/                   English / Bahasa Indonesia: Lang.T(), Accept-Language parsing, dictionary (id.go)
 export/                 XLSX, CSV, PDF writer (text, tables, Code 128, QR)
@@ -139,8 +163,7 @@ tr := httpx.Lang(c).T                                                         //
 d.Text(40, 790, 16, true, tr("DELIVERY NOTE"))
 ```
 
-Notifications and activity logs are stored untranslated with their placeholder values (`params`, migration
-`0003_i18n`) and translated when listed, so each reader sees their own language. The dictionary is
+Notifications and activity logs are stored untranslated with their placeholder values (`params`) and translated when listed, so each reader sees their own language. The dictionary is
 `i18n/id.go`; `go test ./i18n` fails when a message has no translation, when placeholders differ,
 or when a message is built with `+` / `fmt.Sprintf` instead of a template. Terminology follows lestari-client
 `js/i18n/id.js`.

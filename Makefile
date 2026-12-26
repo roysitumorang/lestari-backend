@@ -8,7 +8,7 @@ LDFLAGS=-X $(MODULE)/config.AppName=$(PROJECTNAME) \
 	-X $(MODULE)/config.Build=$(shell date +%FT%T%:z)
 TEST_DATABASE_URL ?= postgres://postgres:postgres@localhost:5432/lestari_test?sslmode=disable
 
-.PHONY: all format build release run stop migrate seed routes doc test test-integration lint upgrade-dependencies profile docker
+.PHONY: all format build release run stop migrate migration migration-status seed routes doc test test-integration lint upgrade-dependencies profile docker
 
 format:
 	@find . -name "*.go" -not -path "./.git/*" | xargs gofmt -s -d -w
@@ -29,6 +29,16 @@ stop:
 
 migrate: build
 	@$(GOBASE)/$(PROJECTNAME) migration run
+
+# make migration name=add_language_to_users
+# creates an empty migration; the name says what it does
+export name
+migration:
+	@go run . migration new "$$name"
+
+# lists the migrations, and whether each one ran
+migration-status:
+	@go run . migration status
 
 seed: build
 	@$(GOBASE)/$(PROJECTNAME) seed

@@ -6,7 +6,7 @@ Notable changes to this project. Versions follow [Semantic Versioning](https://s
 
 Lestari becomes a point of sale for one shop, run by an owner and cashiers, with a cashier app that works offline.
 
-**Back up the database before upgrading.** Two migrations delete the data of the removed features for good. Settle open customer and supplier debts first: afterwards every sale and purchase counts as paid in full.
+**A database of 1.0.0 cannot be upgraded.** Create a new, empty one. The server refuses to start with an old database and changes nothing in it.
 
 ### Added
 
@@ -18,18 +18,19 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 
 ### Changed
 
-- **Expected cash** now subtracts cash refunds and expenses, so a correct count no longer looks short. `POST /shifts/{id}/close` no longer takes `cash_in` and `cash_out`; what old shifts had is kept in their reason
+- **Migrations:** one file per table, named after what it does, with `Up` and `Down`. `lestari migration status` lists them, and `migration new` needs a name
+- **Expected cash** now subtracts cash refunds and expenses, so a correct count no longer looks short. `POST /shifts/{id}/close` no longer takes `cash_in` and `cash_out`
 - Sales and refunds are refused for a shift that is closed or of another branch
 - **Sign-up is closed by default.** It was open to anyone who could reach the server
-- **Two roles, checked by the server.** Cashiers reach only selling, returns, shifts, sync and their own account, and never see cost prices or profit. Access rights were stored before but not checked. Administrators and managers become cashiers, so give the owner account to whoever manages the shop
-- Products, categories, taxes and discounts are shared by the whole store. Copies of a product in several branches become one product, with the price and stock each branch had
+- **Two roles, checked by the server.** Cashiers reach only selling, returns, shifts, sync and their own account, and never see cost prices or profit. Access rights were stored before but not checked. There are no administrators and managers any more
+- Products, categories, taxes and discounts are shared by the whole store.
 - `GET /branch-products` has its own `id` plus `product_id`; a branch no longer has a login of its own
 - A customer can no longer return more of an item than is left of the sale after earlier returns
 - A service charge or rounding that was switched on but inactive without its plugin now applies to new sales
 
 ### Removed
 
-- **Customers and suppliers**, customer types, points, credit sales and purchases, payables and receivables. Their names are kept in the notes of the sales and purchases
+- **Customers and suppliers**, customer types, points, credit sales and purchases, payables and receivables.
 - **Promotions, commissions, staff attendance, support access** and access rights
 - **Reports:** visitors, points, promotions, fees on purchases and MDR fees. The MDR still counts in profit and loss
 - **Growth extras:** reward missions, referral program, business loans and integrations

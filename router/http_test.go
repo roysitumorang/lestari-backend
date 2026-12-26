@@ -179,7 +179,7 @@ func setup(t *testing.T) *harness {
 	}
 	t.Cleanup(pool.Close)
 	q := NewService(cfg, pool, pool)
-	if err := q.Migration.Migrate(ctx); err != nil {
+	if err := q.Migrator.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
 	app, a := q.NewApp(slog.New(slog.NewTextHandler(io.Discard, nil))), q.SeedDeps()

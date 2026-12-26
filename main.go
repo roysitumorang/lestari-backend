@@ -22,11 +22,14 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"sort"
+	"strings"
 	"syscall"
+	"text/tabwriter"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -34,6 +37,7 @@ import (
 
 	"github.com/roysitumorang/lestari-backend/config"
 	"github.com/roysitumorang/lestari-backend/helper"
+	"github.com/roysitumorang/lestari-backend/migrations"
 	"github.com/roysitumorang/lestari-backend/router"
 	"github.com/roysitumorang/lestari-backend/seeds"
 )
@@ -59,7 +63,7 @@ func run() error {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 			return nil, err
 		}
-		if err = service.Migration.Migrate(ctx); err != nil {
+		if err = service.Migrator.Migrate(ctx); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMigrate")
 			service.Close()
 			return nil, err
@@ -96,29 +100,43 @@ func run() error {
 				},
 			}, {
 				Name:      "migration",
-				Usage:     "migration new|run",
-				ArgsUsage: "new | run",
+				Usage:     "migration new NAME|run|status",
+				ArgsUsage: "new NAME | run | status",
 				Action: func(ctx context.Context, cmd *cli.Command) error {
-					now := time.Now()
 					switch cmd.Args().First() {
 					case "new":
-						path, err := router.NewService(config.Load(), nil, nil).Migration.CreateMigrationFile()
+						// needs no .env and no database
+						path, err := migrations.CreateMigrationFile(strings.Join(cmd.Args().Tail(), " "))
 						if err != nil {
-							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCreateMigrationFile")
 							return err
 						}
-						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("created %s", path), ctxt, "")
+						_, _ = os.Stdout.WriteString(path + "\n")
+						return nil
 					case "run":
+						now := time.Now()
 						service, err := connect(ctx)
 						if err != nil {
 							return err
 						}
 						defer service.Close()
 						helper.Log(ctx, slog.LevelInfo, helper.Sprintf("migrations are up to date (%s)", time.Since(now)), ctxt, "")
+						return nil
+					case "status":
+						service, err := router.MakeHandler(ctx, config.Load())
+						if err != nil {
+							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
+							return err
+						}
+						defer service.Close()
+						statuses, err := service.Migrator.FindStatuses(ctx)
+						if err != nil {
+							helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrFindStatuses")
+							return err
+						}
+						return printMigrations(statuses)
 					default:
-						return errors.New("requires a parameter: new | run")
+						return errors.New("requires a parameter: new NAME | run | status")
 					}
-					return nil
 				},
 			}, {
 				Name:  "seed",
@@ -158,4 +176,23 @@ func run() error {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRun")
 	}
 	return err
+}
+
+// printMigrations shows when each migration was created, in the time zone of APP_TIMEZONE.
+func printMigrations(statuses []migrations.Status) error {
+	table := tabwriter.NewWriter(os.Stdout, 0, 0, 3, ' ', 0)
+	_, _ = fmt.Fprintln(table, "status\tversion\tcreated\tdescription")
+	for _, status := range statuses {
+		state := "down"
+		if status.IsUp {
+			state = "up"
+		}
+		description := status.Description
+		if !status.HasFile {
+			description += " (no file)"
+		}
+		created := time.Unix(0, status.Version).In(helper.Location).Format("2006-01-02 15:04")
+		_, _ = fmt.Fprintf(table, "%s\t%d\t%s\t%s\n", state, status.Version, created, description)
+	}
+	return table.Flush()
 }
