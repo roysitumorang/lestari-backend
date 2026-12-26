@@ -74,7 +74,7 @@ func (q *returnController) index(c fiber.Ctx, ctxt, kind string) error {
 }
 
 // returnExportColumns are the columns of the export of a kind: number names the receipt or purchase number.
-func returnExportColumns(document, number, party string) []export.Column {
+func returnExportColumns(document, number string) []export.Column {
 	return []export.Column{
 		{Key: "id", Label: "id"},
 		{Key: "return_number", Label: "return_number"},
@@ -86,7 +86,6 @@ func returnExportColumns(document, number, party string) []export.Column {
 		{Key: "item_count", Label: "item_count", Format: "number"},
 		{Key: document + "_id", Label: document + "_id"},
 		{Key: number, Label: number},
-		{Key: party + ".name", Label: party + "_name"},
 	}
 }
 
@@ -124,7 +123,7 @@ func (q *returnController) create(c fiber.Ctx, ctxt, kind, what string) error {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
 		return err
 	}
-	request, err := sanitizers.ValidateReturn(c, kind)
+	request, err := sanitizers.ValidateReturn(c)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateReturn")
 		return err
@@ -181,7 +180,7 @@ func (q *returnController) V1SalesReturns(c fiber.Ctx) error {
 //	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/sales-returns/export [get]
 func (q *returnController) V1SalesReturnsExport(c fiber.Ctx) error {
-	return q.export(c, "ReturnController-V1SalesReturnsExport", models.ReturnKindSale, "sales-returns", "Sales returns", returnExportColumns("sale", "receipt_number", "customer"))
+	return q.export(c, "ReturnController-V1SalesReturnsExport", models.ReturnKindSale, "sales-returns", "Sales returns", returnExportColumns("sale", "receipt_number"))
 }
 
 // V1SalesReturn godoc
@@ -216,7 +215,7 @@ func (q *returnController) V1CreateSalesReturn(c fiber.Ctx) error {
 // V1PurchaseReturns godoc
 //
 //	@Summary		List purchase returns
-//	@Description	Goods returned to suppliers, newest first.
+//	@Description	Goods sent back from purchases, newest first.
 //	@Tags			Purchases
 //	@Param			q			query		string	false	"search in return number, purchase number"
 //	@Param			start_date	query		string	false	"returns on or after this date (YYYY-MM-DD)"
@@ -246,7 +245,7 @@ func (q *returnController) V1PurchaseReturns(c fiber.Ctx) error {
 //	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/purchase-returns/export [get]
 func (q *returnController) V1PurchaseReturnsExport(c fiber.Ctx) error {
-	return q.export(c, "ReturnController-V1PurchaseReturnsExport", models.ReturnKindPurchase, "purchase-returns", "Purchase returns", returnExportColumns("purchase", "purchase_number", "supplier"))
+	return q.export(c, "ReturnController-V1PurchaseReturnsExport", models.ReturnKindPurchase, "purchase-returns", "Purchase returns", returnExportColumns("purchase", "purchase_number"))
 }
 
 // V1PurchaseReturn godoc
@@ -265,7 +264,7 @@ func (q *returnController) V1PurchaseReturn(c fiber.Ctx) error {
 // V1CreatePurchaseReturn godoc
 //
 //	@Summary		Return items of a purchase
-//	@Description	Every item must be on the purchase, for no more than what was bought and not yet returned; its stock goes out and the refund is worked out from what was paid for it. With refund_method reduce_payable the payable of the purchase is lowered. The number (RB/YYYYMMDD/NNNN) is generated.
+//	@Description	Every item must be on the purchase, for no more than what was bought and not yet returned; its stock goes out and the refund is worked out from what was paid for it. The number (RB/YYYYMMDD/NNNN) is generated.
 //	@Tags			Purchases
 //	@Param			id		path		string					true	"purchase id (UUID)"
 //	@Param			request	body		models.ReturnRequest	true	"items to return"

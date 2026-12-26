@@ -2,7 +2,6 @@
 package sanitizers
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -152,21 +151,6 @@ func (b body) id(v *helper.Validation, n nuller, key string) *uuid.UUID {
 	return &id
 }
 
-// clock reads HH:mm (seconds are dropped).
-func (b body) clock(v *helper.Validation, n nuller, key string) *string {
-	raw := b.value(n, key)
-	if raw == nil {
-		return nil
-	}
-	if s, ok := raw.(string); ok && len(s) >= 5 {
-		if _, err := time.Parse("15:04", s[:5]); err == nil {
-			return new(s[:5])
-		}
-	}
-	v.Add(key, "Use the format HH:mm.")
-	return nil
-}
-
 // list reads a JSON array, or comma-separated text from a spreadsheet; ok is false when the attribute has no
 // value.
 func (b body) list(n nuller, key string) (items []any, ok, valid bool) {
@@ -184,28 +168,6 @@ func (b body) list(n nuller, key string) (items []any, ok, valid bool) {
 		return items, true, true
 	}
 	return nil, true, false
-}
-
-// texts reads a list of strings; enum limits the allowed values. nil means "not sent".
-func (b body) texts(v *helper.Validation, n nuller, key string, enum ...string) []string {
-	items, ok, valid := b.list(n, key)
-	if !valid {
-		v.Add(key, "Must be a list.")
-		return nil
-	}
-	if !ok {
-		return nil
-	}
-	response := make([]string, 0, len(items))
-	for _, item := range items {
-		s := fmt.Sprint(item)
-		if len(enum) > 0 && !slices.Contains(enum, s) {
-			v.Add(key, "Values must be from: {values}.", "values", strings.Join(enum, ", "))
-			return nil
-		}
-		response = append(response, s)
-	}
-	return response
 }
 
 // idList reads a list of UUIDs. nil means "not sent".

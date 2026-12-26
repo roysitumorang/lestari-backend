@@ -16,30 +16,16 @@ import (
 	"github.com/roysitumorang/lestari-backend/repositories"
 )
 
-// lateAfterMinutes is the grace period of a shift start.
-const lateAfterMinutes = 10
-
 type StaffService interface {
 	FindStaffs(ctx context.Context, request *models.StaffFilter) ([]*models.Staff, int64, error)
 	FindStaff(ctx context.Context, tx pgx.Tx, request *models.StaffFilter) (*models.Staff, error)
 	CreateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff) (*models.Staff, error)
-	// UpdateStaff saves a staff member; a new role can reset the access rights to the defaults of that role.
+	// UpdateStaff saves a staff member.
 	UpdateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff) (*models.Staff, error)
 	// DeleteStaffs deletes every staff member of the list or none: a missing id is ErrStaffNotFound.
 	DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, at time.Time) error
-	FindPermissions(ctx context.Context, storeID, staffID uuid.UUID) (*models.StaffPermissions, error)
-	UpdatePermissions(ctx context.Context, tx pgx.Tx, storeID, staffID uuid.UUID, permissions []string, at time.Time) error
 	// ResendInvitation sends the invitation again to a staff member who has not signed in yet.
 	ResendInvitation(ctx context.Context, storeID, staffID uuid.UUID, message func(name string) string) error
-	FindAttendances(ctx context.Context, request *models.AttendanceFilter) ([]*models.Attendance, *models.AttendanceSummary, error)
-	FindAttendance(ctx context.Context, branchID, attendanceID uuid.UUID) (*models.Attendance, error)
-	ClockIn(ctx context.Context, tx pgx.Tx, branchID, staffID uuid.UUID, request *models.ClockInRequest, at time.Time) (*models.Clocking, error)
-	ClockOut(ctx context.Context, tx pgx.Tx, branchID, staffID uuid.UUID, photoURL string, at time.Time) (*models.Clocking, error)
-	FindHelpAccesses(ctx context.Context, request *models.HelpAccessFilter) ([]*models.HelpAccess, int64, error)
-	FindHelpAccess(ctx context.Context, tx pgx.Tx, request *models.HelpAccessFilter) (*models.HelpAccess, error)
-	CreateHelpAccess(ctx context.Context, tx pgx.Tx, request *models.HelpAccess) (*models.HelpAccess, error)
-	RevokeHelpAccess(ctx context.Context, tx pgx.Tx, storeID, helpAccessID uuid.UUID, at time.Time) (*models.HelpAccess, error)
-	FindAccountOptions(ctx context.Context, storeID uuid.UUID) ([]*models.AccountOption, error)
 }
 
 type staffService struct {
@@ -138,13 +124,6 @@ func (q *staffService) UpdateStaff(ctx context.Context, tx pgx.Tx, request *mode
 		}
 		return nil, staffError(err)
 	}
-	if request.RoleChanged {
-		// a staff member without access rights gets those of the role; with reset_permissions everyone does
-		if err = q.staffRepository.UpdatePermissions(ctx, tx, request.StoreID, request.ID, models.DefaultPermissions[request.Role], !request.ResetPermissions, request.UpdatedAt); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePermissions")
-			return nil, err
-		}
-	}
 	return response, nil
 }
 
@@ -161,38 +140,6 @@ func (q *staffService) DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid
 	return nil
 }
 
-func (q *staffService) FindPermissions(ctx context.Context, storeID, staffID uuid.UUID) (*models.StaffPermissions, error) {
-	ctxt := "StaffService-FindPermissions"
-	permissions, err := q.staffRepository.FindPermissions(ctx, nil, storeID, staffID)
-	if err != nil {
-		if !errors.Is(err, models.ErrStaffNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPermissions")
-		}
-		return nil, err
-	}
-	response := &models.StaffPermissions{Permissions: permissions, Available: make([]models.PermissionOption, len(models.Permissions))}
-	for i, permission := range models.Permissions {
-		response.Available[i] = models.PermissionOption{Value: permission, Label: strings.ReplaceAll(permission, "_", " ")}
-	}
-	return response, nil
-}
-
-func (q *staffService) UpdatePermissions(ctx context.Context, tx pgx.Tx, storeID, staffID uuid.UUID, permissions []string, at time.Time) error {
-	ctxt := "StaffService-UpdatePermissions"
-	// the lookup tells an unknown staff member from one whose access rights stay as they are
-	if _, err := q.staffRepository.FindPermissions(ctx, tx, storeID, staffID); err != nil {
-		if !errors.Is(err, models.ErrStaffNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPermissions")
-		}
-		return err
-	}
-	err := q.staffRepository.UpdatePermissions(ctx, tx, storeID, staffID, permissions, false, at)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePermissions")
-	}
-	return err
-}
-
 func (q *staffService) ResendInvitation(ctx context.Context, storeID, staffID uuid.UUID, message func(name string) string) error {
 	ctxt := "StaffService-ResendInvitation"
 	staff, err := q.FindStaff(ctx, nil, models.NewStaffFilter().WithStoreIDs(storeID).WithStaffIDs(staffID))
@@ -206,109 +153,4 @@ func (q *staffService) ResendInvitation(ctx context.Context, storeID, staffID uu
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
 	}
 	return err
-}
-
-func (q *staffService) FindAttendances(ctx context.Context, request *models.AttendanceFilter) ([]*models.Attendance, *models.AttendanceSummary, error) {
-	ctxt := "StaffService-FindAttendances"
-	response, summary, err := q.staffRepository.FindAttendances(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindAttendances")
-	}
-	return response, summary, err
-}
-
-func (q *staffService) FindAttendance(ctx context.Context, branchID, attendanceID uuid.UUID) (*models.Attendance, error) {
-	ctxt := "StaffService-FindAttendance"
-	response, err := q.staffRepository.FindAttendance(ctx, branchID, attendanceID)
-	if err != nil && !errors.Is(err, models.ErrAttendanceNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindAttendance")
-	}
-	return response, err
-}
-
-func (q *staffService) ClockIn(ctx context.Context, tx pgx.Tx, branchID, staffID uuid.UUID, request *models.ClockInRequest, at time.Time) (*models.Clocking, error) {
-	ctxt := "StaffService-ClockIn"
-	local := at.In(helper.Location)
-	status := "present"
-	if shiftStart, err := time.Parse("15:04", request.ShiftStart); err == nil && local.Hour()*60+local.Minute() > shiftStart.Hour()*60+shiftStart.Minute()+lateAfterMinutes {
-		status = "late"
-	}
-	response, err := q.staffRepository.ClockIn(ctx, tx, branchID, staffID, local.Format(time.DateOnly), status, request, at)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClockIn")
-	}
-	return response, err
-}
-
-func (q *staffService) ClockOut(ctx context.Context, tx pgx.Tx, branchID, staffID uuid.UUID, photoURL string, at time.Time) (*models.Clocking, error) {
-	ctxt := "StaffService-ClockOut"
-	response, err := q.staffRepository.ClockOut(ctx, tx, branchID, staffID, photoURL, at)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClockOut")
-		return nil, err
-	}
-	if response == nil {
-		return nil, helper.Conflict("You have not clocked in.")
-	}
-	return response, nil
-}
-
-func (q *staffService) FindHelpAccesses(ctx context.Context, request *models.HelpAccessFilter) ([]*models.HelpAccess, int64, error) {
-	ctxt := "StaffService-FindHelpAccesses"
-	response, total, err := q.staffRepository.FindHelpAccesses(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindHelpAccesses")
-	}
-	return response, total, err
-}
-
-func (q *staffService) FindHelpAccess(ctx context.Context, tx pgx.Tx, request *models.HelpAccessFilter) (*models.HelpAccess, error) {
-	ctxt := "StaffService-FindHelpAccess"
-	response, err := q.staffRepository.FindHelpAccess(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrHelpAccessNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindHelpAccess")
-	}
-	return response, err
-}
-
-func (q *staffService) CreateHelpAccess(ctx context.Context, tx pgx.Tx, request *models.HelpAccess) (*models.HelpAccess, error) {
-	ctxt := "StaffService-CreateHelpAccess"
-	exists, err := q.staffRepository.AccountExists(ctx, tx, request.StoreID, request.AccountID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAccountExists")
-		return nil, err
-	}
-	if !exists {
-		return nil, helper.Invalid("account_id", "Not found.")
-	}
-	request.Status = models.HelpAccessStatusActive
-	request.ExpiresAt = request.CreatedAt.Add(time.Duration(request.DurationHours) * time.Hour)
-	helpAccessID, err := q.staffRepository.CreateHelpAccess(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateHelpAccess")
-		return nil, err
-	}
-	return q.FindHelpAccess(ctx, tx, &models.HelpAccessFilter{StoreID: request.StoreID, HelpAccessIDs: []uuid.UUID{helpAccessID}, At: request.CreatedAt})
-}
-
-func (q *staffService) RevokeHelpAccess(ctx context.Context, tx pgx.Tx, storeID, helpAccessID uuid.UUID, at time.Time) (*models.HelpAccess, error) {
-	ctxt := "StaffService-RevokeHelpAccess"
-	revoked, err := q.staffRepository.RevokeHelpAccess(ctx, tx, storeID, helpAccessID, at)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRevokeHelpAccess")
-		return nil, err
-	}
-	if !revoked {
-		return nil, helper.Conflict("This access is no longer active.")
-	}
-	return q.FindHelpAccess(ctx, tx, &models.HelpAccessFilter{StoreID: storeID, HelpAccessIDs: []uuid.UUID{helpAccessID}, At: at})
-}
-
-func (q *staffService) FindAccountOptions(ctx context.Context, storeID uuid.UUID) ([]*models.AccountOption, error) {
-	ctxt := "StaffService-FindAccountOptions"
-	response, err := q.staffRepository.FindAccountOptions(ctx, storeID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindAccountOptions")
-	}
-	return response, err
 }

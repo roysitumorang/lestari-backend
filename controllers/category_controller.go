@@ -58,7 +58,7 @@ func categoryError(err error) error {
 // V1Index godoc
 //
 //	@Summary		List categories
-//	@Description	Categories of the active branch.
+//	@Description	Categories of the store.
 //	@Tags			Categories
 //	@Param			q			query		string	false	"search in name"
 //	@Param			sort		query		string	false	"sort field"		Enums(name, color, sort_order, product_count, description, created_at, updated_at)
@@ -72,7 +72,7 @@ func (q *categoryController) V1Index(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "CategoryController-V1Index"
 	request := sanitizers.FindCategories(c).
-		WithBranchIDs(currentBranchID(c))
+		WithStoreIDs(currentStoreID(c))
 	response, total, err := q.categoryService.FindCategories(ctx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCategories")
@@ -102,7 +102,7 @@ func (q *categoryController) V1Show(c fiber.Ctx) error {
 		ctx,
 		nil,
 		models.NewCategoryFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithCategoryIDs(categoryID),
 	)
 	if err != nil {
@@ -132,7 +132,7 @@ func (q *categoryController) V1Create(c fiber.Ctx) error {
 	}
 	now := time.Now()
 	category := request.Apply(&models.Category{
-		BranchID:  currentBranchID(c),
+		StoreID:   currentStoreID(c),
 		CreatedAt: now,
 		UpdatedAt: now,
 	})
@@ -184,7 +184,7 @@ func (q *categoryController) V1Update(c fiber.Ctx) error {
 		ctx,
 		nil,
 		models.NewCategoryFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithCategoryIDs(categoryID),
 	)
 	if err != nil {
@@ -239,7 +239,7 @@ func (q *categoryController) V1Delete(c fiber.Ctx) error {
 		ctx,
 		tx,
 		models.NewCategoryFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithCategoryIDs(categoryID),
 	); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteCategories")
@@ -282,7 +282,7 @@ func (q *categoryController) V1BulkDelete(c fiber.Ctx) error {
 		ctx,
 		tx,
 		models.NewCategoryFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithCategoryIDs(categoryIDs...),
 	); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteCategories")

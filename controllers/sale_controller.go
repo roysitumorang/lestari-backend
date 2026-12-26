@@ -23,7 +23,6 @@ type saleController struct {
 	authService     *middlewares.Service
 	saleService     services.SaleService
 	shiftService    services.ShiftService
-	customerService services.CustomerService
 	settingService  services.SettingService
 	activityService services.ActivityService
 }
@@ -32,7 +31,6 @@ func NewSaleController(
 	authService *middlewares.Service,
 	saleService services.SaleService,
 	shiftService services.ShiftService,
-	customerService services.CustomerService,
 	settingService services.SettingService,
 	activityService services.ActivityService,
 ) *saleController {
@@ -40,7 +38,6 @@ func NewSaleController(
 		authService:     authService,
 		saleService:     saleService,
 		shiftService:    shiftService,
-		customerService: customerService,
 		settingService:  settingService,
 		activityService: activityService,
 	}
@@ -90,15 +87,12 @@ const exportLimit = 50000
 //	@Summary		List sales
 //	@Description	Sales of the active branch, newest first.
 //	@Tags			Sales
-//	@Param			q				query		string	false	"search in receipt number, customer name, label"
+//	@Param			q				query		string	false	"search in receipt number, label"
 //	@Param			cashier_id		query		string	false	"only this cashier (UUID)"
-//	@Param			customer_id		query		string	false	"only this customer (UUID)"
 //	@Param			payment_method	query		string	false	"only sales paid with this method"	Enums(cash, debit, credit_card, qris, e_wallet, bank_transfer, other)
-//	@Param			payment_type	query		string	false	"only cash or only credit sales"	Enums(cash, credit)
-//	@Param			status			query		string	false	"only sales with this status"		Enums(completed, unpaid)
 //	@Param			start_date		query		string	false	"sales on or after this date (YYYY-MM-DD)"
 //	@Param			end_date		query		string	false	"sales on or before this date (YYYY-MM-DD)"
-//	@Param			sort			query		string	false	"sort field"		Enums(created_at, receipt_number, cashier_name, customer_name, payment_method, payment_type, subtotal, discount_total, tax_total, grand_total, paid_amount, profit, status, due_date)
+//	@Param			sort			query		string	false	"sort field"		Enums(created_at, receipt_number, cashier_name, payment_method, subtotal, discount_total, tax_total, grand_total, paid_amount, profit)
 //	@Param			order			query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
 //	@Param			page			query		int		false	"page, from 1"		default(1)
 //	@Param			per_page		query		int		false	"rows per page"		default(25)	maximum(1000)
@@ -115,6 +109,7 @@ func (q *saleController) V1Index(c fiber.Ctx) error {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSales")
 		return err
 	}
+	hideProfit(c, response...)
 	return helper.List(c, response, page(request.Limit, request.Page, total))
 }
 
@@ -122,9 +117,7 @@ var saleExportColumns = []export.Column{
 	{Key: "id", Label: "id"},
 	{Key: "receipt_number", Label: "receipt_number"},
 	{Key: "cashier_name", Label: "cashier_name"},
-	{Key: "customer_name", Label: "customer_name"},
 	{Key: "payment_method", Label: "payment_method"},
-	{Key: "payment_type", Label: "payment_type"},
 	{Key: "subtotal", Label: "subtotal", Format: "number"},
 	{Key: "discount_total", Label: "discount_total", Format: "number"},
 	{Key: "tax_name", Label: "tax_name"},
@@ -136,13 +129,8 @@ var saleExportColumns = []export.Column{
 	{Key: "paid_amount", Label: "paid_amount", Format: "number"},
 	{Key: "change_amount", Label: "change_amount", Format: "number"},
 	{Key: "profit", Label: "profit", Format: "number"},
-	{Key: "points_earned", Label: "points_earned", Format: "number"},
-	{Key: "points_redeemed", Label: "points_redeemed", Format: "number"},
 	{Key: "label", Label: "label"},
-	{Key: "customer_type", Label: "customer_type"},
 	{Key: "note", Label: "note"},
-	{Key: "status", Label: "status"},
-	{Key: "due_date", Label: "due_date", Format: "date"},
 	{Key: "created_at", Label: "created_at", Format: "datetime"},
 }
 
@@ -153,12 +141,9 @@ var saleExportColumns = []export.Column{
 //	@Tags			Sales
 //	@Produce		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf
 //	@Param			format			query		string	false	"file format"	Enums(xlsx, csv, pdf)	default(xlsx)
-//	@Param			q				query		string	false	"search in receipt number, customer name, label"
+//	@Param			q				query		string	false	"search in receipt number, label"
 //	@Param			cashier_id		query		string	false	"only this cashier (UUID)"
-//	@Param			customer_id		query		string	false	"only this customer (UUID)"
 //	@Param			payment_method	query		string	false	"only sales paid with this method"
-//	@Param			payment_type	query		string	false	"only cash or only credit sales"	Enums(cash, credit)
-//	@Param			status			query		string	false	"only sales with this status"		Enums(completed, unpaid)
 //	@Param			start_date		query		string	false	"sales on or after this date (YYYY-MM-DD)"
 //	@Param			end_date		query		string	false	"sales on or before this date (YYYY-MM-DD)"
 //	@Success		200				{file}		binary
@@ -180,7 +165,7 @@ func (q *saleController) V1Export(c fiber.Ctx) error {
 // V1Create godoc
 //
 //	@Summary		Record a sale
-//	@Description	Used by cashier apps. The price of every line follows the product (variant, wholesale tier, customer-type price) unless unit_price is sent; product and customer-type discounts, running promotions, redeemed points, the service charge, the tax (tax_id or the default tax of the branch), fees and rounding are applied, the stock is taken (ingredients for a recipe), points are earned and a credit sale that is not paid in full becomes a receivable.
+//	@Description	Used by cashier apps. The price of every line follows the product (variant, wholesale tier) unless unit_price is sent; the discount of the product and of the sale, the service charge, the tax (tax_id or the default tax of the branch), fees and rounding are applied and the stock is taken (ingredients for a recipe). Sales are paid in full.
 //	@Tags			Sales
 //	@Param			request	body		models.SaleRequest	true	"sale"
 //	@Success		201		{object}	helper.Response{data=models.Sale}
@@ -191,7 +176,8 @@ func (q *saleController) V1Export(c fiber.Ctx) error {
 func (q *saleController) V1Create(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "SaleController-V1Create"
-	request, at, err := sanitizers.ValidateSale(c, time.Now())
+	now := time.Now()
+	request, at, err := sanitizers.ValidateSale(c, now)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSale")
 		return err
@@ -203,6 +189,7 @@ func (q *saleController) V1Create(c fiber.Ctx) error {
 			BranchID:    currentBranchID(c),
 			Actor:       currentActor(c),
 			At:          at,
+			ReceivedAt:  now,
 		}); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateSale")
 		}
@@ -210,7 +197,18 @@ func (q *saleController) V1Create(c fiber.Ctx) error {
 	}); err != nil {
 		return err
 	}
+	hideProfit(c, response)
 	return helper.Created(c, response)
+}
+
+// hideProfit removes what a sale earned from the answers a cashier gets.
+func hideProfit(c fiber.Ctx, sales ...*models.Sale) {
+	if helper.P(c).IsOwner() {
+		return
+	}
+	for _, sale := range sales {
+		sale.Profit = nil
+	}
 }
 
 // findSale reads the sale of the path with its items and fees.
@@ -226,6 +224,7 @@ func (q *saleController) findSale(c fiber.Ctx, ctxt string) (*models.Sale, error
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSale")
 		return nil, saleError(err)
 	}
+	hideProfit(c, response)
 	return response, nil
 }
 
@@ -249,7 +248,7 @@ func (q *saleController) V1Show(c fiber.Ctx) error {
 // V1Delete godoc
 //
 //	@Summary		Delete a sale
-//	@Description	Voids the sale: the stock and the points go back and the deletion is written to the activity log. Cashiers cannot delete sales.
+//	@Description	Voids the sale: the stock goes back and the deletion is written to the activity log. Cashiers cannot delete sales.
 //	@Tags			Sales
 //	@Param			id	path	string	true	"sale id (UUID)"
 //	@Success		204
@@ -263,11 +262,6 @@ func (q *saleController) V1Delete(c fiber.Ctx) error {
 	saleID, err := sanitizers.ParamID(c, "id", "Sale")
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
-		return err
-	}
-	if helper.P(c).Role == models.RoleCashier {
-		err = helper.Forbidden("Cashiers cannot delete sales.")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrForbidden")
 		return err
 	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
@@ -351,10 +345,6 @@ func (q *saleController) V1Receipt(c fiber.Ctx) error {
 	}
 	document.Text(8, y-4, 7, false, formatTime(sale.CreatedAt)+"  ·  "+sale.CashierName)
 	y -= 12
-	if sale.Customer != nil {
-		document.Text(8, y-4, 7, false, tr("Customer")+": "+sale.Customer.Name)
-		y -= 10
-	}
 	document.Line(8, y, 218)
 	y -= 10
 	totalQuantity := 0.0
@@ -389,10 +379,6 @@ func (q *saleController) V1Receipt(c fiber.Ctx) error {
 	row(tr("TOTAL"), sale.GrandTotal, true)
 	row(tr("Paid ({method})", "method", i18n.Tr(sale.PaymentMethod)), sale.PaidAmount+sale.ChangeAmount, false)
 	row(tr("Change"), sale.ChangeAmount, false)
-	if receipt.ShowPoints && sale.PointsEarned > 0 {
-		document.Text(8, y, 7, false, tr("Points earned")+": "+export.Thousands(float64(sale.PointsEarned)))
-		y -= 10
-	}
 	y -= 6
 	center(7, false, textOr(receipt.FooterNote, tr("Thank you!")))
 	if receipt.ShowSignature {
@@ -409,7 +395,7 @@ func (q *saleController) V1Receipt(c fiber.Ctx) error {
 // V1DeliveryNote godoc
 //
 //	@Summary		Print the delivery note of a sale
-//	@Description	An A4 PDF listing the items to deliver, with the customer's address and signature lines.
+//	@Description	An A4 PDF listing the items to deliver, with room for the address and signature lines.
 //	@Tags			Sales
 //	@Produce		application/pdf
 //	@Param			id	path		string	true	"sale id (UUID)"
@@ -438,18 +424,6 @@ func (q *saleController) V1DeliveryNote(c fiber.Ctx) error {
 	document.Text(360, 790, 9, false, tr("No")+": "+sale.ReceiptNumber)
 	document.Text(360, 776, 9, false, tr("Date")+": "+formatTime(sale.CreatedAt))
 	document.Text(40, 712, 9, true, tr("Deliver to")+":")
-	if sale.CustomerID != nil {
-		customer, err := q.customerService.FindCustomer(ctx, nil, models.NewCustomerFilter().WithBranchIDs(currentBranchID(c)).WithCustomerIDs(*sale.CustomerID))
-		if err != nil && !errors.Is(err, models.ErrCustomerNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCustomer")
-			return err
-		}
-		if customer != nil {
-			document.Text(40, 698, 9, false, customer.Name)
-			document.Text(40, 686, 9, false, textOr(customer.Address, ""))
-			document.Text(40, 674, 9, false, textOr(customer.Phone, ""))
-		}
-	}
 	y := 640.0
 	document.Rect(40, y-4, 515, 16, 0.92)
 	document.Text(46, y, 9, true, "#")

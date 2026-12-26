@@ -56,33 +56,19 @@ const reportSaleColumns = `s.id
 			, s.receipt_number
 			, s.cashier_name
 			, s.payment_method
-			, s.payment_type
 			, s.profit
 			, s.grand_total
 			, s.paid_amount
 			, s.service_charge
 			, s.rounding
 			, s.label
-			, s.customer_type
-			, s.status
-			, (SELECT name FROM customers WHERE id = s.customer_id) AS customer_name
 			, (SELECT email FROM users WHERE id = s.cashier_id) AS staff_email`
-
-// mapReportSaleConditions are the "which receipts" filters of the report details; $4 is the id of the row.
-var mapReportSaleConditions = map[string]string{
-	models.ReportSalesOfProduct:        "EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = s.id AND i.product_id = $4)",
-	models.ReportSalesOfCustomerPoints: "s.customer_id = $4 AND (s.points_earned > 0 OR s.points_redeemed > 0)",
-	models.ReportSalesOfRedemption:     "EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = s.id AND i.product_id = $4 AND i.points_redeemed > 0)",
-	models.ReportSalesOfEarning:        "EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = s.id AND i.product_id = $4 AND i.points_earned > 0)",
-	models.ReportSalesOfPromotion:      "(s.promotion_id = $4 OR EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = s.id AND i.promotion_id = $4))",
-	models.ReportSalesOfPromotionItem:  "EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = s.id AND i.product_id = $4 AND i.promotion_id IS NOT NULL)",
-}
 
 // reportDetails are the detail lists of the reports and the queries of the dashboard.
 type reportDetails interface {
 	FindSalesOfDay(ctx context.Context, branchID uuid.UUID, day string) ([]*models.ReportSale, error)
-	// FindSalesOf lists up to 500 sales of the period behind a report row of a kind (models.ReportSalesOf…).
-	FindSalesOf(ctx context.Context, f *models.ReportFilter, kind string, id uuid.UUID) ([]*models.ReportSale, error)
+	// FindSalesOfProduct lists up to 500 sales of the period with a product.
+	FindSalesOfProduct(ctx context.Context, f *models.ReportFilter, productID uuid.UUID) ([]*models.ReportSale, error)
 	FindDashboardTotals(ctx context.Context, f *models.DashboardFilter, day string) (*models.DashboardTotals, error)
 	FindDashboardHours(ctx context.Context, f *models.DashboardFilter) ([]*models.DashboardHour, error)
 	FindTopProducts(ctx context.Context, f *models.DashboardFilter) ([]*models.DashboardProduct, error)
@@ -98,49 +84,39 @@ func (q *reportRepository) FindSalesOfDay(ctx context.Context, branchID uuid.UUI
 		ORDER BY s.created_at`, branchID, day)
 }
 
-func (q *reportRepository) FindSalesOf(ctx context.Context, f *models.ReportFilter, kind string, id uuid.UUID) ([]*models.ReportSale, error) {
-	ctxt := "ReportRepository-FindSalesOf"
-	sb := pools.BuilderPool.Get()
-	defer pools.BuilderPool.Put(sb)
-	sb.Reset()
-	_, _ = sb.WriteString("SELECT ")
-	_, _ = sb.WriteString(reportSaleColumns)
-	_, _ = sb.WriteString(`
-			, s.points_earned
-			, s.points_redeemed
+func (q *reportRepository) FindSalesOfProduct(ctx context.Context, f *models.ReportFilter, productID uuid.UUID) ([]*models.ReportSale, error) {
+	ctxt := "ReportRepository-FindSalesOfProduct"
+	return queryRows[models.ReportSale](ctx, q.dbRead, ctxt, `SELECT `+reportSaleColumns+`
 		FROM sales s
 		WHERE s.branch_id = $1
 			AND s.created_at::date BETWEEN $2::date AND $3::date
-			AND `)
-	_, _ = sb.WriteString(mapReportSaleConditions[kind])
-	_, _ = sb.WriteString(`
+			AND EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = s.id AND i.product_id = $4)
 		ORDER BY s.created_at DESC
-		LIMIT 500`)
-	return queryRows[models.ReportSale](ctx, q.dbRead, ctxt, sb.String(), f.BranchID, f.StartDate, f.EndDate, id)
+		LIMIT 500`, f.BranchID, f.StartDate, f.EndDate, productID)
 }
 
 func (q *reportRepository) FindDashboardTotals(ctx context.Context, f *models.DashboardFilter, day string) (*models.DashboardTotals, error) {
 	ctxt := "ReportRepository-FindDashboardTotals"
 	return queryRow[models.DashboardTotals](ctx, q.dbRead, ctxt, `SELECT COUNT(1) AS transaction_count
-		, COALESCE(SUM(CASE WHEN $3 OR t.status <> 'unpaid' THEN t.grand_total ELSE t.paid_amount END), 0) AS revenue
-		, COALESCE(SUM(CASE WHEN $4 OR t.status <> 'unpaid' THEN t.profit ELSE 0 END), 0) AS profit
+		, COALESCE(SUM(t.grand_total), 0) AS revenue
+		, COALESCE(SUM(t.profit), 0) AS profit
 		, COALESCE(ROUND(AVG(t.grand_total), 2), 0) AS average_basket
 	FROM sales t
 	WHERE t.branch_id = $1
-		AND t.created_at::date = $2::date`, f.BranchID, day, f.IncludeUnpaidRevenue, f.IncludeUnpaidProfit)
+		AND t.created_at::date = $2::date`, f.BranchID, day)
 }
 
 func (q *reportRepository) FindDashboardHours(ctx context.Context, f *models.DashboardFilter) ([]*models.DashboardHour, error) {
 	ctxt := "ReportRepository-FindDashboardHours"
 	return queryRows[models.DashboardHour](ctx, q.dbRead, ctxt, `SELECT TO_CHAR(h, 'HH24":00"') AS hour
 		, COUNT(s.id) AS transaction_count
-		, COALESCE(SUM(CASE WHEN $3 OR s.status <> 'unpaid' THEN s.grand_total ELSE s.paid_amount END), 0) AS revenue
-		, COALESCE(SUM(CASE WHEN $4 OR s.status <> 'unpaid' THEN s.profit ELSE 0 END), 0) AS profit
+		, COALESCE(SUM(s.grand_total), 0) AS revenue
+		, COALESCE(SUM(s.profit), 0) AS profit
 	FROM GENERATE_SERIES($2::date::timestamp, $2::date::timestamp + INTERVAL '23 hours', INTERVAL '1 hour') h
 	LEFT JOIN sales s ON s.branch_id = $1
 		AND DATE_TRUNC('hour', s.created_at::timestamp) = h
 	GROUP BY h
-	ORDER BY h`, f.BranchID, f.Date, f.IncludeUnpaidRevenue, f.IncludeUnpaidProfit)
+	ORDER BY h`, f.BranchID, f.Date)
 }
 
 func (q *reportRepository) FindTopProducts(ctx context.Context, f *models.DashboardFilter) ([]*models.DashboardProduct, error) {
@@ -164,7 +140,7 @@ func (q *reportRepository) FindLowStockProducts(ctx context.Context, branchID uu
 		, t.name
 		, t.stock
 		, t.minimum_stock
-	FROM products t
+	FROM product_details t
 	WHERE t.branch_id = $1
 		AND t.deleted_at IS NULL
 		AND t.track_stock

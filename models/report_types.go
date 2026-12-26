@@ -5,16 +5,6 @@ import (
 	"uuid"
 )
 
-// Kinds of "which receipts" detail lists of the reports.
-const (
-	ReportSalesOfProduct        = "product"
-	ReportSalesOfCustomerPoints = "customer_points"
-	ReportSalesOfRedemption     = "point_redemption"
-	ReportSalesOfEarning        = "point_earning"
-	ReportSalesOfPromotion      = "promotion"
-	ReportSalesOfPromotionItem  = "promotion_product"
-)
-
 // ReportFilter carries the parameters of every report; each report reads the ones it knows.
 type ReportFilter struct {
 	StoreID,
@@ -24,19 +14,13 @@ type ReportFilter struct {
 	Keyword,
 	Type,
 	PaymentMethod,
-	PaymentType,
 	Status,
-	GroupBy,
 	Direction,
 	Role string
 	CashierID,
 	CategoryID,
 	StaffID,
-	SupplierID,
-	CustomerID,
-	PromotionID,
 	CashDrawerID *uuid.UUID
-	IncludeUnpaid bool
 	Limit,
 	Page int64
 	// All reads every row, for an export.
@@ -48,24 +32,18 @@ type ReportNoSummary struct{}
 
 // ReportSale is a sale as listed by the reports.
 type ReportSale struct {
-	ID             uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	CreatedAt      time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	ReceiptNumber  string    `json:"receipt_number" example:"S/20261108/0007"`
-	CashierName    string    `json:"cashier_name" example:"Abigael Lestari"`
-	PaymentMethod  string    `json:"payment_method" example:"cash"`
-	PaymentType    string    `json:"payment_type" example:"cash"`
-	Profit         float64   `json:"profit" example:"42000"`
-	GrandTotal     float64   `json:"grand_total" example:"163000"`
-	PaidAmount     float64   `json:"paid_amount" example:"163000"`
-	ServiceCharge  float64   `json:"service_charge" example:"0"`
-	Rounding       float64   `json:"rounding" example:"50"`
-	Label          *string   `json:"label" example:"Table 4"`
-	CustomerType   *string   `json:"customer_type" example:"Member"`
-	Status         string    `json:"status" example:"completed"`
-	CustomerName   *string   `json:"customer_name" example:"Ruth Simanjuntak"`
-	StaffEmail     *string   `json:"staff_email" example:"abigael@lestari.id"`
-	PointsEarned   *int64    `json:"points_earned,omitempty" example:"14"`
-	PointsRedeemed *int64    `json:"points_redeemed,omitempty" example:"0"`
+	ID            uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	CreatedAt     time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
+	ReceiptNumber string    `json:"receipt_number" example:"S/20261108/0007"`
+	CashierName   string    `json:"cashier_name" example:"Abigael Lestari"`
+	PaymentMethod string    `json:"payment_method" example:"cash"`
+	Profit        float64   `json:"profit" example:"42000"`
+	GrandTotal    float64   `json:"grand_total" example:"163000"`
+	PaidAmount    float64   `json:"paid_amount" example:"163000"`
+	ServiceCharge float64   `json:"service_charge" example:"0"`
+	Rounding      float64   `json:"rounding" example:"50"`
+	Label         *string   `json:"label" example:"Table 4"`
+	StaffEmail    *string   `json:"staff_email" example:"abigael@lestari.id"`
 }
 
 // ReportSales is the "which receipts" detail of a report row.
@@ -142,6 +120,4 @@ type DashboardFilter struct {
 	BranchID uuid.UUID
 	Date,
 	PreviousDate string
-	IncludeUnpaidRevenue,
-	IncludeUnpaidProfit bool
 }

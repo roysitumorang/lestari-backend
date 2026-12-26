@@ -164,7 +164,7 @@ func (q *stockService) AdjustStock(
 	if unitCost == nil || change <= 0 {
 		return nil
 	}
-	if err = q.stockRepository.AverageUnitCost(ctx, tx, request.ProductID, change, *unitCost); err != nil {
+	if err = q.stockRepository.AverageUnitCost(ctx, tx, request.BranchID, request.ProductID, change, *unitCost, request.At); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAverageUnitCost")
 	}
 	return err
@@ -190,7 +190,7 @@ func (q *stockService) ImportStock(
 		return err
 	}
 	if request.UnitCost != nil {
-		if err = q.stockRepository.SetUnitCost(ctx, tx, product.ID, *request.UnitCost); err != nil {
+		if err = q.stockRepository.SetUnitCost(ctx, tx, request.BranchID, product.ID, *request.UnitCost, request.At); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSetUnitCost")
 			return err
 		}

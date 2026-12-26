@@ -16,6 +16,7 @@ import (
 	"github.com/roysitumorang/lestari-backend/helper"
 	"github.com/roysitumorang/lestari-backend/middlewares"
 	"github.com/roysitumorang/lestari-backend/migrations"
+	"github.com/roysitumorang/lestari-backend/models"
 	"github.com/roysitumorang/lestari-backend/repositories"
 	"github.com/roysitumorang/lestari-backend/seeds"
 	"github.com/roysitumorang/lestari-backend/services"
@@ -33,15 +34,10 @@ type Service struct {
 	TaxService           services.TaxService
 	CategoryService      services.CategoryService
 	CashDrawerService    services.CashDrawerService
-	SupplierService      services.SupplierService
-	CustomerTypeService  services.CustomerTypeService
-	CustomerService      services.CustomerService
 	FinanceEntryService  services.FinanceEntryService
 	DiscountService      services.DiscountService
 	FeeService           services.FeeService
 	PaymentMethodService services.PaymentMethodService
-	PromotionService     services.PromotionService
-	CommissionService    services.CommissionService
 	JobService           services.JobService
 	ProductService       services.ProductService
 	StockService         services.StockService
@@ -56,16 +52,15 @@ type Service struct {
 	SettingService       services.SettingService
 	LoginService         services.AuthService
 	AccountService       services.AccountService
-	PointService         services.PointService
 	BranchService        services.BranchService
 	StaffService         services.StaffService
 	DataResetService     services.DataResetService
 	SaleService          services.SaleService
 	PurchaseService      services.PurchaseService
-	DebtService          services.DebtService
 	ReturnService        services.ReturnService
 	ShiftService         services.ShiftService
 	ReportService        services.ReportService
+	SyncService          services.SyncService
 }
 
 // MakeHandler connects to the database and builds repositories and services.
@@ -94,7 +89,7 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 		helper.Location = location
 	}
 	repositories.SetDbWrite(dbWrite)
-	authService := &middlewares.Service{DB: dbWrite, Secret: []byte(cfg.JWTSecret), AccessTTL: cfg.AccessTokenTTL, RefreshTTL: cfg.RefreshTokenTTL}
+	authService := &middlewares.Service{DB: dbWrite, Secret: []byte(cfg.JWTSecret), AccessTTL: cfg.AccessTokenTTL, RefreshTTL: cfg.RefreshTokenTTL, Prefix: cfg.APIPrefix}
 	// outgoing messages: plug an SMS / e-mail provider in here
 	var (
 		sender services.Sender = services.LogSender{}
@@ -102,15 +97,10 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 	taxRepository := repositories.NewTaxRepository(dbRead, dbWrite)
 	categoryRepository := repositories.NewCategoryRepository(dbRead, dbWrite)
 	cashDrawerRepository := repositories.NewCashDrawerRepository(dbRead, dbWrite)
-	supplierRepository := repositories.NewSupplierRepository(dbRead, dbWrite)
-	customerTypeRepository := repositories.NewCustomerTypeRepository(dbRead, dbWrite)
-	customerRepository := repositories.NewCustomerRepository(dbRead, dbWrite)
 	financeEntryRepository := repositories.NewFinanceEntryRepository(dbRead, dbWrite)
 	discountRepository := repositories.NewDiscountRepository(dbRead, dbWrite)
 	feeRepository := repositories.NewFeeRepository(dbRead, dbWrite)
 	paymentMethodRepository := repositories.NewPaymentMethodRepository(dbRead, dbWrite)
-	promotionRepository := repositories.NewPromotionRepository(dbRead, dbWrite)
-	commissionRepository := repositories.NewCommissionRepository(dbRead, dbWrite)
 	jobRepository := repositories.NewJobRepository(dbRead, dbWrite)
 	notificationRepository := repositories.NewNotificationRepository(dbRead, dbWrite)
 	productRepository := repositories.NewProductRepository(dbRead, dbWrite)
@@ -125,27 +115,20 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 	activityRepository := repositories.NewActivityRepository(dbRead, dbWrite)
 	uploadRepository := repositories.NewUploadRepository(dbRead, dbWrite)
 	regionRepository := repositories.NewRegionRepository(dbRead, dbWrite)
-	pointRepository := repositories.NewPointRepository(dbRead, dbWrite)
 	branchRepository := repositories.NewBranchRepository(dbRead, dbWrite)
 	staffRepository := repositories.NewStaffRepository(dbRead, dbWrite)
 	saleRepository := repositories.NewSaleRepository(dbRead, dbWrite)
 	purchaseRepository := repositories.NewPurchaseRepository(dbRead, dbWrite)
-	debtRepository := repositories.NewDebtRepository(dbRead, dbWrite)
 	returnRepository := repositories.NewReturnRepository(dbRead, dbWrite)
 	shiftRepository := repositories.NewShiftRepository(dbRead, dbWrite)
 	reportRepository := repositories.NewReportRepository(dbRead, dbWrite)
 	taxService := services.NewTaxService(taxRepository)
 	categoryService := services.NewCategoryService(categoryRepository)
 	cashDrawerService := services.NewCashDrawerService(cashDrawerRepository)
-	supplierService := services.NewSupplierService(supplierRepository)
-	customerTypeService := services.NewCustomerTypeService(customerTypeRepository)
-	customerService := services.NewCustomerService(customerRepository)
 	financeEntryService := services.NewFinanceEntryService(financeEntryRepository)
 	discountService := services.NewDiscountService(discountRepository)
 	feeService := services.NewFeeService(feeRepository)
 	paymentMethodService := services.NewPaymentMethodService(paymentMethodRepository)
-	promotionService := services.NewPromotionService(promotionRepository)
-	commissionService := services.NewCommissionService(commissionRepository)
 	jobService := services.NewJobService(jobRepository)
 	productService := services.NewProductService(productRepository, stockRepository)
 	stockService := services.NewStockService(stockRepository, productRepository, jobService)
@@ -158,18 +141,17 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 	uploadService := services.NewUploadService(uploadRepository)
 	regionService := services.NewRegionService(regionRepository)
 	settingService := services.NewSettingService(settingRepository, storeRepository)
-	loginService := services.NewAuthService(authService, userRepository, storeRepository, settingRepository)
+	loginService := services.NewAuthService(authService, userRepository, storeRepository, settingRepository, models.Features{Branches: cfg.BranchesEnabled})
 	accountService := services.NewAccountService(userRepository, otpService, sender)
-	pointService := services.NewPointService(pointRepository, customerRepository)
-	branchService := services.NewBranchService(branchRepository, storeRepository, notificationRepository, jobService)
+	branchService := services.NewBranchService(branchRepository, storeRepository)
 	staffService := services.NewStaffService(staffRepository, sender)
 	dataResetService := services.NewDataResetService(storeRepository, notificationRepository, jobService)
-	saleService := services.NewSaleService(saleRepository, stockRepository, pointRepository, debtRepository, settingService)
-	purchaseService := services.NewPurchaseService(purchaseRepository, stockRepository, debtRepository)
-	debtService := services.NewDebtService(debtRepository)
-	returnService := services.NewReturnService(returnRepository, saleRepository, stockRepository, debtRepository)
+	saleService := services.NewSaleService(saleRepository, stockRepository, settingService)
+	purchaseService := services.NewPurchaseService(purchaseRepository, stockRepository)
+	returnService := services.NewReturnService(returnRepository, saleRepository, stockRepository)
 	shiftService := services.NewShiftService(shiftRepository)
 	reportService := services.NewReportService(reportRepository)
+	syncService := services.NewSyncService(repositories.NewSyncRepository(dbRead, dbWrite), saleRepository, stockRepository, notificationRepository, returnService, settingService)
 	return &Service{
 		Config:               cfg,
 		DbRead:               dbRead,
@@ -180,15 +162,10 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 		TaxService:           taxService,
 		CategoryService:      categoryService,
 		CashDrawerService:    cashDrawerService,
-		SupplierService:      supplierService,
-		CustomerTypeService:  customerTypeService,
-		CustomerService:      customerService,
 		FinanceEntryService:  financeEntryService,
 		DiscountService:      discountService,
 		FeeService:           feeService,
 		PaymentMethodService: paymentMethodService,
-		PromotionService:     promotionService,
-		CommissionService:    commissionService,
 		JobService:           jobService,
 		ProductService:       productService,
 		StockService:         stockService,
@@ -203,16 +180,15 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 		SettingService:       settingService,
 		LoginService:         loginService,
 		AccountService:       accountService,
-		PointService:         pointService,
 		BranchService:        branchService,
 		StaffService:         staffService,
 		DataResetService:     dataResetService,
 		SaleService:          saleService,
 		PurchaseService:      purchaseService,
-		DebtService:          debtService,
 		ReturnService:        returnService,
 		ShiftService:         shiftService,
 		ReportService:        reportService,
+		SyncService:          syncService,
 	}
 }
 

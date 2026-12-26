@@ -25,6 +25,8 @@ type reportController struct {
 	reportService services.ReportService
 	shiftService  services.ShiftService
 	jobService    services.JobService
+	// branchesEnabled registers the reports about several branches.
+	branchesEnabled bool
 }
 
 func NewReportController(
@@ -32,12 +34,14 @@ func NewReportController(
 	reportService services.ReportService,
 	shiftService services.ShiftService,
 	jobService services.JobService,
+	branchesEnabled bool,
 ) *reportController {
 	return &reportController{
-		authService:   authService,
-		reportService: reportService,
-		shiftService:  shiftService,
-		jobService:    jobService,
+		authService:     authService,
+		reportService:   reportService,
+		shiftService:    shiftService,
+		jobService:      jobService,
+		branchesEnabled: branchesEnabled,
 	}
 }
 
@@ -52,11 +56,6 @@ func (q *reportController) Mount(r fiber.Router) {
 	private.Post("/daily-sales/rebuild", q.V1RebuildDailySales)
 	private.Get("/daily-sales/:date", q.V1SalesOfDay)
 	private.Get("/sales-by-product/:product_id<guid>", q.V1SalesOfProduct)
-	private.Get("/customer-points/:customer_id<guid>", q.V1SalesOfCustomerPoints)
-	private.Get("/point-redemptions/:product_id<guid>", q.V1SalesOfRedemption)
-	private.Get("/point-earnings/:product_id<guid>", q.V1SalesOfEarning)
-	private.Get("/promotions/transactions/:promotion_id<guid>", q.V1SalesOfPromotion)
-	private.Get("/promotions/products/:product_id<guid>", q.V1SalesOfPromotionProduct)
 }
 
 // reportFilter reads the parameters of a report of the signed-in user's store and active branch.
@@ -382,31 +381,6 @@ func (q *reportController) V1SalesOfDay(c fiber.Ctx) error {
 	return helper.OK(c, models.ReportSales{Date: day, Sales: response})
 }
 
-// salesOf answers the "which receipts" detail of a report row: up to 500 sales of the period (the last year
-// when no start_date is given) behind the row with the id of the path.
-func (q *reportController) salesOf(c fiber.Ctx, ctxt, param, kind string) error {
-	ctx := c.Context()
-	id, err := uuid.Parse(c.Params(param))
-	if err != nil {
-		err = helper.NotFound("Report")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
-		return err
-	}
-	request, err := reportFilter(c, ctxt, true)
-	if err != nil {
-		return err
-	}
-	if c.Query("start_date") == "" {
-		request.StartDate = time.Now().In(helper.Location).AddDate(-1, 0, 0).Format(time.DateOnly)
-	}
-	response, err := q.reportService.FindSalesOf(ctx, request, kind, id)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSalesOf")
-		return err
-	}
-	return helper.OK(c, models.ReportSales{Sales: response})
-}
-
 // V1SalesOfProduct godoc
 //
 //	@Summary		List the sales of a product
@@ -419,82 +393,27 @@ func (q *reportController) salesOf(c fiber.Ctx, ctxt, param, kind string) error 
 //	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/reports/sales-by-product/{product_id} [get]
 func (q *reportController) V1SalesOfProduct(c fiber.Ctx) error {
-	return q.salesOf(c, "ReportController-V1SalesOfProduct", "product_id", models.ReportSalesOfProduct)
-}
-
-// V1SalesOfCustomerPoints godoc
-//
-//	@Summary		List the point sales of a customer
-//	@Description	Up to 500 sales of the period on which the customer earned or redeemed points; the last year when no start_date is given.
-//	@Tags			Reports
-//	@Param			customer_id	path		string	true	"customer id (UUID)"
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD)"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Success		200			{object}	helper.Response{data=models.ReportSales}
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/customer-points/{customer_id} [get]
-func (q *reportController) V1SalesOfCustomerPoints(c fiber.Ctx) error {
-	return q.salesOf(c, "ReportController-V1SalesOfCustomerPoints", "customer_id", models.ReportSalesOfCustomerPoints)
-}
-
-// V1SalesOfRedemption godoc
-//
-//	@Summary		List the sales that redeemed points on a product
-//	@Description	Up to 500 sales of the period; the last year when no start_date is given.
-//	@Tags			Reports
-//	@Param			product_id	path		string	true	"product id (UUID)"
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD)"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Success		200			{object}	helper.Response{data=models.ReportSales}
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/point-redemptions/{product_id} [get]
-func (q *reportController) V1SalesOfRedemption(c fiber.Ctx) error {
-	return q.salesOf(c, "ReportController-V1SalesOfRedemption", "product_id", models.ReportSalesOfRedemption)
-}
-
-// V1SalesOfEarning godoc
-//
-//	@Summary		List the sales that earned points on a product
-//	@Description	Up to 500 sales of the period; the last year when no start_date is given.
-//	@Tags			Reports
-//	@Param			product_id	path		string	true	"product id (UUID)"
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD)"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Success		200			{object}	helper.Response{data=models.ReportSales}
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/point-earnings/{product_id} [get]
-func (q *reportController) V1SalesOfEarning(c fiber.Ctx) error {
-	return q.salesOf(c, "ReportController-V1SalesOfEarning", "product_id", models.ReportSalesOfEarning)
-}
-
-// V1SalesOfPromotion godoc
-//
-//	@Summary		List the sales of a promotion
-//	@Description	Up to 500 sales of the period that used the promotion; the last year when no start_date is given.
-//	@Tags			Reports
-//	@Param			promotion_id	path		string	true	"promotion id (UUID)"
-//	@Param			start_date		query		string	false	"first day of the period (YYYY-MM-DD)"
-//	@Param			end_date		query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Success		200				{object}	helper.Response{data=models.ReportSales}
-//	@Failure		401				{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/promotions/transactions/{promotion_id} [get]
-func (q *reportController) V1SalesOfPromotion(c fiber.Ctx) error {
-	return q.salesOf(c, "ReportController-V1SalesOfPromotion", "promotion_id", models.ReportSalesOfPromotion)
-}
-
-// V1SalesOfPromotionProduct godoc
-//
-//	@Summary		List the promotion sales of a product
-//	@Description	Up to 500 sales of the period that sold the product on a promotion; the last year when no start_date is given.
-//	@Tags			Reports
-//	@Param			product_id	path		string	true	"product id (UUID)"
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD)"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Success		200			{object}	helper.Response{data=models.ReportSales}
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/promotions/products/{product_id} [get]
-func (q *reportController) V1SalesOfPromotionProduct(c fiber.Ctx) error {
-	return q.salesOf(c, "ReportController-V1SalesOfPromotionProduct", "product_id", models.ReportSalesOfPromotionItem)
+	ctx := c.Context()
+	ctxt := "ReportController-V1SalesOfProduct"
+	productID, err := uuid.Parse(c.Params("product_id"))
+	if err != nil {
+		err = helper.NotFound("Product")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		return err
+	}
+	request, err := reportFilter(c, ctxt, true)
+	if err != nil {
+		return err
+	}
+	if c.Query("start_date") == "" {
+		request.StartDate = time.Now().In(helper.Location).AddDate(-1, 0, 0).Format(time.DateOnly)
+	}
+	response, err := q.reportService.FindSalesOfProduct(ctx, request, productID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSalesOfProduct")
+		return err
+	}
+	return helper.OK(c, models.ReportSales{Sales: response})
 }
 
 type dashboardController struct {
@@ -525,12 +444,10 @@ func (q *dashboardController) Mount(r fiber.Router) {
 //	@Summary		Show the dashboard
 //	@Description	The sales of a day of the active branch next to the day before, the sales per hour, the best sellers, the products low on stock and what needs the owner's attention (store location).
 //	@Tags			Dashboard
-//	@Param			date					query		string	false	"day (YYYY-MM-DD); today by default"
-//	@Param			include_unpaid_revenue	query		bool	false	"count the unpaid part of credit sales as revenue"
-//	@Param			include_unpaid_profit	query		bool	false	"count the profit of unpaid credit sales"
-//	@Success		200						{object}	helper.Response{data=models.Dashboard}
-//	@Failure		401						{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422						{object}	helper.Response{data=helper.ErrorData}
+//	@Param			date	query		string	false	"day (YYYY-MM-DD); today by default"
+//	@Success		200		{object}	helper.Response{data=models.Dashboard}
+//	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/dashboard [get]
 func (q *dashboardController) V1Show(c fiber.Ctx) error {
 	ctx := c.Context()

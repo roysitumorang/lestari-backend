@@ -51,15 +51,19 @@ type StockRepository interface {
 	AverageUnitCost(
 		ctx context.Context,
 		tx pgx.Tx,
+		branchID,
 		productID uuid.UUID,
 		received,
 		unitCost float64,
+		at time.Time,
 	) error
 	SetUnitCost(
 		ctx context.Context,
 		tx pgx.Tx,
+		branchID,
 		productID uuid.UUID,
 		unitCost float64,
+		at time.Time,
 	) error
 	FindStockMovements(
 		ctx context.Context,
@@ -152,7 +156,7 @@ func (q *stockRepository) FindStocks(
 	defer pools.BuilderPool.Put(sb)
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM products t %s", condition)
+	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM product_details t %s", condition)
 	var total int64
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
@@ -164,7 +168,7 @@ func (q *stockRepository) FindStocks(
 		return response, 0, nil
 	}
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT %s FROM products t %s ORDER BY ", stockColumns, condition)
+	_, _ = fmt.Fprintf(sb, "SELECT %s FROM product_details t %s ORDER BY ", stockColumns, condition)
 	if len(request.Sortings) == 0 {
 		_, _ = sb.WriteString("t.name")
 	}
@@ -211,7 +215,7 @@ func (q *stockRepository) FindStock(
 	defer pools.BuilderPool.Put(sb)
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT %s FROM products t %s LIMIT 1", stockColumns, condition)
+	_, _ = fmt.Fprintf(sb, "SELECT %s FROM product_details t %s LIMIT 1", stockColumns, condition)
 	var row pgx.Row
 	if tx != nil {
 		row = tx.QueryRow(ctx, sb.String(), params...)
@@ -240,7 +244,7 @@ func (q *stockRepository) LockStock(
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
 	_, _ = sb.WriteString(`SELECT t.stock::float8
-	FROM products t
+	FROM product_details t
 	WHERE t.id = $1
 		AND t.branch_id = $2
 		AND t.deleted_at IS NULL
@@ -265,24 +269,30 @@ func (q *stockRepository) ChangeStock(
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
-	_, _ = sb.WriteString(`UPDATE products SET
-		stock = stock + $3
+	_, _ = sb.WriteString(`UPDATE branch_products t SET
+		stock = t.stock + $3
 		, updated_at = $4
-	WHERE id = $1
-		AND branch_id = $2
-	RETURNING stock::float8
-		, track_stock`)
+	FROM products p
+	WHERE p.id = t.product_id
+		AND t.product_id = $1
+		AND t.branch_id = $2
+	RETURNING t.stock::float8
+		, p.track_stock`)
 	var (
 		stockAfter float64
 		trackStock bool
+		updatedAt  = request.ReceivedAt
 	)
+	if updatedAt.IsZero() {
+		updatedAt = request.At
+	}
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
 		request.ProductID,
 		request.BranchID,
 		request.Change,
-		request.At,
+		updatedAt,
 	).Scan(&stockAfter, &trackStock)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, models.ErrProductNotFound
@@ -362,21 +372,25 @@ func (q *stockRepository) CreateStockMovement(
 func (q *stockRepository) AverageUnitCost(
 	ctx context.Context,
 	tx pgx.Tx,
+	branchID,
 	productID uuid.UUID,
 	received,
 	unitCost float64,
+	at time.Time,
 ) error {
 	ctxt := "StockRepository-AverageUnitCost"
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
-	_, _ = sb.WriteString(`UPDATE products SET
+	_, _ = sb.WriteString(`UPDATE branch_products SET
 		purchase_price = CASE
 			WHEN stock > 0 THEN ROUND(((stock - $2::numeric) * purchase_price + $2::numeric * $3::numeric) / stock, 2)
 			ELSE $3::numeric
 		END
-	WHERE id = $1`)
-	_, err := tx.Exec(ctx, sb.String(), productID, received, unitCost)
+		, updated_at = $5
+	WHERE product_id = $1
+		AND branch_id = $4`)
+	_, err := tx.Exec(ctx, sb.String(), productID, received, unitCost, branchID, at)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 	}
@@ -386,15 +400,17 @@ func (q *stockRepository) AverageUnitCost(
 func (q *stockRepository) SetUnitCost(
 	ctx context.Context,
 	tx pgx.Tx,
+	branchID,
 	productID uuid.UUID,
 	unitCost float64,
+	at time.Time,
 ) error {
 	ctxt := "StockRepository-SetUnitCost"
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
-	_, _ = sb.WriteString("UPDATE products SET purchase_price = $2 WHERE id = $1")
-	_, err := tx.Exec(ctx, sb.String(), productID, unitCost)
+	_, _ = sb.WriteString("UPDATE branch_products SET purchase_price = $2, updated_at = $4 WHERE product_id = $1 AND branch_id = $3 AND purchase_price <> $2")
+	_, err := tx.Exec(ctx, sb.String(), productID, unitCost, branchID, at)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 	}
@@ -487,7 +503,7 @@ func (q *stockRepository) RecalculateStocks(
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
-	_, _ = sb.WriteString(`UPDATE products t SET
+	_, _ = sb.WriteString(`UPDATE branch_products t SET
 		stock = s.total
 		, updated_at = $2
 	FROM (
@@ -497,9 +513,10 @@ func (q *stockRepository) RecalculateStocks(
 		WHERE m.branch_id = $1
 		GROUP BY m.product_id
 	) s
-	WHERE t.id = s.product_id
+	JOIN products p ON p.id = s.product_id
+	WHERE t.product_id = s.product_id
 		AND t.branch_id = $1
-		AND t.track_stock
+		AND p.track_stock
 		AND t.stock <> s.total`)
 	tag, err := q.dbWrite.Exec(ctx, sb.String(), branchID, updatedAt)
 	if err != nil {

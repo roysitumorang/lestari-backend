@@ -19,7 +19,7 @@ type PurchaseService interface {
 	FindPurchases(ctx context.Context, request *models.PurchaseFilter) ([]*models.Purchase, int64, error)
 	FindPurchase(ctx context.Context, tx pgx.Tx, branchID, purchaseID uuid.UUID) (*models.Purchase, error)
 	// CreatePurchase records a purchase: the stock comes in at its cost, the purchase price of each product
-	// becomes the weighted average and a credit purchase gets a payable.
+	// becomes the weighted average.
 	CreatePurchase(ctx context.Context, tx pgx.Tx, request *models.PurchaseWrite) (*models.Purchase, error)
 	// UpdatePurchase changes what was sent; new items replace the old ones and their stock.
 	UpdatePurchase(ctx context.Context, tx pgx.Tx, request *models.PurchaseWrite) (*models.Purchase, error)
@@ -30,18 +30,15 @@ type PurchaseService interface {
 type purchaseService struct {
 	purchaseRepository repositories.PurchaseRepository
 	stockRepository    repositories.StockRepository
-	debtRepository     repositories.DebtRepository
 }
 
 func NewPurchaseService(
 	purchaseRepository repositories.PurchaseRepository,
 	stockRepository repositories.StockRepository,
-	debtRepository repositories.DebtRepository,
 ) PurchaseService {
 	return &purchaseService{
 		purchaseRepository: purchaseRepository,
 		stockRepository:    stockRepository,
-		debtRepository:     debtRepository,
 	}
 }
 
@@ -71,9 +68,6 @@ func (q *purchaseService) CreatePurchase(ctx context.Context, tx pgx.Tx, request
 		return nil, err
 	}
 	if request.ID, err = q.purchaseRepository.CreatePurchase(ctx, tx, request, receiptNumber); err != nil {
-		if errors.Is(err, models.ErrReferenceNotFound) {
-			return nil, helper.Invalid("supplier_id", "Supplier not found.")
-		}
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePurchase")
 		return nil, err
 	}
@@ -93,9 +87,6 @@ func (q *purchaseService) UpdatePurchase(ctx context.Context, tx pgx.Tx, request
 		return nil, err
 	}
 	if err = q.purchaseRepository.UpdatePurchase(ctx, tx, current, request); err != nil {
-		if errors.Is(err, models.ErrReferenceNotFound) {
-			return nil, helper.Invalid("supplier_id", "Supplier not found.")
-		}
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePurchase")
 		return nil, err
 	}
@@ -128,7 +119,7 @@ func (q *purchaseService) DeletePurchase(ctx context.Context, tx pgx.Tx, request
 	return err
 }
 
-// finish refreshes the totals and the payable, then reads the purchase back.
+// finish refreshes the totals, then reads the purchase back.
 func (q *purchaseService) finish(ctx context.Context, tx pgx.Tx, request *models.PurchaseWrite) (*models.Purchase, error) {
 	ctxt := "PurchaseService-finish"
 	if err := q.recalculate(ctx, tx, request); err != nil {
@@ -190,7 +181,7 @@ func (q *purchaseService) addItems(ctx context.Context, tx pgx.Tx, request *mode
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
 			return err
 		}
-		if err = q.stockRepository.AverageUnitCost(ctx, tx, item.ProductID, item.Quantity, unitCost); err != nil {
+		if err = q.stockRepository.AverageUnitCost(ctx, tx, request.BranchID, item.ProductID, item.Quantity, unitCost, request.At); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAverageUnitCost")
 			return err
 		}
@@ -231,7 +222,7 @@ func (q *purchaseService) reverseItems(ctx context.Context, tx pgx.Tx, request *
 	return err
 }
 
-// recalculate refreshes the totals, the status and the payable of a purchase.
+// recalculate refreshes the totals of a purchase.
 func (q *purchaseService) recalculate(ctx context.Context, tx pgx.Tx, request *models.PurchaseWrite) error {
 	ctxt := "PurchaseService-recalculate"
 	totals, err := q.purchaseRepository.FindPurchaseTotals(ctx, tx, request.ID)
@@ -239,143 +230,11 @@ func (q *purchaseService) recalculate(ctx context.Context, tx pgx.Tx, request *m
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchaseTotals")
 		return err
 	}
-	credit := totals.PaymentType == models.PaymentTypeCredit
 	total := round2(math.Max(totals.Subtotal-totals.DiscountTotal, 0) + totals.TaxTotal + totals.FeeTotal)
-	paid := total
-	if credit {
-		if totals.SupplierID == nil {
-			return helper.Invalid("supplier_id", "A credit purchase needs a supplier.")
-		}
-		paid = 0
-		if totals.PaidAmount != nil {
-			paid = math.Min(*totals.PaidAmount, total)
-		}
-	}
-	// payments already recorded against the payable count as paid
-	settled := paid+totals.DebtPaid >= total
-	status := models.SaleStatusCompleted
-	if credit && !settled {
-		status = models.SaleStatusUnpaid
-	}
-	if err = q.purchaseRepository.UpdatePurchaseTotals(ctx, tx, request.ID, totals.Subtotal, total, paid, status, request.At); err != nil {
+	if err = q.purchaseRepository.UpdatePurchaseTotals(ctx, tx, request.ID, totals.Subtotal, total, request.At); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePurchaseTotals")
-		return err
-	}
-	if !credit || paid >= total {
-		if err = q.debtRepository.DeleteUnpaidPurchaseDebt(ctx, tx, request.ID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteUnpaidPurchaseDebt")
-		}
-		return err
-	}
-	debt := &models.DebtRecord{
-		BranchID:        request.BranchID,
-		Kind:            models.DebtKindPayable,
-		SupplierID:      totals.SupplierID,
-		PurchaseID:      &request.ID,
-		ReferenceNumber: totals.ReceiptNumber,
-		TransactionDate: totals.PurchaseDate,
-		DueDate:         totals.DueDate,
-		TotalAmount:     total,
-		PaidAmount:      paid + totals.DebtPaid,
-		Status:          models.DebtStatusUnpaid,
-		At:              request.At,
-	}
-	if settled {
-		debt.Status = models.DebtStatusPaid
-	}
-	exists, err := q.debtRepository.UpdatePurchaseDebt(ctx, tx, debt)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePurchaseDebt")
-		return err
-	}
-	if exists {
-		return nil
-	}
-	debt.PaidAmount = paid
-	if err = q.debtRepository.CreateDebt(ctx, tx, debt); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateDebt")
 	}
 	return err
-}
-
-// DebtService lists payables and receivables and records their payments.
-type DebtService interface {
-	FindDebts(ctx context.Context, request *models.DebtFilter) ([]*models.Debt, int64, error)
-	FindDebt(ctx context.Context, branchID, debtID uuid.UUID, kind string) (*models.Debt, error)
-	// PayDebt records a payment; a debt paid in full completes the sale or purchase it came from.
-	PayDebt(ctx context.Context, tx pgx.Tx, request *models.DebtPaymentCreate) (*models.DebtPaymentResponse, error)
-}
-
-type debtService struct {
-	debtRepository repositories.DebtRepository
-}
-
-func NewDebtService(
-	debtRepository repositories.DebtRepository,
-) DebtService {
-	return &debtService{
-		debtRepository: debtRepository,
-	}
-}
-
-func (q *debtService) FindDebts(ctx context.Context, request *models.DebtFilter) ([]*models.Debt, int64, error) {
-	ctxt := "DebtService-FindDebts"
-	response, total, err := q.debtRepository.FindDebts(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDebts")
-	}
-	return response, total, err
-}
-
-func (q *debtService) FindDebt(ctx context.Context, branchID, debtID uuid.UUID, kind string) (*models.Debt, error) {
-	ctxt := "DebtService-FindDebt"
-	response, err := q.debtRepository.FindDebt(ctx, branchID, debtID, kind)
-	if err != nil && !errors.Is(err, models.ErrDebtNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDebt")
-	}
-	return response, err
-}
-
-// debtTolerance absorbs the rounding of amounts typed with fractions.
-const debtTolerance = 0.004
-
-func (q *debtService) PayDebt(ctx context.Context, tx pgx.Tx, request *models.DebtPaymentCreate) (*models.DebtPaymentResponse, error) {
-	ctxt := "DebtService-PayDebt"
-	debt, err := q.debtRepository.LockDebt(ctx, tx, request.BranchID, request.DebtID, request.Kind)
-	if err != nil {
-		if !errors.Is(err, models.ErrDebtNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockDebt")
-		}
-		return nil, err
-	}
-	remaining := round2(debt.TotalAmount - debt.PaidAmount)
-	if remaining <= 0 {
-		return nil, models.ErrDebtPaid
-	}
-	if request.Amount > remaining+debtTolerance {
-		return nil, helper.Invalid("amount", "The amount is more than the remaining {amount}.", "amount", trimNumber(remaining))
-	}
-	response := &models.DebtPaymentResponse{ID: debt.ID, Status: models.DebtStatusUnpaid}
-	if response.Payment, err = q.debtRepository.CreateDebtPayment(ctx, tx, request); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateDebtPayment")
-		return nil, err
-	}
-	response.PaidAmount = round2(debt.PaidAmount + request.Amount)
-	response.RemainingAmount = round2(math.Max(debt.TotalAmount-response.PaidAmount, 0))
-	if response.PaidAmount >= debt.TotalAmount-debtTolerance {
-		response.Status = models.DebtStatusPaid
-	}
-	if err = q.debtRepository.UpdateDebtPaid(ctx, tx, debt.ID, response.PaidAmount, response.Status, request.At); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDebtPaid")
-		return nil, err
-	}
-	if response.Status == models.DebtStatusPaid {
-		if err = q.debtRepository.CompleteDocument(ctx, tx, debt, request.At); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCompleteDocument")
-			return nil, err
-		}
-	}
-	return response, nil
 }
 
 // ShiftService opens and closes cashier shifts.

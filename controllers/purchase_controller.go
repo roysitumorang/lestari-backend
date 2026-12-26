@@ -55,17 +55,15 @@ func purchaseError(err error) error {
 //	@Summary		List purchases
 //	@Description	Purchases of the active branch, newest first.
 //	@Tags			Purchases
-//	@Param			q				query		string	false	"search in number, supplier name, invoice number"
-//	@Param			supplier_id		query		string	false	"only this supplier (UUID)"
-//	@Param			payment_type	query		string	false	"only cash or only credit purchases"	Enums(cash, credit)
-//	@Param			start_date		query		string	false	"purchases on or after this date (YYYY-MM-DD)"
-//	@Param			end_date		query		string	false	"purchases on or before this date (YYYY-MM-DD)"
-//	@Param			sort			query		string	false	"sort field"		Enums(purchase_date, receipt_number, supplier_name, invoice_number, payment_type, due_date, subtotal, grand_total, paid_amount, staff_name, status, created_at)
-//	@Param			order			query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
-//	@Param			page			query		int		false	"page, from 1"		default(1)
-//	@Param			per_page		query		int		false	"rows per page"		default(25)	maximum(1000)
-//	@Success		200				{object}	helper.Response{data=helper.Pagination{rows=[]models.Purchase}}
-//	@Failure		401				{object}	helper.Response{data=helper.ErrorData}
+//	@Param			q			query		string	false	"search in number, invoice number"
+//	@Param			start_date	query		string	false	"purchases on or after this date (YYYY-MM-DD)"
+//	@Param			end_date	query		string	false	"purchases on or before this date (YYYY-MM-DD)"
+//	@Param			sort		query		string	false	"sort field"		Enums(purchase_date, receipt_number, invoice_number, subtotal, grand_total, staff_name, created_at)
+//	@Param			order		query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
+//	@Param			page		query		int		false	"page, from 1"		default(1)
+//	@Param			per_page	query		int		false	"rows per page"		default(25)	maximum(1000)
+//	@Success		200			{object}	helper.Response{data=helper.Pagination{rows=[]models.Purchase}}
+//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/purchases [get]
 func (q *purchaseController) V1Index(c fiber.Ctx) error {
 	ctx := c.Context()
@@ -83,21 +81,15 @@ func (q *purchaseController) V1Index(c fiber.Ctx) error {
 var purchaseExportColumns = []export.Column{
 	{Key: "id", Label: "id"},
 	{Key: "receipt_number", Label: "receipt_number"},
-	{Key: "supplier_id", Label: "supplier_id"},
-	{Key: "supplier_name", Label: "supplier_name"},
 	{Key: "purchase_date", Label: "purchase_date", Format: "date"},
 	{Key: "invoice_number", Label: "invoice_number"},
-	{Key: "payment_type", Label: "payment_type"},
 	{Key: "payment_method", Label: "payment_method"},
-	{Key: "due_date", Label: "due_date", Format: "date"},
-	{Key: "paid_amount", Label: "paid_amount", Format: "number"},
 	{Key: "subtotal", Label: "subtotal", Format: "number"},
 	{Key: "discount_total", Label: "discount_total", Format: "number"},
 	{Key: "tax_total", Label: "tax_total", Format: "number"},
 	{Key: "fee_total", Label: "fee_total", Format: "number"},
 	{Key: "grand_total", Label: "grand_total", Format: "number"},
 	{Key: "staff_name", Label: "staff_name"},
-	{Key: "status", Label: "status"},
 	{Key: "note", Label: "note"},
 	{Key: "created_at", Label: "created_at", Format: "datetime"},
 }
@@ -108,14 +100,12 @@ var purchaseExportColumns = []export.Column{
 //	@Description	The rows of the list (same filters and sorting, up to 50,000) as a file.
 //	@Tags			Purchases
 //	@Produce		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf
-//	@Param			format			query		string	false	"file format"	Enums(xlsx, csv, pdf)	default(xlsx)
-//	@Param			q				query		string	false	"search in number, supplier name, invoice number"
-//	@Param			supplier_id		query		string	false	"only this supplier (UUID)"
-//	@Param			payment_type	query		string	false	"only cash or only credit purchases"	Enums(cash, credit)
-//	@Param			start_date		query		string	false	"purchases on or after this date (YYYY-MM-DD)"
-//	@Param			end_date		query		string	false	"purchases on or before this date (YYYY-MM-DD)"
-//	@Success		200				{file}		binary
-//	@Failure		401				{object}	helper.Response{data=helper.ErrorData}
+//	@Param			format		query		string	false	"file format"	Enums(xlsx, csv, pdf)	default(xlsx)
+//	@Param			q			query		string	false	"search in number, invoice number"
+//	@Param			start_date	query		string	false	"purchases on or after this date (YYYY-MM-DD)"
+//	@Param			end_date	query		string	false	"purchases on or before this date (YYYY-MM-DD)"
+//	@Success		200			{file}		binary
+//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/purchases/export [get]
 func (q *purchaseController) V1Export(c fiber.Ctx) error {
 	ctx := c.Context()
@@ -162,7 +152,7 @@ func (q *purchaseController) write(c fiber.Ctx, ctxt string, create bool) (respo
 // V1Create godoc
 //
 //	@Summary		Record a purchase
-//	@Description	The number (PO/YYYYMMDD/NNNN) is generated. The stock of every item comes in at its cost after discount and the purchase price of the product becomes the weighted average. A credit purchase needs a supplier and, unless paid in full, becomes a payable.
+//	@Description	The number (PO/YYYYMMDD/NNNN) is generated. The stock of every item comes in at its cost after discount and the purchase price of the product becomes the weighted average.
 //	@Tags			Purchases
 //	@Param			request	body		models.PurchaseRequest	true	"purchase"
 //	@Success		201		{object}	helper.Response{data=models.Purchase}
@@ -205,7 +195,7 @@ func (q *purchaseController) V1Show(c fiber.Ctx) error {
 // V1Update godoc
 //
 //	@Summary		Update a purchase
-//	@Description	Only the attributes sent are changed, and only those that differ are written. Sending items replaces every line: the stock of the old lines is taken back and the new lines are received. The totals and the payable follow.
+//	@Description	Only the attributes sent are changed, and only those that differ are written. Sending items replaces every line: the stock of the old lines is taken back and the new lines are received. The totals follow.
 //	@Tags			Purchases
 //	@Param			id		path		string					true	"purchase id (UUID)"
 //	@Param			request	body		models.PurchaseRequest	true	"attributes to change"

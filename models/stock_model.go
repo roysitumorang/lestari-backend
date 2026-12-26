@@ -156,7 +156,9 @@ type StockChange struct {
 	UnitCost *float64
 	Actor    Actor
 	Note     string
-	At       time.Time
+	// At is when it happened; ReceivedAt when the server learned of it, for sales made offline (At when empty).
+	At,
+	ReceivedAt time.Time
 }
 
 // StockAdjustmentRequest is the body of POST /inventory/stocks/{product_id}/adjustments.

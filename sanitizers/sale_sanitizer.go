@@ -32,12 +32,9 @@ func FindSales(c fiber.Ctx) *models.SaleFilter {
 	response := &models.SaleFilter{
 		Keyword:       strings.TrimSpace(c.Query("q")),
 		PaymentMethod: c.Query("payment_method"),
-		PaymentType:   c.Query("payment_type"),
-		Status:        c.Query("status"),
 		Sortings:      sortings(c, models.MapSaleSortings),
 	}
 	response.CashierID, _ = QueryID(c, "cashier_id")
-	response.CustomerID, _ = QueryID(c, "customer_id")
 	response.StartDate, response.EndDate = dateFilter(c)
 	response.Limit, response.Page = paging(c)
 	return response
@@ -53,17 +50,11 @@ func ValidateSale(c fiber.Ctx, now time.Time) (*models.SaleRequest, time.Time, e
 	if len(response.Items) == 0 {
 		v.Add("items", "Add at least one item.")
 	}
-	if response.PaymentType == "" {
-		response.PaymentType = models.PaymentTypeCash
-	}
 	if response.PaymentMethod == "" {
 		response.PaymentMethod = "cash"
 	}
-	if !slices.Contains(models.PaymentTypes, response.PaymentType) {
-		v.Add("payment_type", "Must be one of: cash, credit.")
-	}
-	if response.PaymentType == models.PaymentTypeCredit && response.CustomerID == nil {
-		v.Add("customer_id", "A credit sale needs a customer.")
+	if !slices.Contains(models.SalePaymentMethods, response.PaymentMethod) {
+		v.Add("payment_method", "Choose a payment method.")
 	}
 	for i, item := range response.Items {
 		if item == nil || item.Quantity <= 0 {
@@ -73,11 +64,6 @@ func ValidateSale(c fiber.Ctx, now time.Time) (*models.SaleRequest, time.Time, e
 	if response.CreatedAt != "" {
 		if now, err = time.Parse(time.RFC3339, response.CreatedAt); err != nil {
 			v.Add("created_at", "Use an ISO 8601 date-time.")
-		}
-	}
-	if response.DueDate != "" {
-		if _, err = time.Parse(time.DateOnly, response.DueDate); err != nil {
-			v.Add("due_date", "Use the format YYYY-MM-DD.")
 		}
 	}
 	return response, now, v.Err()
@@ -95,8 +81,8 @@ func FindReturns(c fiber.Ctx, kind string) *models.ReturnFilter {
 	return response
 }
 
-// ValidateReturn reads the body of a return; a purchase return is refunded in cash or by reducing the payable.
-func ValidateReturn(c fiber.Ctx, kind string) (*models.ReturnRequest, error) {
+// ValidateReturn reads the body of a return, refunded in cash unless it says otherwise.
+func ValidateReturn(c fiber.Ctx) (*models.ReturnRequest, error) {
 	response, err := Decode[models.ReturnRequest](c)
 	if err != nil {
 		return nil, err
@@ -104,27 +90,21 @@ func ValidateReturn(c fiber.Ctx, kind string) (*models.ReturnRequest, error) {
 	if response.RefundMethod == "" {
 		response.RefundMethod = models.RefundMethodCash
 	}
-	if kind == models.ReturnKindPurchase && response.RefundMethod != models.RefundMethodCash && response.RefundMethod != models.RefundMethodReducePayable {
-		return nil, helper.Invalid("refund_method", "Must be one of: cash, reduce_payable.")
-	}
 	return response, nil
 }
 
 // FindPurchases reads the list query of purchases.
 func FindPurchases(c fiber.Ctx) *models.PurchaseFilter {
 	response := &models.PurchaseFilter{
-		Keyword:     strings.TrimSpace(c.Query("q")),
-		PaymentType: c.Query("payment_type"),
-		Sortings:    sortings(c, models.MapPurchaseSortings),
+		Keyword:  strings.TrimSpace(c.Query("q")),
+		Sortings: sortings(c, models.MapPurchaseSortings),
 	}
-	response.SupplierID, _ = QueryID(c, "supplier_id")
 	response.StartDate, response.EndDate = dateFilter(c)
 	response.Limit, response.Page = paging(c)
 	return response
 }
 
-// ValidatePurchase reads the body of a purchase. A new purchase needs a date and items and is paid in cash unless
-// it says otherwise; an update changes what was sent.
+// ValidatePurchase reads the body of a purchase. A new purchase needs a date and items; an update changes what was sent.
 func ValidatePurchase(c fiber.Ctx, create bool) (*models.PurchaseWrite, error) {
 	b, err := parseBody(c)
 	if err != nil {
@@ -132,13 +112,9 @@ func ValidatePurchase(c fiber.Ctx, create bool) (*models.PurchaseWrite, error) {
 	}
 	response := &models.PurchaseWrite{}
 	v := &helper.Validation{}
-	response.SupplierID = b.id(v, response, "supplier_id")
 	response.PurchaseDate = b.date(v, response, "purchase_date")
 	response.InvoiceNumber = b.text(v, response, "invoice_number")
-	response.PaymentType = b.text(v, response, "payment_type", models.PaymentTypes...)
 	response.PaymentMethod = b.text(v, response, "payment_method", models.SalePaymentMethods...)
-	response.DueDate = b.date(v, response, "due_date")
-	response.PaidAmount = b.number(v, response, "paid_amount", zero, nil)
 	response.DiscountTotal = b.number(v, response, "discount_total", zero, nil)
 	response.TaxTotal = b.number(v, response, "tax_total", zero, nil)
 	response.FeeTotal = b.number(v, response, "fee_total", zero, nil)
@@ -156,47 +132,6 @@ func ValidatePurchase(c fiber.Ctx, create bool) (*models.PurchaseWrite, error) {
 	if create {
 		required(v, "purchase_date", response.PurchaseDate == nil)
 		required(v, "items", !response.HasItems)
-		if response.PaymentType == nil {
-			response.PaymentType = new(models.PaymentTypeCash)
-		}
-	}
-	return response, v.Err()
-}
-
-// FindDebts reads the list query of payables (kind payable, filtered by supplier_id) and receivables (kind
-// receivable, filtered by customer_id).
-func FindDebts(c fiber.Ctx, kind string) *models.DebtFilter {
-	response := &models.DebtFilter{
-		Kind:     kind,
-		Keyword:  strings.TrimSpace(c.Query("q")),
-		Status:   c.Query("status"),
-		Overdue:  c.Query("overdue") == "true",
-		Sortings: sortings(c, models.MapDebtSortings),
-	}
-	party := "supplier_id"
-	if kind == models.DebtKindReceivable {
-		party = "customer_id"
-	}
-	response.PartyID, _ = QueryID(c, party)
-	response.Limit, response.Page = paging(c)
-	return response
-}
-
-// ValidateDebtPayment reads the body of a payment against a payable or a receivable.
-func ValidateDebtPayment(c fiber.Ctx) (*models.DebtPaymentRequest, error) {
-	response, err := Decode[models.DebtPaymentRequest](c)
-	if err != nil {
-		return nil, err
-	}
-	v := &helper.Validation{}
-	if response.Amount <= 0 {
-		v.Add("amount", "Enter an amount above 0.")
-	}
-	if _, err = time.Parse(time.DateOnly, response.PaymentDate); err != nil {
-		v.Add("payment_date", "Use the format YYYY-MM-DD.")
-	}
-	if !slices.Contains(models.SalePaymentMethods, response.PaymentMethod) {
-		v.Add("payment_method", "Choose a payment method.")
 	}
 	return response, v.Err()
 }
@@ -208,19 +143,13 @@ func FindReport(c fiber.Ctx, dated bool) (*models.ReportFilter, error) {
 		Keyword:       strings.TrimSpace(c.Query("q")),
 		Type:          strings.TrimSpace(c.Query("type")),
 		PaymentMethod: strings.TrimSpace(c.Query("payment_method")),
-		PaymentType:   strings.TrimSpace(c.Query("payment_type")),
 		Status:        strings.TrimSpace(c.Query("status")),
-		GroupBy:       strings.TrimSpace(c.Query("group_by")),
 		Direction:     strings.TrimSpace(c.Query("direction")),
 		Role:          strings.TrimSpace(c.Query("role")),
-		IncludeUnpaid: c.Query("include_unpaid") == "true",
 	}
 	response.CashierID, _ = QueryID(c, "cashier_id")
 	response.CategoryID, _ = QueryID(c, "category_id")
 	response.StaffID, _ = QueryID(c, "staff_id")
-	response.SupplierID, _ = QueryID(c, "supplier_id")
-	response.CustomerID, _ = QueryID(c, "customer_id")
-	response.PromotionID, _ = QueryID(c, "promotion_id")
 	response.CashDrawerID, _ = QueryID(c, "cash_drawer_id")
 	response.Limit, response.Page = pageOf(c, 50)
 	if !dated {
@@ -231,7 +160,7 @@ func FindReport(c fiber.Ctx, dated bool) (*models.ReportFilter, error) {
 	return response, err
 }
 
-// FindDashboard reads ?date (today by default) and the unpaid-sales switches of the dashboard.
+// FindDashboard reads ?date (today by default) of the dashboard.
 func FindDashboard(c fiber.Ctx) (*models.DashboardFilter, error) {
 	now := time.Now().In(helper.Location)
 	day, err := time.ParseInLocation(time.DateOnly, c.Query("date", now.Format(time.DateOnly)), helper.Location)
@@ -239,9 +168,7 @@ func FindDashboard(c fiber.Ctx) (*models.DashboardFilter, error) {
 		return nil, helper.Invalid("date", "Use the format YYYY-MM-DD.")
 	}
 	return &models.DashboardFilter{
-		Date:                 day.Format(time.DateOnly),
-		PreviousDate:         day.AddDate(0, 0, -1).Format(time.DateOnly),
-		IncludeUnpaidRevenue: c.Query("include_unpaid_revenue") == "true",
-		IncludeUnpaidProfit:  c.Query("include_unpaid_profit") == "true",
+		Date:         day.Format(time.DateOnly),
+		PreviousDate: day.AddDate(0, 0, -1).Format(time.DateOnly),
 	}, nil
 }

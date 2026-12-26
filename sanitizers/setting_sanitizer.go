@@ -84,11 +84,6 @@ func ValidateSetting(c fiber.Ctx, key string) (map[string]any, error) {
 	}
 	q := &settingPatch{b: b, v: &helper.Validation{}, nulls: &models.Nulls{}, out: map[string]any{}}
 	switch key {
-	case models.SettingPoints:
-		q.flags("is_enabled", "earn_on_credit_sales")
-		for _, attribute := range []string{"earn_spend_amount", "earn_points", "redeem_point_value", "minimum_redeem_points", "expiry_days"} {
-			q.number(attribute, zero, nil)
-		}
 	case models.SettingStore:
 		q.texts("logo_url", "cover_url", "name", "owner_name", "phone", "motto", "business_type", "business_type_other", "address", "postal_code")
 		q.required("name")

@@ -46,8 +46,6 @@ func NewSettingController(
 // Mount registers the routes of /settings.
 func (q *settingController) Mount(r fiber.Router) {
 	private := r.Group("", q.authService.Middleware())
-	private.Get("/points", q.V1Points)
-	private.Put("/points", q.V1UpdatePoints)
 	private.Get("/store", q.V1Store)
 	private.Put("/store", q.V1UpdateStore)
 	private.Get("/default-tax", q.V1DefaultTax)
@@ -60,7 +58,6 @@ func (q *settingController) Mount(r fiber.Router) {
 	private.Put("/receipt", q.V1UpdateReceipt)
 	private.Get("/display", q.V1Display)
 	private.Put("/display", q.V1UpdateDisplay)
-	private.Get("/storage", q.V1Storage)
 	private.Post("/reset-data/otp", q.V1ResetCode)
 	private.Post("/reset-data", q.V1ResetData)
 }
@@ -109,32 +106,6 @@ func updateSetting(c fiber.Ctx, ctxt string, settingService services.SettingServ
 	}
 	record(c, activityService, "settings_updated", i18n.Tr("Updated {key} settings", "key", key))
 	return helper.OK(c, response)
-}
-
-// V1Points godoc
-//
-//	@Summary	Get the settings of loyalty points
-//	@Tags		Settings
-//	@Success	200	{object}	helper.Response{data=models.PointsSetting}
-//	@Failure	401	{object}	helper.Response{data=helper.ErrorData}
-//	@Router		/settings/points [get]
-func (q *settingController) V1Points(c fiber.Ctx) error {
-	return showSetting(c, "SettingController-V1Points", q.settingService, models.SettingPoints)
-}
-
-// V1UpdatePoints godoc
-//
-//	@Summary		Update the settings of loyalty points
-//	@Description	Only the attributes present in the body are changed; null clears an optional one. When no value differs from the stored one nothing is written. Cashiers cannot change settings.
-//	@Tags			Settings
-//	@Param			request	body		models.PointsSetting	true	"attributes to change"
-//	@Success		200		{object}	helper.Response{data=models.PointsSetting}
-//	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		403		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/settings/points [put]
-func (q *settingController) V1UpdatePoints(c fiber.Ctx) error {
-	return updateSetting(c, "SettingController-V1UpdatePoints", q.settingService, q.activityService, models.SettingPoints)
 }
 
 // V1Store godoc
@@ -291,24 +262,6 @@ func (q *settingController) V1Display(c fiber.Ctx) error {
 //	@Router			/settings/display [put]
 func (q *settingController) V1UpdateDisplay(c fiber.Ctx) error {
 	return updateSetting(c, "SettingController-V1UpdateDisplay", q.settingService, q.activityService, models.SettingDisplay)
-}
-
-// V1Storage godoc
-//
-//	@Summary	Get storage usage
-//	@Tags		Settings
-//	@Success	200	{object}	helper.Response{data=models.Storage}
-//	@Failure	401	{object}	helper.Response{data=helper.ErrorData}
-//	@Router		/settings/storage [get]
-func (q *settingController) V1Storage(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "SettingController-V1Storage"
-	response, err := q.settingService.FindStorage(ctx, currentStoreID(c))
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStorage")
-		return err
-	}
-	return helper.OK(c, response)
 }
 
 // mask hides most of an email address or a phone number.

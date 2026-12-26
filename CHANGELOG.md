@@ -4,23 +4,35 @@ Notable changes to this project. Versions follow [Semantic Versioning](https://s
 
 ## Unreleased
 
-This version removes features. **Back up the database before upgrading:** the migration deletes their data for good.
+Lestari becomes a point of sale for one shop, run by an owner and cashiers, with a cashier app that works offline.
 
-### Removed
+**Back up the database before upgrading.** Two migrations delete the data of the removed features for good. Settle open customer and supplier debts first: afterwards every sale and purchase counts as paid in full.
 
-- **Growth extras:** reward missions, referral program, business loans and integrations
-- **Subscription billing:** plans, premium coins, vouchers, invoices, paid plugins, branch renewals, storage quotas and the payment webhook
-- **PPOB:** deposits, price lists, sales, the PPOB PIN and the PPOB report
-- **Online selling:** online orders, payout accounts, online store, link page, QR ordering and store ratings
+### Added
 
-These endpoints now answer `404`. `active_plugins`, `store.plan` and `store.plan_expires_at` are gone from the signed-in user, `show_in_online_store` and `online_description` from products, `subscription_expires_at` from branches, and the `ppob` and `online_store` access rights from staff.
+- **Offline sync for a cashier app:** `GET /sync` downloads products, prices, stock and settings; `POST /sync` uploads shifts, cash entries, sales and returns. Sending the same records twice stores them once
+- **Prices per branch:** every branch has its own selling price, cost and stock for a shared product list
+- **`BRANCHES_ENABLED`:** the endpoints for several branches are closed unless it is `1`. `GET /auth/me` and the sign-in answer report it in `features.branches`
 
 ### Changed
 
-- Features that needed a plugin are always available. A service charge or rounding that was switched on but inactive without the plugin now applies to new sales
-- `GET /settings/storage` reports the space used, without a quota
+- **Two roles, checked by the server.** Cashiers reach only selling, returns, shifts, sync and their own account, and never see cost prices or profit. Access rights were stored before but not checked. Administrators and managers become cashiers, so give the owner account to whoever manages the shop
+- Products, categories, taxes and discounts are shared by the whole store. Copies of a product in several branches become one product, with the price and stock each branch had
+- `GET /branch-products` has its own `id` plus `product_id`; a branch no longer has a login of its own
+- A customer can no longer return more of an item than is left of the sale after earlier returns
+- A service charge or rounding that was switched on but inactive without its plugin now applies to new sales
 
-Sales, purchases, stock and stock history are not affected.
+### Removed
+
+- **Customers and suppliers**, customer types, points, credit sales and purchases, payables and receivables. Their names are kept in the notes of the sales and purchases
+- **Promotions, commissions, staff attendance, support access** and access rights
+- **Reports:** visitors, points, promotions, fees on purchases and MDR fees. The MDR still counts in profit and loss
+- **Growth extras:** reward missions, referral program, business loans and integrations
+- **Subscription billing:** plans, premium coins, vouchers, invoices, paid plugins, branch renewals, storage usage and the payment webhook
+- **PPOB** and **online selling** (orders, online store, link page, QR ordering, store ratings)
+- Copying products to a branch: a new branch has every product from the start
+
+The API goes from 344 to 192 operations; removed ones answer `404`.
 
 ## 1.0.0 - 2026-12-26
 

@@ -400,7 +400,8 @@ func (q *stockOpnameRepository) FindStockOpnameItems(
 		, i.note
 		, COALESCE(p.stock, 0)::float8
 	FROM stock_opname_items i
-	LEFT JOIN products p ON p.id = i.product_id
+	JOIN stock_opnames o ON o.id = i.opname_id
+	LEFT JOIN product_details p ON p.id = i.product_id AND p.branch_id = o.branch_id
 	WHERE i.opname_id = $1
 	ORDER BY i.id`)
 	var (

@@ -54,9 +54,10 @@ func NewBranchProductRepository(
 	}
 }
 
-// branchProductColumns is the SELECT list of a branch product (products, alias t), in the order
+// branchProductColumns is the SELECT list of a branch product (product_details, alias t), in the order
 // scanBranchProduct reads it.
-const branchProductColumns = `t.id
+const branchProductColumns = `t.branch_product_id
+	, t.id
 	, t.branch_id
 	, COALESCE((SELECT r.name FROM branches r WHERE r.id = t.branch_id), '')
 	, t.name
@@ -71,7 +72,7 @@ const branchProductColumns = `t.id
 
 // branchProductSortings maps the sortable fields to their SQL expressions.
 var branchProductSortings = map[string]string{
-	"id":             "t.id",
+	"id":             "t.branch_product_id",
 	"created_at":     "t.created_at",
 	"updated_at":     "t.updated_at",
 	"branch_id":      "t.branch_id",
@@ -89,6 +90,7 @@ func scanBranchProduct(row pgx.Row) (*models.BranchProduct, error) {
 	var response models.BranchProduct
 	err := row.Scan(
 		&response.ID,
+		&response.ProductID,
 		&response.BranchID,
 		&response.BranchName,
 		&response.ProductName,
@@ -113,7 +115,7 @@ func (q *branchProductRepository) FindBranchProducts(
 	defer pools.BuilderPool.Put(sb)
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM products t %s", condition)
+	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM product_details t %s", condition)
 	var total int64
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
@@ -125,7 +127,7 @@ func (q *branchProductRepository) FindBranchProducts(
 		return response, 0, nil
 	}
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT %s FROM products t %s ORDER BY ", branchProductColumns, condition)
+	_, _ = fmt.Fprintf(sb, "SELECT %s FROM product_details t %s ORDER BY ", branchProductColumns, condition)
 	if len(request.Sortings) == 0 {
 		_, _ = sb.WriteString("t.branch_id, t.name")
 	}
@@ -172,7 +174,7 @@ func (q *branchProductRepository) FindBranchProduct(
 	defer pools.BuilderPool.Put(sb)
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT %s FROM products t %s LIMIT 1", branchProductColumns, condition)
+	_, _ = fmt.Fprintf(sb, "SELECT %s FROM product_details t %s LIMIT 1", branchProductColumns, condition)
 	var row pgx.Row
 	if tx != nil {
 		row = tx.QueryRow(ctx, sb.String(), params...)
@@ -198,69 +200,25 @@ func (q *branchProductRepository) UpdateBranchProduct(
 	request *models.BranchProduct,
 ) (*models.BranchProduct, error) {
 	ctxt := "BranchProductRepository-UpdateBranchProduct"
-	sb := pools.BuilderPool.Get()
-	defer pools.BuilderPool.Put(sb)
-	sb.Reset()
-	_, _ = sb.WriteString(`SELECT t.selling_price::float8
-		, t.purchase_price::float8
+	current, err := queryRow[models.BranchProduct](ctx, tx, ctxt, `SELECT t.selling_price
+		, t.purchase_price
 		, t.is_available
-	FROM products t
+	FROM branch_products t
 	WHERE t.id = $1
 		AND t.branch_id = $2
-		AND t.deleted_at IS NULL
-	FOR NO KEY UPDATE`)
-	var current models.BranchProduct
-	err := tx.QueryRow(
-		ctx,
-		sb.String(),
-		request.ID,
-		request.BranchID,
-	).Scan(
-		&current.SellingPrice,
-		&current.PurchasePrice,
-		&current.IsAvailable,
-	)
+	FOR NO KEY UPDATE`, request.ID, request.BranchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrBranchProductNotFound
 	}
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return nil, err
 	}
-	var params []any
-	var n int
-	sb.Reset()
-	_, _ = sb.WriteString("UPDATE products SET")
-	if current.SellingPrice != request.SellingPrice {
-		params = append(params, request.SellingPrice)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " selling_price = $%d", n)
-	}
-	if current.PurchasePrice != request.PurchasePrice {
-		params = append(params, request.PurchasePrice)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " purchase_price = $%d", n)
-	}
-	if current.IsAvailable != request.IsAvailable {
-		params = append(params, request.IsAvailable)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " is_available = $%d", n)
-	}
-	if len(params) > 0 {
-		params = append(params, request.UpdatedAt)
-		_, _ = fmt.Fprintf(sb, ", updated_at = $%d", len(params))
-		params = append(params, request.ID)
-		_, _ = fmt.Fprintf(sb, " WHERE id = $%d", len(params))
-		if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-			return nil, err
-		}
+	var update changes
+	update.set(current.SellingPrice != request.SellingPrice, "selling_price", request.SellingPrice)
+	update.set(current.PurchasePrice != request.PurchasePrice, "purchase_price", request.PurchasePrice)
+	update.set(current.IsAvailable != request.IsAvailable, "is_available", request.IsAvailable)
+	if err = update.apply(ctx, tx, ctxt, "branch_products", request.ID, request.UpdatedAt); err != nil {
+		return nil, err
 	}
 	return q.FindBranchProduct(ctx, tx, models.NewBranchProductFilter().WithBranchProductIDs(request.ID))
 }
@@ -275,35 +233,28 @@ func (q *branchProductRepository) SyncPrices(
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
 	params := []any{request.HeadOfficeID, request.BranchIDs, request.StoreID, request.At}
-	_, _ = sb.WriteString(`UPDATE products t SET
+	_, _ = sb.WriteString(`UPDATE branch_products t SET
 		selling_price = hq.selling_price
 		, updated_at = $4
-	FROM products hq
+	FROM branch_products hq
 	WHERE hq.branch_id = $1
-		AND hq.deleted_at IS NULL
-		AND (t.source_product_id = hq.id OR LOWER(t.sku) = LOWER(hq.sku))
+		AND t.product_id = hq.product_id
 		AND t.branch_id = ANY($2)
 		AND t.branch_id IN (SELECT r.id FROM branches r WHERE r.store_id = $3)
 		AND t.branch_id <> $1
 		AND t.selling_price <> hq.selling_price`)
 	if len(request.ProductIDs) > 0 {
 		params = append(params, request.ProductIDs)
-		n := len(params)
-		_, _ = fmt.Fprintf(sb, " AND (hq.id = ANY($%d) OR t.id = ANY($%d))", n, n)
+		_, _ = fmt.Fprintf(sb, " AND t.product_id = ANY($%d)", len(params))
 	}
-	tag, err := tx.Exec(ctx, sb.String(), params...)
-	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
-	}
-	return tag.RowsAffected(), nil
+	return execute(ctx, tx, ctxt, sb.String(), params...)
 }
 
 func (q *branchProductRepository) buildCondition(request *models.BranchProductFilter, sb *strings.Builder) (condition string, params []any) {
 	conds := []string{"t.deleted_at IS NULL"}
 	if len(request.BranchProductIDs) > 0 {
 		params = append(params, request.BranchProductIDs)
-		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))
+		conds = append(conds, helper.Sprintf("t.branch_product_id = ANY($%d)", len(params)))
 	}
 	if len(request.StoreIDs) > 0 {
 		params = append(params, request.StoreIDs)

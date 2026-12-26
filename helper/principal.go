@@ -1,21 +1,18 @@
 package helper
 
 import (
-	"slices"
-
 	"github.com/gofiber/fiber/v3"
 )
 
 // Principal is the authenticated user plus the store/branch the request acts on.
 type Principal struct {
-	UserID      string
-	StoreID     string
-	BranchID    string // active branch (X-Branch-Id or the user's default)
-	HeadOffice  string // head-office branch of the store
-	Role        string
-	Name        string
-	Email       string
-	Permissions []string
+	UserID     string
+	StoreID    string
+	BranchID   string // active branch (X-Branch-Id or the user's default)
+	HeadOffice string // head-office branch of the store
+	Role       string
+	Name       string
+	Email      string
 }
 
 const principalKey = "lestari.principal"
@@ -31,10 +28,3 @@ func P(c fiber.Ctx) *Principal {
 }
 
 func (p *Principal) IsOwner() bool { return p.Role == "owner" }
-
-func (p *Principal) Can(perm string) bool {
-	if p.Role == "owner" || p.Role == "administrator" {
-		return true
-	}
-	return slices.Contains(p.Permissions, perm)
-}

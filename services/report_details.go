@@ -12,7 +12,7 @@ import (
 // reportDetails are the detail lists of the reports and the dashboard.
 type reportDetails interface {
 	FindSalesOfDay(ctx context.Context, branchID uuid.UUID, day string) ([]*models.ReportSale, error)
-	FindSalesOf(ctx context.Context, f *models.ReportFilter, kind string, id uuid.UUID) ([]*models.ReportSale, error)
+	FindSalesOfProduct(ctx context.Context, f *models.ReportFilter, productID uuid.UUID) ([]*models.ReportSale, error)
 	// FindDashboard gathers the day of the dashboard; the alerts are added by the caller, who knows the language.
 	FindDashboard(ctx context.Context, f *models.DashboardFilter) (*models.Dashboard, error)
 }
@@ -26,11 +26,11 @@ func (q *reportService) FindSalesOfDay(ctx context.Context, branchID uuid.UUID, 
 	return response, err
 }
 
-func (q *reportService) FindSalesOf(ctx context.Context, f *models.ReportFilter, kind string, id uuid.UUID) ([]*models.ReportSale, error) {
-	ctxt := "ReportService-FindSalesOf"
-	response, err := q.reportRepository.FindSalesOf(ctx, f, kind, id)
+func (q *reportService) FindSalesOfProduct(ctx context.Context, f *models.ReportFilter, productID uuid.UUID) ([]*models.ReportSale, error) {
+	ctxt := "ReportService-FindSalesOfProduct"
+	response, err := q.reportRepository.FindSalesOfProduct(ctx, f, productID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSalesOf")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSalesOfProduct")
 	}
 	return response, err
 }

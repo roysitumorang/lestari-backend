@@ -464,18 +464,6 @@ func Int(m map[string]any, k string) (int64, bool) {
 	return int64(f), ok
 }
 
-func Bool(m map[string]any, k string) bool {
-	switch v := m[k].(type) {
-	case bool:
-		return v
-	case string:
-		return v == "true" || v == "1" || v == "on"
-	case float64:
-		return v != 0
-	}
-	return false
-}
-
 func Items(m map[string]any, k string) []map[string]any {
 	arr, _ := m[k].([]any)
 	out := make([]map[string]any, 0, len(arr))

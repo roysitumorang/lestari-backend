@@ -94,11 +94,11 @@ func (q *productService) FindProduct(
 	return response, err
 }
 
-// checkReferences makes sure every related row belongs to the same branch.
+// checkReferences makes sure every related row belongs to the same store.
 func (q *productService) checkReferences(ctx context.Context, tx pgx.Tx, request *models.Product) error {
 	v := &helper.Validation{}
 	if request.CategoryID != nil {
-		exists, err := repositories.ReferenceExists(ctx, tx, "categories", "branch_id", *request.CategoryID, request.BranchID)
+		exists, err := repositories.ReferenceExists(ctx, tx, "categories", "store_id", *request.CategoryID, request.StoreID)
 		if err != nil {
 			return err
 		}
@@ -107,7 +107,7 @@ func (q *productService) checkReferences(ctx context.Context, tx pgx.Tx, request
 		}
 	}
 	if request.TaxID != nil {
-		exists, err := repositories.ReferenceExists(ctx, tx, "taxes", "branch_id", *request.TaxID, request.BranchID)
+		exists, err := repositories.ReferenceExists(ctx, tx, "taxes", "store_id", *request.TaxID, request.StoreID)
 		if err != nil {
 			return err
 		}

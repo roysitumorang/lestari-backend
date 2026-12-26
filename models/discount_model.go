@@ -28,7 +28,7 @@ var (
 // Discount is one row of discounts.
 type Discount struct {
 	ID        uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	BranchID  uuid.UUID `json:"-"`
+	StoreID   uuid.UUID `json:"-"`
 	Name      string    `json:"name" example:"Member day"`
 	Type      string    `json:"type" example:"percent" enums:"percent,amount"`
 	Value     float64   `json:"value" example:"10"`
@@ -67,7 +67,7 @@ func (q *DiscountRequest) Apply(discount *Discount) *Discount {
 // DiscountFilter selects discounts; build it with NewDiscountFilter().With…().
 type DiscountFilter struct {
 	DiscountIDs,
-	BranchIDs []uuid.UUID
+	StoreIDs []uuid.UUID
 	IsActive *bool
 	Keyword  string
 	Sortings []Sorting
@@ -84,8 +84,8 @@ func (q *DiscountFilter) WithDiscountIDs(discountIDs ...uuid.UUID) *DiscountFilt
 	return q
 }
 
-func (q *DiscountFilter) WithBranchIDs(branchIDs ...uuid.UUID) *DiscountFilter {
-	q.BranchIDs = branchIDs
+func (q *DiscountFilter) WithStoreIDs(storeIDs ...uuid.UUID) *DiscountFilter {
+	q.StoreIDs = storeIDs
 	return q
 }
 

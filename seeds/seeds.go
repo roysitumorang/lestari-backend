@@ -1,5 +1,5 @@
 // Package seeds creates a demo store with realistic data by calling the HTTP API,
-// so the demo also exercises the real business rules (pricing, stock, debts, points).
+// so the demo also exercises the real business rules (pricing, stock, purchases).
 package seeds
 
 import (
@@ -10,7 +10,6 @@ import (
 	"io"
 	"math/rand"
 	"net/http/httptest"
-	"strconv"
 	"time"
 
 	"github.com/goccy/go-json"
@@ -132,7 +131,6 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 	}
 	c.do("PUT", "/settings/store", map[string]any{"name": "Apotik Lestari", "owner_name": "Abigael Lestari", "phone": "+6281234567890", "address": "Jl. Sisingamangaraja No. 12, Balige",
 		"business_type": "Pharmacy & beauty", "province_id": province, "city_id": city, "latitude": 2.3333, "longitude": 99.0667, "motto": "Sehat bersama Lestari"})
-	c.do("PUT", "/settings/points", map[string]any{"is_enabled": true, "earn_spend_amount": 10000, "earn_points": 1, "redeem_point_value": 100})
 
 	// ---------- master data ----------
 	cats := map[string]string{}
@@ -141,11 +139,9 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 	}
 	tax := id(c.do("POST", "/taxes", map[string]any{"name": "VAT 11%", "rate": 11}))
 	_ = tax
-	c.do("POST", "/discounts", map[string]any{"name": "Member 5%", "type": "percent", "value": 5})
+	c.do("POST", "/discounts", map[string]any{"name": "5% off", "type": "percent", "value": 5})
 	c.do("POST", "/discounts", map[string]any{"name": "Rp 2.000 off", "type": "amount", "value": 2000})
 	packing := id(c.do("POST", "/fees", map[string]any{"name": "Packaging", "amount_type": "amount", "amount": 1000}))
-	member := id(c.do("POST", "/customer-types", map[string]any{"name": "Member", "discount_type": "percent", "discount_value": 2, "point_multiplier": 1.5}))
-	reseller := id(c.do("POST", "/customer-types", map[string]any{"name": "Reseller", "point_multiplier": 1}))
 
 	type prod struct {
 		name, cat, unit string
@@ -171,41 +167,18 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 			body["price_type"] = "wholesale"
 			body["wholesale_prices"] = []any{map[string]any{"min_quantity": 12, "price": p.price * 0.9}, map[string]any{"min_quantity": 24, "price": p.price * 0.85}}
 		}
-		if p.cat == "Vitamins" {
-			body["points_earned"] = 2
-		}
 		pid := id(c.do("POST", "/products", body))
 		productIDs = append(productIDs, pid)
 		left[pid] = p.stock - p.min // keep some stock on the shelf
 	}
 	c.do("POST", "/products", map[string]any{"name": "Blood pressure check", "item_type": "service", "selling_price": 10000, "category_id": cats["Medical devices"]})
 
-	var customers []string
-	for i, n := range []string{"Rina Simanjuntak", "Budi Hutapea", "Sari Panjaitan", "Joko Sitorus", "Maria Nainggolan", "Toko Obat Sehat (reseller)"} {
-		t := member
-		if i == 5 {
-			t = reseller
-		}
-		customers = append(customers, id(c.do("POST", "/customers", map[string]any{"name": n, "phone": fmt.Sprintf("+62812000%04d", i+1), "code": fmt.Sprintf("C%03d", i+1),
-			"customer_type_id": t, "address": "Balige, Toba"})))
-	}
-	var suppliers []string
-	for i, n := range []string{"PT Kimia Farma Trading", "CV Medika Sumatera", "PT Enseval Putera"} {
-		suppliers = append(suppliers, id(c.do("POST", "/suppliers", map[string]any{"name": n, "contact_person": "Sales " + strconv.Itoa(i+1), "phone": fmt.Sprintf("+6261400%04d", i+1), "code": fmt.Sprintf("S%02d", i+1), "address": "Medan"})))
-	}
-	cashier := id(c.do("POST", "/staff", map[string]any{"name": "Vina Pazary", "email": "kasir@lestari.id", "password": b64("kasir12345"), "role": "cashier", "phone": "+6281299990001"}))
-	c.do("POST", "/staff", map[string]any{"name": "Roy Situmorang", "email": "manajer@lestari.id", "password": b64("manajer12345"), "role": "manager"})
-	c.do("POST", "/promotions", map[string]any{"name": "Vitamin week", "type": "product_discount", "start_date": now.AddDate(0, 0, -10).Format("2006-01-02"), "end_date": now.AddDate(0, 0, 20).Format("2006-01-02"),
-		"discount_type": "percent", "discount_value": 10, "products": []any{map[string]any{"product_id": productIDs[5]}, map[string]any{"product_id": productIDs[6]}}})
-	c.do("POST", "/promotions", map[string]any{"name": "Spend 200K save 5%", "type": "minimum_purchase", "start_date": now.AddDate(0, 0, -30).Format("2006-01-02"), "end_date": now.AddDate(0, 1, 0).Format("2006-01-02"),
-		"discount_type": "percent", "discount_value": 5, "minimum_purchase": 200000})
-	c.do("POST", "/commissions", map[string]any{"name": "Vitamin bonus", "basis": "product", "type": "percent", "value": 2, "product_ids": []any{productIDs[5], productIDs[6], productIDs[7]}})
+	c.do("POST", "/staff", map[string]any{"name": "Vina Pazary", "email": "kasir@lestari.id", "password": b64("kasir12345"), "role": "cashier", "phone": "+6281299990001"})
 
 	// ---------- purchases ----------
-	c.do("POST", "/purchases", map[string]any{"supplier_id": suppliers[0], "purchase_date": now.AddDate(0, 0, -20).Format("2006-01-02"), "invoice_number": "KF-88231", "payment_type": "cash", "payment_method": "bank_transfer",
+	c.do("POST", "/purchases", map[string]any{"purchase_date": now.AddDate(0, 0, -20).Format("2006-01-02"), "invoice_number": "KF-88231", "payment_method": "bank_transfer", "note": "PT Kimia Farma Trading",
 		"items": []any{map[string]any{"product_id": productIDs[0], "quantity": 50, "unit_cost": 3400}, map[string]any{"product_id": productIDs[2], "quantity": 30, "unit_cost": 5500}}})
-	c.do("POST", "/purchases", map[string]any{"supplier_id": suppliers[1], "purchase_date": now.AddDate(0, 0, -8).Format("2006-01-02"), "invoice_number": "MS-1029", "payment_type": "credit",
-		"due_date": now.AddDate(0, 0, 22).Format("2006-01-02"), "paid_amount": 500000,
+	c.do("POST", "/purchases", map[string]any{"purchase_date": now.AddDate(0, 0, -8).Format("2006-01-02"), "invoice_number": "MS-1029", "payment_method": "cash",
 		"items": []any{map[string]any{"product_id": productIDs[5], "quantity": 40, "unit_cost": 30500}, map[string]any{"product_id": productIDs[9], "quantity": 20, "unit_cost": 20500}}})
 
 	// ---------- sales over the last 30 days ----------
@@ -242,9 +215,6 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 				continue
 			}
 			body := map[string]any{"created_at": at.Format(time.RFC3339), "payment_method": methods[rng.Intn(len(methods))], "items": items}
-			if rng.Intn(3) == 0 {
-				body["customer_id"] = customers[rng.Intn(len(customers))]
-			}
 			if rng.Intn(8) == 0 {
 				body["fee_ids"] = []any{packing}
 			}
@@ -257,23 +227,10 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 			c.do("POST", fmt.Sprintf("/shifts/%s/close", shift), map[string]any{"actual_cash": 200000 + float64(rng.Intn(5))*100000})
 		}
 	}
-	// a credit sale with partial payment, then an instalment
-	credit := c.do("POST", "/sales", map[string]any{"customer_id": customers[5], "payment_type": "credit", "payment_method": "cash", "paid_amount": 100000,
-		"due_date": now.AddDate(0, 0, 14).Format("2006-01-02"), "items": []any{map[string]any{"product_id": productIDs[11], "quantity": 48}, map[string]any{"product_id": productIDs[9], "quantity": 5}}})
-	if credit != nil {
-		if recv := c.do("GET", "/receivables?status=unpaid", nil); recv != nil {
-			if arr, ok := recv["rows"].([]any); ok && len(arr) > 0 {
-				rid, _ := arr[0].(map[string]any)["id"].(string)
-				c.do("POST", fmt.Sprintf("/receivables/%s/payments", rid), map[string]any{"payment_date": now.Format("2006-01-02"), "amount": 50000, "payment_method": "cash"})
-			}
-		}
-		c.do("POST", fmt.Sprintf("/sales/%s/returns", id(credit)), map[string]any{"items": []any{map[string]any{"product_id": productIDs[9], "quantity": 1}}, "reason": "Damaged box"})
-	}
+	// a customer returns one of the items
+	big := c.do("POST", "/sales", map[string]any{"payment_method": "cash", "items": []any{map[string]any{"product_id": productIDs[11], "quantity": 48}, map[string]any{"product_id": productIDs[9], "quantity": 5}}})
+	c.do("POST", fmt.Sprintf("/sales/%s/returns", id(big)), map[string]any{"items": []any{map[string]any{"product_id": productIDs[9], "quantity": 1}}, "reason": "Damaged box"})
 
-	// a point redemption (the customer has points from earlier purchases)
-	c.do("POST", "/customers/"+customers[0]+"/points", map[string]any{"mode": "add", "points": 200, "note": "Welcome bonus"})
-	c.do("POST", "/sales", map[string]any{"customer_id": customers[0], "payment_method": "cash",
-		"items": []any{map[string]any{"product_id": productIDs[11], "quantity": 2, "points_redeemed": 50}}})
 	// a purchase return
 	if pu := c.do("GET", "/purchases?per_page=1", nil); pu != nil {
 		if arr, ok := pu["rows"].([]any); ok && len(arr) > 0 {
@@ -281,14 +238,12 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 			if full := c.do("GET", fmt.Sprintf("/purchases/%v", first["id"]), nil); full != nil {
 				if items, ok := full["items"].([]any); ok && len(items) > 0 {
 					it := items[0].(map[string]any)
-					c.do("POST", fmt.Sprintf("/purchases/%v/returns", first["id"]), map[string]any{"refund_method": "reduce_payable", "reason": "Expired batch",
+					c.do("POST", fmt.Sprintf("/purchases/%v/returns", first["id"]), map[string]any{"refund_method": "cash", "reason": "Expired batch",
 						"items": []any{map[string]any{"product_id": it["product_id"], "quantity": 2}}})
 				}
 			}
 		}
 	}
-	// a support-access grant
-	c.do("POST", "/help-access", map[string]any{"platform": "web", "account_id": userID, "duration_hours": 24, "description": "Help setting up receipt printer"})
 
 	// ---------- cash in / out ----------
 	for i, e := range []struct {
@@ -301,20 +256,16 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 	// ---------- stock opname, branch, transfer ----------
 	c.do("POST", "/stock-opnames", map[string]any{"opname_date": now.AddDate(0, 0, -3).Format("2006-01-02"), "performed_by_name": "Vina Pazary", "performed_by_role": "cashier",
 		"items": []any{map[string]any{"product_id": productIDs[0], "physical_stock": 140}, map[string]any{"product_id": productIDs[12], "physical_stock": 90, "note": "6 bottles leaking"}}})
-	branch := c.do("POST", "/branches", map[string]any{"name": "Lestari Laguboti", "code": "LGB", "manager_name": "Sari", "phone": "+6281277770000", "email": "laguboti@lestari.id", "password": b64("cabang12345"), "address": "Laguboti, Toba"})
-	if b := id(branch); b != "" {
-		c.do("POST", "/stock-transfers", map[string]any{"to_branch_id": b, "transfer_date": now.AddDate(0, 0, -2).Format("2006-01-02"),
-			"items": []any{map[string]any{"product_id": productIDs[0], "quantity": 20}, map[string]any{"product_id": productIDs[11], "quantity": 24}}})
-		c.do("POST", "/stock-transfers", map[string]any{"to_branch_id": b, "transfer_date": now.Format("2006-01-02"), "requires_confirmation": true,
-			"items": []any{map[string]any{"product_id": productIDs[8], "quantity": 10}}})
+	if a.Cfg.BranchesEnabled {
+		if b := id(c.do("POST", "/branches", map[string]any{"name": "Lestari Laguboti", "code": "LGB", "manager_name": "Sari", "phone": "+6281277770000", "address": "Laguboti, Toba"})); b != "" {
+			c.do("POST", "/stock-transfers", map[string]any{"to_branch_id": b, "transfer_date": now.AddDate(0, 0, -2).Format("2006-01-02"),
+				"items": []any{map[string]any{"product_id": productIDs[0], "quantity": 20}, map[string]any{"product_id": productIDs[11], "quantity": 24}}})
+			c.do("POST", "/stock-transfers", map[string]any{"to_branch_id": b, "transfer_date": now.Format("2006-01-02"), "requires_confirmation": true,
+				"items": []any{map[string]any{"product_id": productIDs[8], "quantity": 10}}})
+		}
 	}
 
-	// ---------- attendance, notifications ----------
-	if c.err == nil && cashier != "" {
-		_, c.err = a.DB.Exec(ctx, `INSERT INTO staff_attendances (branch_id, staff_id, date, clock_in_at, clock_out_at, status, location)
-			SELECT b.id, $2, d::date, d + interval '7 hours 55 minutes', d + interval '16 hours', CASE WHEN extract(dow FROM d) = 1 THEN 'late' ELSE 'present' END, 'Balige'
-			FROM branches b, generate_series(current_date - 6, current_date - 1, interval '1 day') d WHERE b.store_id = $1 AND b.is_head_office`, info.StoreID, cashier)
-	}
+	// ---------- notifications ----------
 	if c.err == nil {
 		_, c.err = a.DB.Exec(ctx, `INSERT INTO notifications (store_id, source, title, message, link_route) VALUES ($1,'back_office','Welcome to Lestari','Your demo store is ready. Explore the reports!','dashboard')`, info.StoreID)
 	}

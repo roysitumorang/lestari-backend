@@ -1,8 +1,8 @@
 # lestari-backend
 
-REST API for the **Lestari** back office (point of sale for small shops). It implements every endpoint the
+REST API for **Lestari**, a point of sale for a small shop run by an owner and cashiers. It implements every endpoint the
 [lestari-client](https://github.com/roysitumorang/lestari-client) calls — the contract is the client's
-[`ENDPOINTS.md`](https://github.com/roysitumorang/lestari-client/blob/dev/ENDPOINTS.md) — plus the endpoints a cashier app needs to record sales.
+[`ENDPOINTS.md`](https://github.com/roysitumorang/lestari-client/blob/dev/ENDPOINTS.md) — plus the endpoints a cashier app needs to sell offline and sync.
 
 | | |
 |---|---|
@@ -11,7 +11,7 @@ REST API for the **Lestari** back office (point of sale for small shops). It imp
 | Database | PostgreSQL 18 via [pgx v5](https://github.com/jackc/pgx) (pool); primary keys are `UUID DEFAULT uuidv7()` |
 | JSON | [goccy/go-json](https://github.com/goccy/go-json) (also Fiber's encoder/decoder) |
 | Auth | JWT access tokens ([golang-jwt v5](https://github.com/golang-jwt/jwt), HS256) + rotating refresh tokens, bcrypt passwords, TOTP two-step verification |
-| Files | XLSX/CSV via excelize, PDFs (receipts, invoices, barcode sheets, reports) by a built-in writer, QR codes via go-qrcode |
+| Files | XLSX/CSV via excelize, PDFs (receipts, barcode sheets, reports) by a built-in writer, QR codes via go-qrcode |
 
 ## Quick start
 
@@ -55,6 +55,7 @@ lestari routes    # list every endpoint
 | `PUBLIC_URL` | `http://localhost:8080` | used to build upload and share links |
 | `UPLOAD_DIR` | `./storage/uploads` | uploaded images/PDFs, served at `/uploads/…` |
 | `ACCESS_TOKEN_TTL` / `REFRESH_TOKEN_TTL` | `1h` / `720h` | Go durations |
+| `BRANCHES_ENABLED` | `0` | `1` opens the endpoints for several branches: branches, branch products, stock transfers and their reports. The clients read `features.branches` of the signed-in user and hide those screens while it is off |
 | `APP_TIMEZONE` | `Asia/Jakarta` | database session time zone (dates in reports) |
 | `BODY_LIMIT_MB` | `20` | |
 | `TRUSTED_PROXIES` | `loopback` | reverse proxies whose `PROXY_HEADER` is believed for the client IP (activity logs, access log): comma-separated IPs/CIDRs and the keywords `loopback`, `private`, `linklocal`, `unix`; `none` = always use the TCP peer. nginx on the same machine needs the default; the API in Docker behind host nginx needs `private` (or the bridge subnet) |
@@ -83,7 +84,7 @@ seeds/                  demo store, created through the HTTP API
 
 Every entity has the same five files — `models/x_model.go`, `sanitizers/x_sanitizer.go`,
 `repositories/x_repository.go`, `services/x_service.go`, `controllers/x_controller.go` — and every endpoint is an
-explicit handler documented with a Swagger example (272 operations). The conventions they share:
+explicit handler documented with a Swagger example (192 operations). The conventions they share:
 
 - **Controllers** read the request through a sanitizer, take `time.Now()`, open the transaction when one is needed,
   call services and log every error with `helper.Log` before returning it.
@@ -131,33 +132,45 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
 ## Behaviour worth knowing
 
 - **Passwords are base64 on the wire.** `password`, `current_password`, `new_password` and
-  `new_password_confirmation` (login, register, change password, staff and branch accounts, 2FA off) must be
+  `new_password_confirmation` (login, register, change password, cashier accounts, 2FA off) must be
   the base64 of the UTF-8 password (standard alphabet; unpadded is accepted). Anything else is a `422` field error.
   This is an encoding for transport, not encryption — run the API
   behind HTTPS. Passwords are stored as bcrypt hashes of the decoded value.
 - **Ids are UUID v7.** Every table's primary key is `id UUID PRIMARY KEY DEFAULT uuidv7()` (PostgreSQL 18's built-in
   generator), and every foreign key / id array is `UUID` / `UUID[]`. The API never generates ids itself: inserts omit
-  `id` and read it back with `RETURNING id`. UUID v7 is time-ordered, so `ORDER BY id` still follows creation order
+  `id` and read it back with `RETURNING id`; only records made offline (`POST /sync`) bring their own, made on the phone. UUID v7 is time-ordered, so `ORDER BY id` still follows creation order
   and inserts stay index-friendly. In JSON ids are strings. A path id that is not a UUID answers `404`; a malformed id
   in a body answers `422` (field validation) or `400`. Provinces keep their Kemendagri number in `code`.
-- **Tenancy.** A store has branches; operational data belongs to a branch. Every request acts on the user's
-  branch, or on the branch in `X-Branch-Id` (owner/administrator only). Lookups referenced by id are checked to
-  belong to the caller's branch/store.
+- **Roles.** There are two: the owner does everything, a cashier only what `middlewares/cashier.go` lists (sync, sales,
+  returns, shifts, their own account); everything else answers `403`, including endpoints added later. Cashiers never
+  receive cost prices or profit.
+- **Branches.** A store has branches (one, the head office, to begin with). Products, categories, taxes and discounts
+  are shared by the store; `branch_products` holds what belongs to a branch: its selling prices (also of units and
+  variants), cost, product discount, stock, minimum stock and shelf. The view `product_details` reads both together.
+  Every branch has a row for every product, and a new branch starts with all of them at head-office prices and without
+  stock. Sales, purchases, shifts and cash belong to a branch. The owner picks the branch with `X-Branch-Id`; cashiers
+  work in their own. `BRANCHES_ENABLED=0` only closes the endpoints about several branches.
 - **Stock ledger.** Every stock change (opening stock, sale, purchase, adjustment, opname, transfer, return,
   void) goes through one function and writes `stock_movements`; `POST /inventory/stocks/recalculate`
   rebuilds stock from that ledger. Sales refuse to oversell unless the store setting `allow_negative_stock` is on.
 - **Costing.** Purchases and stock received with a cost update the product cost by weighted average; sales record
   the unit cost at the moment of sale, so profit reports stay correct when costs change. Products with a recipe
   (`ingredients`) deduct and cost their raw materials instead.
-- **Pricing on a sale.** Variant price → customer-type or wholesale tier → product discount → active promotion
-  (product discount or buy X get Y) → invoice discount (manual + customer type + minimum-purchase promotion +
-  redeemed points) → service charge → tax (inclusive or exclusive) → fees → rounding.
-- **Credit.** Credit sales and purchases create receivables/payables; payments update status on both the debt and
-  the document.
+- **Pricing on a sale.** Variant price → wholesale tier → product discount → discount on the whole sale → service
+  charge → tax (inclusive or exclusive) → fees → rounding. Sales and purchases are always paid in full.
+- **Offline sync.** A cashier app uploads first, then downloads, so the stock counts its own sales.
+  - `POST /sync` takes shifts, cash entries, sales and returns, each with a UUID v7 made on the phone. A record that is
+    already stored answers `duplicate`, so repeating a request after a lost connection is safe. Every record is saved
+    on its own; a `failed` one says why and stays on the phone.
+  - A sale is stored with the amounts of its receipt, even if prices changed since, as long as they add up. It is
+    accepted even when the stock does not cover it, because the goods have left the shop: the stock goes below zero
+    and the store gets a notification.
+  - `GET /sync` returns every product the first time and later, with `?since=<synced_at>`, only those changed or
+    deleted. Categories, taxes, discounts, fees, payment methods, cash drawers and settings always come whole.
 - **Updates are partial.** `PUT` writes only the attributes present in the body; send `null` to clear one.
 - **Messages.** OTPs and invitations go through the `services.Sender` interface; the default writes them to the log.
   Plug in an SMS/WhatsApp/e-mail provider there.
-- **Background jobs** (stock recalculation, copying products to a branch, data reset) run in-process and are
+- **Background jobs** (stock recalculation, data reset) run in-process and are
   recorded in the `jobs` table.
 
 ### Endpoints beyond the back-office contract
@@ -167,12 +180,11 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
 | `POST /auth/register` | sign-up of a new store (owner, head office, defaults) |
 | `POST /sales`, `POST /sales/{id}/returns` | cashier app: record a sale / a customer return |
 | `POST /shifts`, `POST /shifts/{id}/close` | cashier app: open and close a cash-drawer shift |
-| `POST /staff-attendances/clock-in`, `…/clock-out` | cashier app: record attendance |
+| `GET /sync`, `POST /sync` | cashier app: work offline and sync |
 
-`POST /sales` accepts `items[{product_id, quantity, variant_name?, unit_price?, discount_amount?, points_redeemed?}]`,
-`customer_id`, `payment_method`, `payment_type` (`cash`/`credit`), `paid_amount`, `discount_total`, `tax_id`,
-`fee_ids`, `points_redeemed`, `shift_id`, `label`, `note`, `due_date`, and optionally `created_at` and
-`receipt_number` for offline sync.
+`POST /sales` accepts `items[{product_id, quantity, variant_name?, unit_price?, discount_amount?}]`, `payment_method`,
+`paid_amount`, `discount_total`, `tax_id`, `fee_ids`, `shift_id`, `label`, `note`, and optionally `created_at` and
+`receipt_number`. It works the prices out on the server, for a client that is online.
 
 ## Tests
 
@@ -182,11 +194,11 @@ make test-integration             # + integration tests against PostgreSQL 18 (n
 make lint                         # go vet + staticcheck (all checks) + golangci-lint (.golangci.yml)
 ```
 
-The integration suite (`TEST_DATABASE_URL`) migrates a database, seeds the demo store through the API, then:
+The integration suite (`TEST_DATABASE_URL`, with branches switched on) migrates a database, seeds the demo store through the API, then:
 calls every GET endpoint (lists, details, reports, PDF/XLSX/CSV downloads) with real ids, writes every settings page
 and every editable record back unchanged, and runs the main workflows (wholesale pricing, oversell refusal, stock
-adjustment and opname, credit purchase → payable → payment, transfer with confirmation,
-uploads, error envelopes, UUID v7 ids and malformed-id handling, base64 passwords, and messages,
+adjustment and opname, purchases and returns, transfer with confirmation, separate prices and stock per branch,
+offline sync sent twice, every endpoint as a cashier, uploads, error envelopes, UUID v7 ids and malformed-id handling, base64 passwords, and messages,
 notifications and files in Bahasa Indonesia via `Accept-Language` or the display setting).
 
 `router/testdata/endpoints.txt` is the client's endpoint list; refresh it when the client changes

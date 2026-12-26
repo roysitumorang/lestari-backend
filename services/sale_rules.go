@@ -31,9 +31,9 @@ func discountOf(discountType *string, value *float64, base float64) float64 {
 	return math.Min(*value, base)
 }
 
-// priceOf is the price and cost of a product for a quantity: the variant, then the wholesale tier or the
-// customer-type price replace the regular price.
-func priceOf(product *models.SaleProduct, quantity float64, variantName string, customerTypeID *uuid.UUID) (price, cost float64) {
+// priceOf is the price and cost of a product for a quantity: the variant, then the wholesale tier
+// replace the regular price.
+func priceOf(product *models.SaleProduct, quantity float64, variantName string) (price, cost float64) {
 	price, cost = product.SellingPrice, product.PurchasePrice
 	for _, variant := range product.Variants {
 		if variantName == "" || !strings.EqualFold(variant.Name, variantName) {
@@ -46,40 +46,12 @@ func priceOf(product *models.SaleProduct, quantity float64, variantName string, 
 			cost = *variant.PurchasePrice
 		}
 	}
-	switch product.PriceType {
-	case "wholesale":
+	if product.PriceType == "wholesale" {
 		best := -1.0
 		for _, tier := range product.WholesalePrices {
 			if quantity >= tier.MinQuantity && tier.MinQuantity > best {
 				best, price = tier.MinQuantity, tier.Price
 			}
-		}
-	case "customer_type":
-		for _, item := range product.CustomerTypePrices {
-			if customerTypeID != nil && item.CustomerTypeID == *customerTypeID {
-				price = item.Price
-			}
-		}
-	}
-	return
-}
-
-// promotionFor is the first product promotion that covers a product.
-func promotionFor(promotions []*models.ActivePromotion, productID uuid.UUID) *models.ActivePromotion {
-	for _, promotion := range promotions {
-		if promotion.Type != models.PromotionTypeMinimumPurchase && promotion.Covers(productID) {
-			return promotion
-		}
-	}
-	return nil
-}
-
-// minimumPurchasePromotion is the minimum-purchase promotion with the highest threshold a subtotal reaches.
-func minimumPurchasePromotion(promotions []*models.ActivePromotion, subtotal float64) (response *models.ActivePromotion) {
-	for _, promotion := range promotions {
-		if promotion.Type == models.PromotionTypeMinimumPurchase && subtotal >= promotion.MinimumPurchase &&
-			(response == nil || promotion.MinimumPurchase > response.MinimumPurchase) {
-			response = promotion
 		}
 	}
 	return
@@ -135,4 +107,32 @@ func moveProductStock(
 		}
 	}
 	return nil
+}
+
+// unitCostOf is what one unit of a sold product costs: a recipe costs what its ingredients cost.
+func unitCostOf(ctx context.Context, tx pgx.Tx, saleRepository repositories.SaleRepository, branchID uuid.UUID, product *models.SaleProduct, quantity float64, variantName string) (cost float64, err error) {
+	if len(product.Ingredients) == 0 {
+		_, cost = priceOf(product, quantity, variantName)
+		return cost, nil
+	}
+	for _, ingredient := range product.Ingredients {
+		unitCost, err := saleRepository.FindUnitCost(ctx, tx, branchID, ingredient.ProductID)
+		if err != nil {
+			return 0, err
+		}
+		cost += unitCost * ingredient.Quantity
+	}
+	return cost, nil
+}
+
+// mdrOf is what the payment provider keeps of an amount paid with a method (its rate in percent, and the amount).
+func mdrOf(ctx context.Context, tx pgx.Tx, saleRepository repositories.SaleRepository, branchID uuid.UUID, paymentMethod string, total float64) (rate, amount float64, err error) {
+	mdr, err := saleRepository.FindMDR(ctx, tx, branchID, paymentMethod)
+	if err != nil || mdr == nil || mdr.MDRType == nil || mdr.MDRValue == nil {
+		return 0, 0, err
+	}
+	if *mdr.MDRType == "percent" {
+		rate = *mdr.MDRValue
+	}
+	return rate, discountOf(mdr.MDRType, mdr.MDRValue, total), nil
 }

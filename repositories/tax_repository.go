@@ -60,7 +60,7 @@ func NewTaxRepository(
 
 // taxColumns is the SELECT list of taxes (alias t), in the order scanTax reads it.
 const taxColumns = `t.id
-	, t.branch_id
+	, t.store_id
 	, t.name
 	, t.rate::float8
 	, t.is_inclusive
@@ -83,7 +83,7 @@ func scanTax(row pgx.Row) (*models.Tax, error) {
 	var response models.Tax
 	err := row.Scan(
 		&response.ID,
-		&response.BranchID,
+		&response.StoreID,
 		&response.Name,
 		&response.Rate,
 		&response.IsInclusive,
@@ -190,7 +190,7 @@ func (q *taxRepository) CreateTax(
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
 	_, _ = sb.WriteString(`INSERT INTO taxes (
-		branch_id
+		store_id
 		, name
 		, rate
 		, is_inclusive
@@ -203,7 +203,7 @@ func (q *taxRepository) CreateTax(
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
-		request.BranchID,
+		request.StoreID,
 		request.Name,
 		request.Rate,
 		request.IsInclusive,
@@ -237,14 +237,14 @@ func (q *taxRepository) UpdateTax(
 		, t.is_active
 	FROM taxes t
 	WHERE t.id = $1
-		AND t.branch_id = $2
+		AND t.store_id = $2
 	FOR NO KEY UPDATE`)
 	var current models.Tax
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
 		request.ID,
-		request.BranchID,
+		request.StoreID,
 	).Scan(
 		&current.Name,
 		&current.Rate,
@@ -337,9 +337,9 @@ func (q *taxRepository) buildCondition(request *models.TaxFilter, sb *strings.Bu
 		params = append(params, request.TaxIDs)
 		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))
 	}
-	if len(request.BranchIDs) > 0 {
-		params = append(params, request.BranchIDs)
-		conds = append(conds, helper.Sprintf("t.branch_id = ANY($%d)", len(params)))
+	if len(request.StoreIDs) > 0 {
+		params = append(params, request.StoreIDs)
+		conds = append(conds, helper.Sprintf("t.store_id = ANY($%d)", len(params)))
 	}
 	if request.IsActive != nil {
 		params = append(params, *request.IsActive)

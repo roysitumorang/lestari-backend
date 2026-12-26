@@ -35,7 +35,9 @@ func normalize(route string) string { return paramRe.ReplaceAllString(route, "{}
 
 // TestRoutesCoverContract checks that every endpoint the client documents in ENDPOINTS.md is routed.
 func TestRoutesCoverContract(t *testing.T) {
-	q := NewService(config.Load(), nil, nil)
+	cfg := config.Load()
+	cfg.BranchesEnabled = true
+	q := NewService(cfg, nil, nil)
 	have := map[string]bool{}
 	for _, r := range q.Routes(q.NewApp(slog.New(slog.NewTextHandler(io.Discard, nil)))) {
 		have[normalize(r)] = true
@@ -60,7 +62,7 @@ func TestRoutesCoverContract(t *testing.T) {
 	if err = sc.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if n < 250 {
+	if n < 180 {
 		t.Fatalf("contract looks truncated: %d endpoints", n)
 	}
 }
@@ -167,6 +169,7 @@ func setup(t *testing.T) *harness {
 	cfg := config.Load()
 	cfg.DatabaseURL = url
 	cfg.UploadDir = t.TempDir()
+	cfg.BranchesEnabled = true
 	ctx := context.Background()
 	pool, err := config.CreateDbConnection(ctx, url, 0, cfg.Timezone)
 	if err != nil {
@@ -208,7 +211,7 @@ func (h *harness) resolveParams(path string, query string) (string, bool) {
 		return "", false
 	}
 	listPath := base
-	if strings.HasPrefix(base, "/reports/") || base == "/staff-attendances" {
+	if strings.HasPrefix(base, "/reports/") {
 		listPath += "?" + query
 	}
 	if base == "/notifications" {
@@ -288,7 +291,7 @@ func TestIntegrationEveryGET(t *testing.T) {
 	if len(skipped) > 0 {
 		t.Errorf("endpoints not exercised (seed has no matching row): %v", skipped)
 	}
-	if tested < 150 {
+	if tested < 100 {
 		t.Errorf("only %d GET endpoints tested", tested)
 	}
 }
@@ -296,7 +299,7 @@ func TestIntegrationEveryGET(t *testing.T) {
 func TestIntegrationRoundTrips(t *testing.T) {
 	h := setup(t)
 	// every settings page: read, write back unchanged
-	for _, key := range []string{"points", "store", "default-tax", "service-charge", "rounding", "receipt", "display"} {
+	for _, key := range []string{"store", "default-tax", "service-charge", "rounding", "receipt", "display"} {
 		got := h.json("GET", "/settings/"+key, nil, 200)
 		if got == nil {
 			continue
@@ -306,8 +309,8 @@ func TestIntegrationRoundTrips(t *testing.T) {
 	h.json("PUT", "/account/profile", h.json("GET", "/account/profile", nil, 200)["data"], 200)
 
 	// every editable resource: GET one row and PUT it back unchanged
-	for _, base := range []string{"/products", "/categories", "/customers", "/customer-types", "/suppliers", "/discounts", "/taxes", "/fees", "/cash-drawers",
-		"/promotions", "/commissions", "/purchases", "/finance-entries", "/branches", "/staff", "/payment-methods"} {
+	for _, base := range []string{"/products", "/categories", "/discounts", "/taxes", "/fees", "/cash-drawers",
+		"/purchases", "/finance-entries", "/branches", "/staff", "/payment-methods"} {
 		row := first(h.json("GET", base, nil, 200))
 		if row == nil {
 			t.Errorf("%s: no rows to round-trip", base)
@@ -348,20 +351,6 @@ func TestIntegrationWorkflows(t *testing.T) {
 	st := h.json("GET", "/inventory/stocks?q="+"Test%20tea", nil, 200)
 	if r := first(st); r == nil || r["stock"].(float64) != 33 {
 		t.Errorf("stock after opname: %v", r)
-	}
-
-	// credit purchase creates a payable; paying it in full closes it
-	sup := first(h.json("GET", "/suppliers", nil, 200))
-	pu := h.json("POST", "/purchases", map[string]any{"supplier_id": sup["id"], "purchase_date": today, "payment_type": "credit",
-		"items": []any{map[string]any{"product_id": pid, "quantity": 10, "unit_cost": 2800}}}, 201)
-	pay := h.json("GET", "/payables?status=unpaid&q="+strings.ReplaceAll(fmt.Sprint(pu["data"].(map[string]any)["receipt_number"]), "/", "%2F"), nil, 200)
-	if r := first(pay); r != nil {
-		h.json("POST", fmt.Sprintf("/payables/%v/payments", r["id"]), map[string]any{"payment_date": today, "amount": 28000, "payment_method": "cash"}, 200)
-		if got := h.json("GET", fmt.Sprintf("/payables/%v", r["id"]), nil, 200); got["data"].(map[string]any)["status"] != "paid" {
-			t.Errorf("payable not paid: %v", got["data"])
-		}
-	} else {
-		t.Error("credit purchase created no payable")
 	}
 
 	// transfer with confirmation: accept as the receiving branch
@@ -725,7 +714,7 @@ func TestIntegrationStockTransfers(t *testing.T) {
 		t.Fatalf("a refused transfer changed stock: %v", got)
 	}
 
-	// without confirmation the stock arrives at once and the product is created in the receiving branch
+	// without confirmation the stock arrives at once and the receiving branch already knows the product
 	direct := data(h.json("POST", "/stock-transfers", map[string]any{"to_branch_id": target, "transfer_date": today, "items": item(4)}, 201))
 	if direct["status"] != "completed" || direct["direction"] != "out" || direct["total_quantity"].(float64) != 4 {
 		t.Errorf("direct transfer: %v %v %v", direct["status"], direct["direction"], direct["total_quantity"])
@@ -784,10 +773,10 @@ func TestIntegrationStockTransfers(t *testing.T) {
 		t.Errorf("sender stock at the end: %v", got)
 	}
 
-	// branch products: the copy in the receiving branch keeps its own price until prices are synced
+	// branch products: the receiving branch keeps its own price until prices are synced
 	list := rows(h.json("GET", "/branch-products?branch_id="+target+"&q="+sku, nil, 200))
 	if len(list) != 1 {
-		t.Fatalf("expected the copy in the receiving branch, got %d rows", len(list))
+		t.Fatalf("expected the product in the receiving branch, got %d rows", len(list))
 	}
 	bp := list[0].(map[string]any)
 	bpid := bp["id"].(string)
@@ -825,16 +814,13 @@ func TestIntegrationSalesAndPurchases(t *testing.T) {
 
 	p := data(h.json("POST", "/products", map[string]any{"name": "Trade probe", "selling_price": 10000, "purchase_price": 4000, "stock": 10}, 201))
 	pid := p["id"].(string)
-	supplier := data(h.json("POST", "/suppliers", map[string]any{"name": "Trade probe supplier"}, 201))["id"]
-	customer := data(h.json("POST", "/customers", map[string]any{"name": "Trade probe customer"}, 201))["id"]
 
-	// a credit purchase receives stock, averages the cost and becomes a payable
-	h.json("POST", "/purchases", map[string]any{"purchase_date": today, "payment_type": "credit", "items": []any{map[string]any{"product_id": pid, "quantity": 5, "unit_cost": 5000}}}, 422)
+	// a purchase receives stock and averages the cost
 	h.json("POST", "/purchases", map[string]any{"purchase_date": today, "items": []any{}}, 422)
-	pu := data(h.json("POST", "/purchases", map[string]any{"purchase_date": today, "payment_type": "credit", "supplier_id": supplier,
+	pu := data(h.json("POST", "/purchases", map[string]any{"purchase_date": today,
 		"items": []any{map[string]any{"product_id": pid, "quantity": 5, "unit_cost": 5000}}}, 201))
 	puID := pu["id"].(string)
-	if pu["status"] != "unpaid" || num(pu, "grand_total") != 25000 || !strings.HasPrefix(pu["receipt_number"].(string), "PO/") || len(pu["items"].([]any)) != 1 {
+	if num(pu, "grand_total") != 25000 || !strings.HasPrefix(pu["receipt_number"].(string), "PO/") || len(pu["items"].([]any)) != 1 {
 		t.Fatalf("purchase: %v", pu)
 	}
 	prod := data(h.json("GET", "/products/"+pid, nil, 200))
@@ -842,7 +828,7 @@ func TestIntegrationSalesAndPurchases(t *testing.T) {
 		t.Errorf("after purchase: stock %v cost %v", prod["stock"], prod["purchase_price"])
 	}
 	// an update that changes nothing keeps updated_at; new items replace the stock of the old ones
-	same := data(h.json("PUT", "/purchases/"+puID, map[string]any{"note": nil, "payment_type": "credit"}, 200))
+	same := data(h.json("PUT", "/purchases/"+puID, map[string]any{"note": nil, "purchase_date": today}, 200))
 	if same["updated_at"] != pu["updated_at"] {
 		t.Errorf("unchanged purchase was written: %v → %v", pu["updated_at"], same["updated_at"])
 	}
@@ -850,70 +836,36 @@ func TestIntegrationSalesAndPurchases(t *testing.T) {
 	if num(changed, "grand_total") != 10000 || changed["note"] != "probe" || stock(pid) != 12 {
 		t.Errorf("edited purchase: total %v note %v stock %v", changed["grand_total"], changed["note"], stock(pid))
 	}
-	pay := first(h.json("GET", "/payables?q="+strings.ReplaceAll(pu["receipt_number"].(string), "/", "%2F"), nil, 200))
-	if pay == nil || num(pay, "remaining_amount") != 10000 {
-		t.Fatalf("payable: %v", pay)
-	}
-	payID := pay["id"].(string)
-	h.json("POST", "/payables/"+payID+"/payments", map[string]any{"amount": 99999, "payment_date": today, "payment_method": "cash"}, 422)
-	h.json("POST", "/payables/"+payID+"/payments", map[string]any{"amount": 4000, "payment_date": "soon", "payment_method": "shells"}, 422)
-	part := data(h.json("POST", "/payables/"+payID+"/payments", map[string]any{"amount": 4000, "payment_date": today, "payment_method": "cash"}, 200))
-	if part["status"] != "unpaid" || num(part, "remaining_amount") != 6000 {
-		t.Errorf("part payment: %v", part)
-	}
-	// a return to the supplier takes stock out and may reduce what is owed
+	// sending goods back takes stock out, for no more than was bought
 	h.json("POST", "/purchases/"+puID+"/returns", map[string]any{"items": []any{map[string]any{"product_id": pid, "quantity": 3}}}, 422)
-	ret := data(h.json("POST", "/purchases/"+puID+"/returns", map[string]any{"refund_method": "reduce_payable", "items": []any{map[string]any{"product_id": pid, "quantity": 1}}}, 201))
+	ret := data(h.json("POST", "/purchases/"+puID+"/returns", map[string]any{"items": []any{map[string]any{"product_id": pid, "quantity": 1}}}, 201))
 	if num(ret, "refund_amount") != 5000 || !strings.HasPrefix(ret["return_number"].(string), "RB/") || stock(pid) != 11 {
 		t.Errorf("purchase return: %v, stock %v", ret, stock(pid))
 	}
-	full := data(h.json("POST", "/payables/"+payID+"/payments", map[string]any{"amount": 1000, "payment_date": today, "payment_method": "bank_transfer"}, 200))
-	if full["status"] != "paid" {
-		t.Errorf("payable after the last payment: %v", full)
-	}
-	h.json("POST", "/payables/"+payID+"/payments", map[string]any{"amount": 1, "payment_date": today, "payment_method": "cash"}, 409)
-	if got := data(h.json("GET", "/purchases/"+puID, nil, 200))["status"]; got != "completed" {
-		t.Errorf("purchase after its payable was paid: %v", got)
-	}
-	if len(data(h.json("GET", "/payables/"+payID, nil, 200))["payments"].([]any)) != 2 {
-		t.Error("the payable should list two payments")
-	}
-
 	// a cash sale takes stock and gives change; it cannot sell more than there is
 	item := func(q float64) []any { return []any{map[string]any{"product_id": pid, "quantity": q}} }
 	h.json("POST", "/sales", map[string]any{"items": item(99)}, 422)
 	h.json("POST", "/sales", map[string]any{"items": item(1), "paid_amount": 5000}, 422)
-	h.json("POST", "/sales", map[string]any{"items": item(1), "payment_type": "credit"}, 422)
+	h.json("POST", "/sales", map[string]any{"items": item(1), "payment_method": "shells"}, 422)
 	sale := data(h.json("POST", "/sales", map[string]any{"items": item(2), "paid_amount": 50000, "label": "Probe"}, 201))
 	saleID := sale["id"].(string)
-	if num(sale, "grand_total") != 20000 || num(sale, "change_amount") != 30000 || num(sale, "paid_amount") != 20000 || sale["status"] != "completed" ||
+	if num(sale, "grand_total") != 20000 || num(sale, "change_amount") != 30000 || num(sale, "paid_amount") != 20000 ||
 		!strings.HasPrefix(sale["receipt_number"].(string), "S/") || len(sale["items"].([]any)) != 1 || stock(pid) != 9 {
 		t.Fatalf("sale: %v, stock %v", sale, stock(pid))
 	}
 	h.json("POST", "/sales", map[string]any{"items": item(1), "receipt_number": sale["receipt_number"]}, 409)
-	// a credit sale becomes a receivable; paying it completes the sale
-	credit := data(h.json("POST", "/sales", map[string]any{"items": item(1), "payment_type": "credit", "customer_id": customer, "paid_amount": 0}, 201))
-	if credit["status"] != "unpaid" {
-		t.Errorf("credit sale: %v", credit["status"])
-	}
-	rec := first(h.json("GET", fmt.Sprintf("/receivables?customer_id=%v", customer), nil, 200))
-	if rec == nil || num(rec, "remaining_amount") != 10000 || rec["customer_name"] != "Trade probe customer" {
-		t.Fatalf("receivable: %v", rec)
-	}
-	h.json("POST", "/receivables/"+rec["id"].(string)+"/payments", map[string]any{"amount": 10000, "payment_date": today, "payment_method": "qris"}, 200)
-	if got := data(h.json("GET", "/sales/"+credit["id"].(string), nil, 200))["status"]; got != "completed" {
-		t.Errorf("credit sale after payment: %v", got)
-	}
 	// a customer return puts stock back; deleting a sale does too
 	h.json("POST", "/sales/"+saleID+"/returns", map[string]any{"items": item(5)}, 422)
 	back := data(h.json("POST", "/sales/"+saleID+"/returns", map[string]any{"reason": "probe", "items": item(1)}, 201))
-	if num(back, "refund_amount") != 10000 || !strings.HasPrefix(back["return_number"].(string), "RJ/") || stock(pid) != 9 {
+	if num(back, "refund_amount") != 10000 || !strings.HasPrefix(back["return_number"].(string), "RJ/") || stock(pid) != 10 {
 		t.Errorf("sales return: %v, stock %v", back, stock(pid))
 	}
 	h.json("GET", "/sales-returns/"+back["id"].(string), nil, 200)
+	// only one of the two is left to return
+	h.json("POST", "/sales/"+saleID+"/returns", map[string]any{"items": item(2)}, 422)
 	h.json("DELETE", "/sales/"+saleID, nil, 204)
 	h.json("GET", "/sales/"+saleID, nil, 404)
-	if stock(pid) != 11 {
+	if stock(pid) != 12 {
 		t.Errorf("stock after deleting the sale: %v", stock(pid))
 	}
 
@@ -942,10 +894,7 @@ func TestIntegrationSalesAndPurchases(t *testing.T) {
 	if s, _ := flow["summary"].(map[string]any); s == nil || num(s, "total_income") != 0 || num(s, "total_expense") <= 0 {
 		t.Errorf("cash flow (expenses): %v", flow["summary"])
 	}
-	week := rows(h.json("GET", "/reports/visitors?group_by=weekday&start_date="+today+"&end_date="+today, nil, 200))
-	if len(week) != 1 || week[0].(map[string]any)["period"] != time.Now().Weekday().String() {
-		t.Errorf("visitors by weekday: %v", week)
-	}
+	h.json("POST", "/sales", map[string]any{"items": item(1)}, 201)
 	if got := data(h.json("GET", "/reports/sales-by-product/"+pid, nil, 200))["sales"]; len(got.([]any)) < 1 {
 		t.Errorf("sales of the product: %v", got)
 	}

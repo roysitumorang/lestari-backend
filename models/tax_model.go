@@ -28,7 +28,7 @@ var (
 // Tax is one row of taxes.
 type Tax struct {
 	ID          uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	BranchID    uuid.UUID `json:"-"`
+	StoreID     uuid.UUID `json:"-"`
 	Name        string    `json:"name" example:"PPN"`
 	Rate        float64   `json:"rate" example:"11"`
 	IsInclusive bool      `json:"is_inclusive" example:"true"`
@@ -67,7 +67,7 @@ func (q *TaxRequest) Apply(tax *Tax) *Tax {
 // TaxFilter selects taxes; build it with NewTaxFilter().With…().
 type TaxFilter struct {
 	TaxIDs,
-	BranchIDs []uuid.UUID
+	StoreIDs []uuid.UUID
 	IsActive *bool
 	Keyword  string
 	Sortings []Sorting
@@ -84,8 +84,8 @@ func (q *TaxFilter) WithTaxIDs(taxIDs ...uuid.UUID) *TaxFilter {
 	return q
 }
 
-func (q *TaxFilter) WithBranchIDs(branchIDs ...uuid.UUID) *TaxFilter {
-	q.BranchIDs = branchIDs
+func (q *TaxFilter) WithStoreIDs(storeIDs ...uuid.UUID) *TaxFilter {
+	q.StoreIDs = storeIDs
 	return q
 }
 

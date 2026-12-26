@@ -9,10 +9,8 @@ import (
 )
 
 const (
-	RoleOwner         = "owner"
-	RoleAdministrator = "administrator"
-	RoleManager       = "manager"
-	RoleCashier       = "cashier"
+	RoleOwner   = "owner"
+	RoleCashier = "cashier"
 
 	UserStatusActive   = "active"
 	UserStatusInvited  = "invited"
@@ -50,20 +48,25 @@ type UserBranch struct {
 	IsHeadOffice bool      `json:"is_head_office" example:"true"`
 }
 
+// Features tells the clients which optional parts of the server are switched on.
+type Features struct {
+	// several branches: branches, branch products, stock transfers and their reports
+	Branches bool `json:"branches" example:"false"`
+}
+
 // User is the signed-in user as GET /auth/me and the sign-in answer describe them.
 type User struct {
-	ID        uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"`
-	Name      string    `json:"name" example:"Abigael Lestari"`
-	Email     string    `json:"email" example:"demo@lestari.id"`
-	Role      string    `json:"role" example:"owner" enums:"owner,administrator,manager,cashier"`
-	AvatarURL *string   `json:"avatar_url" example:"/uploads/avatar.jpg"`
-	// owners and administrators have ["*"]
-	Permissions      []string    `json:"permissions" example:"products,sales"`
+	ID               uuid.UUID   `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"`
+	Name             string      `json:"name" example:"Abigael Lestari"`
+	Email            string      `json:"email" example:"demo@lestari.id"`
+	Role             string      `json:"role" example:"owner" enums:"owner,cashier"`
+	AvatarURL        *string     `json:"avatar_url" example:"/uploads/avatar.jpg"`
 	TwoFactorEnabled bool        `json:"two_factor_enabled" example:"false"`
 	Phone            *string     `json:"phone" example:"+6281234567890"`
 	PhoneVerified    bool        `json:"phone_verified" example:"true"`
 	Store            *UserStore  `json:"store"`
 	Branch           *UserBranch `json:"branch"`
+	Features         Features    `json:"features" db:"-"`
 }
 
 // Credentials is what signing in checks.

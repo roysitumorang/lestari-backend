@@ -2,7 +2,6 @@ package repositories
 
 import (
 	"context"
-	"errors"
 	"time"
 	"uuid"
 
@@ -16,12 +15,12 @@ import (
 // StoreRepository changes what belongs to the store as a whole: its name, storage and data.
 type StoreRepository interface {
 	FindStoreName(ctx context.Context, storeID uuid.UUID) (string, error)
-	FindStorage(ctx context.Context, storeID uuid.UUID) (*models.Storage, error)
 	CreateStore(ctx context.Context, tx pgx.Tx, name string, createdAt time.Time) (uuid.UUID, error)
 	CreateHeadOffice(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, name, phone, email string, createdAt time.Time) (uuid.UUID, error)
 	// CreateAccount creates a user of a branch; an email in use is ErrEmailTaken.
 	CreateAccount(ctx context.Context, tx pgx.Tx, storeID, branchID uuid.UUID, name, email, passwordHash, phone, role string, createdAt time.Time) (uuid.UUID, error)
-	// SeedBranch gives a new branch its default payment methods and cash drawer.
+	// SeedBranch gives a new branch its default payment methods, a cash drawer and every product of the store at
+	// the prices of the head office, without stock.
 	SeedBranch(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, createdAt time.Time) error
 	// ResetData deletes the chosen kinds of data of a branch and returns how many rows went, by kind.
 	ResetData(ctx context.Context, tx pgx.Tx, request *models.DataReset) (map[string]int64, error)
@@ -43,27 +42,12 @@ func (q *storeRepository) FindStoreName(ctx context.Context, storeID uuid.UUID) 
 	return queryValue[string](ctx, q.dbRead, ctxt, "SELECT t.name FROM stores t WHERE t.id = $1", storeID)
 }
 
-func (q *storeRepository) FindStorage(ctx context.Context, storeID uuid.UUID) (*models.Storage, error) {
-	ctxt := "StoreRepository-FindStorage"
-	response, err := queryRow[models.Storage](ctx, q.dbRead, ctxt, `SELECT ROUND((
-			(SELECT COALESCE(SUM(u.size), 0) FROM uploads u WHERE u.store_id = t.id) / 1048576.0
-			+ (SELECT COUNT(1) FROM sales sa JOIN branches b ON b.id = sa.branch_id WHERE b.store_id = t.id) * 0.004
-			+ (SELECT COUNT(1) FROM products pr JOIN branches b ON b.id = pr.branch_id WHERE b.store_id = t.id) * 0.002
-		)::numeric, 2) AS used_mb
-		, (SELECT COUNT(1) FROM sales sa JOIN branches b ON b.id = sa.branch_id WHERE b.store_id = t.id) AS transaction_count
-	FROM stores t
-	WHERE t.id = $1`, storeID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return &models.Storage{}, nil
-	}
-	return response, err
-}
-
-// resetStatements are the statements that delete one kind of data. $1 is the branch, $2 and $3 bound the dated
+// resetStatements are the statements that delete one kind of data; the shared lists go for the
+// whole store, the rest for one branch. $1 is the branch, $2 and $3 bound the dated
 // kinds, $4 is the time of the reset.
 var resetStatements = map[string][]string{
-	"images":   {"UPDATE products SET image_url = NULL WHERE branch_id = $1 AND image_url IS NOT NULL"},
-	"products": {"UPDATE products SET deleted_at = $4 WHERE branch_id = $1 AND deleted_at IS NULL"},
+	"images":   {"UPDATE products SET image_url = NULL, updated_at = $4 WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1) AND image_url IS NOT NULL"},
+	"products": {"UPDATE products SET deleted_at = $4, updated_at = $4 WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1) AND deleted_at IS NULL"},
 	"sales": {
 		"DELETE FROM returns WHERE branch_id = $1 AND kind = 'sale' AND created_at::date BETWEEN $2::date AND $3::date",
 		"DELETE FROM sales WHERE branch_id = $1 AND created_at::date BETWEEN $2::date AND $3::date",
@@ -72,19 +56,12 @@ var resetStatements = map[string][]string{
 		"DELETE FROM returns WHERE branch_id = $1 AND kind = 'purchase' AND created_at::date BETWEEN $2::date AND $3::date",
 		"DELETE FROM purchases WHERE branch_id = $1 AND purchase_date BETWEEN $2::date AND $3::date",
 	},
-	"customers":  {"DELETE FROM customers WHERE branch_id = $1"},
-	"suppliers":  {"DELETE FROM suppliers WHERE branch_id = $1"},
 	"staff":      {"UPDATE users SET deleted_at = $4 WHERE branch_id = $1 AND role <> 'owner' AND deleted_at IS NULL"},
-	"taxes":      {"DELETE FROM taxes WHERE branch_id = $1"},
-	"discounts":  {"DELETE FROM discounts WHERE branch_id = $1"},
-	"categories": {"DELETE FROM categories WHERE branch_id = $1"},
+	"taxes":      {"DELETE FROM taxes WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1)"},
+	"discounts":  {"DELETE FROM discounts WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1)"},
+	"categories": {"DELETE FROM categories WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1)"},
 	"fees":       {"DELETE FROM fees WHERE branch_id = $1"},
-	"promotions": {"DELETE FROM promotions WHERE branch_id = $1"},
 	"shifts":     {"DELETE FROM shifts WHERE branch_id = $1 AND opened_at::date BETWEEN $2::date AND $3::date"},
-	"points": {
-		"DELETE FROM point_ledger WHERE customer_id IN (SELECT c.id FROM customers c WHERE c.branch_id = $1)",
-		"UPDATE customers SET points = 0 WHERE branch_id = $1 AND points <> 0",
-	},
 	// held bills live in the cashier app
 	"held_transactions": {},
 }
@@ -165,6 +142,42 @@ func (q *storeRepository) SeedBranch(ctx context.Context, tx pgx.Tx, branchID uu
 		, ($1, 'Bank transfer', 'bank_transfer', $2, $2)`, branchID, createdAt); err != nil {
 		return err
 	}
-	_, err := execute(ctx, tx, ctxt, "INSERT INTO cash_drawers (branch_id, name, created_at, updated_at) VALUES ($1, 'Main drawer', $2, $2)", branchID, createdAt)
+	if _, err := execute(ctx, tx, ctxt, "INSERT INTO cash_drawers (branch_id, name, created_at, updated_at) VALUES ($1, 'Main drawer', $2, $2)", branchID, createdAt); err != nil {
+		return err
+	}
+	_, err := execute(ctx, tx, ctxt, `INSERT INTO branch_products (
+		branch_id
+		, product_id
+		, selling_price
+		, purchase_price
+		, price_type
+		, discount_type
+		, discount_value
+		, wholesale_prices
+		, units
+		, variants
+		, minimum_stock
+		, is_available
+		, created_at
+		, updated_at
+	)
+	SELECT b.id
+		, hq.product_id
+		, hq.selling_price
+		, hq.purchase_price
+		, hq.price_type
+		, hq.discount_type
+		, hq.discount_value
+		, hq.wholesale_prices
+		, hq.units
+		, hq.variants
+		, hq.minimum_stock
+		, hq.is_available
+		, $2
+		, $2
+	FROM branches b
+	JOIN branches h ON h.store_id = b.store_id AND h.is_head_office AND h.id <> b.id
+	JOIN branch_products hq ON hq.branch_id = h.id
+	WHERE b.id = $1`, branchID, createdAt)
 	return err
 }

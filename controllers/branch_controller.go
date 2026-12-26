@@ -39,7 +39,6 @@ func (q *branchController) Mount(r fiber.Router) {
 	branches.Get("/:id<guid>", q.V1Show)
 	branches.Put("/:id<guid>", q.V1Update)
 	branches.Delete("/:id<guid>", q.V1Delete)
-	branches.Post("/:id<guid>/copy-products", q.V1CopyProducts)
 }
 
 // branchError turns the branch errors into responses; anything else goes to the error handler as it is.
@@ -48,16 +47,6 @@ func branchError(err error) error {
 		return helper.NotFound("Branch")
 	}
 	return writeError(err)
-}
-
-// manager refuses anyone but the owner and administrators.
-func manager(c fiber.Ctx, ctxt, refusal string) error {
-	if role := helper.P(c).Role; role != models.RoleOwner && role != models.RoleAdministrator {
-		err := helper.Forbidden(refusal)
-		helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrForbidden")
-		return err
-	}
-	return nil
 }
 
 // oneBranch selects a branch of the signed-in user's store.
@@ -121,7 +110,7 @@ func (q *branchController) V1Show(c fiber.Ctx) error {
 // V1Create godoc
 //
 //	@Summary		Create a branch
-//	@Description	Only the owner or an administrator. The branch gets a login of its own (email and password), default payment methods and a cash drawer.
+//	@Description	Every product of the store is added to the branch at the prices of the head office, without stock; the branch also gets payment methods and a cash drawer. Give it cashiers with POST /staff.
 //	@Tags			Branches
 //	@Param			request	body		models.BranchRequest	true	"branch"
 //	@Success		201		{object}	helper.Response{data=models.Branch}
@@ -135,9 +124,6 @@ func (q *branchController) V1Create(c fiber.Ctx) error {
 	request, err := sanitizers.ValidateBranch(c, true)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateBranch")
-		return err
-	}
-	if err = manager(c, ctxt, "Only the owner or an administrator can manage branches."); err != nil {
 		return err
 	}
 	now := time.Now()
@@ -157,7 +143,7 @@ func (q *branchController) V1Create(c fiber.Ctx) error {
 // V1Update godoc
 //
 //	@Summary		Update a branch
-//	@Description	Only the owner or an administrator. Only the attributes present in the body are changed; a new email or password also changes the login of the branch. When no value differs from the stored one nothing is written.
+//	@Description	Only the attributes present in the body are changed.
 //	@Tags			Branches
 //	@Param			id		path		string					true	"branch id (UUID)"
 //	@Param			request	body		models.BranchRequest	true	"attributes to change"
@@ -177,9 +163,6 @@ func (q *branchController) V1Update(c fiber.Ctx) error {
 	request, err := sanitizers.ValidateBranch(c, false)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateBranch")
-		return err
-	}
-	if err = manager(c, ctxt, "Only the owner or an administrator can manage branches."); err != nil {
 		return err
 	}
 	branch, err := q.branchService.FindBranch(ctx, nil, filter)
@@ -220,11 +203,6 @@ func (q *branchController) V1Delete(c fiber.Ctx) error {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
 		return err
 	}
-	if !helper.P(c).IsOwner() {
-		err = helper.Forbidden("Only the owner can delete branches.")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrForbidden")
-		return err
-	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
 		err := q.branchService.DeleteBranch(ctx, tx, currentStoreID(c), branchID, time.Now())
 		if err != nil {
@@ -235,44 +213,4 @@ func (q *branchController) V1Delete(c fiber.Ctx) error {
 		return err
 	}
 	return helper.NoContent(c)
-}
-
-// V1CopyProducts godoc
-//
-//	@Summary		Copy head-office products to a branch
-//	@Description	Starts a background job that copies the categories and products the branch does not have yet (matched by name and SKU), optionally with their stock. The branch is notified when it is done.
-//	@Tags			Branches
-//	@Param			id		path		string						true	"branch id (UUID)"
-//	@Param			request	body		models.CopyProductsRequest	false	"what to copy"
-//	@Success		200		{object}	helper.Response{data=models.JobResponse}
-//	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		404		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		409		{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/branches/{id}/copy-products [post]
-func (q *branchController) V1CopyProducts(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "BranchController-V1CopyProducts"
-	branchID, err := sanitizers.ParamID(c, "id", "Branch")
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
-		return err
-	}
-	request, err := sanitizers.CopyProducts(c)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCopyProducts")
-		return err
-	}
-	response, err := q.branchService.CopyProducts(ctx, &models.ProductCopy{
-		StoreID:      currentStoreID(c),
-		HeadOfficeID: currentHeadOfficeID(c),
-		BranchID:     branchID,
-		CategoryIDs:  request.CategoryIDs,
-		IncludeStock: request.IncludeStock,
-		At:           time.Now(),
-	})
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCopyProducts")
-		return branchError(err)
-	}
-	return helper.OK(c, response)
 }

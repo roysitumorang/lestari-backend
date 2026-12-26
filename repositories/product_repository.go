@@ -43,36 +43,19 @@ type ProductRepository interface {
 		request *models.ProductFilter,
 		deletedAt time.Time,
 	) (int64, error)
-	// NextSKU is the next free automatic SKU (P000001, P000002 …) of a branch; with a nil tx the read pool is used.
+	// NextSKU is the next free automatic SKU (P000001, P000002 …) of the store of a branch; with a nil tx the read pool is used.
 	NextSKU(
 		ctx context.Context,
 		tx pgx.Tx,
 		branchID uuid.UUID,
 	) (string, error)
-	// SKUExists tells whether another product of the branch (other than exceptProductID) has this SKU.
+	// SKUExists tells whether another product of the store of the branch (other than exceptProductID) has this SKU.
 	SKUExists(
 		ctx context.Context,
 		branchID uuid.UUID,
 		sku string,
 		exceptProductID *uuid.UUID,
 	) (bool, error)
-	// FindBranchCopy returns the id of the product another branch keeps for a product of this store: the one
-	// copied from it or, failing that, the one with the same SKU. It is ErrProductNotFound when there is none.
-	FindBranchCopy(
-		ctx context.Context,
-		tx pgx.Tx,
-		branchID,
-		sourceProductID uuid.UUID,
-		sku string,
-	) (uuid.UUID, error)
-	// CopyProductToBranch creates the product in another branch, without stock, and returns the id of the copy.
-	CopyProductToBranch(
-		ctx context.Context,
-		tx pgx.Tx,
-		branchID,
-		sourceProductID uuid.UUID,
-		createdAt time.Time,
-	) (uuid.UUID, error)
 }
 
 type productRepository struct {
@@ -90,9 +73,11 @@ func NewProductRepository(
 	}
 }
 
-// productColumns is the SELECT list of products (alias t), in the order scanProduct reads it.
+// productColumns is the SELECT list of product_details (alias t), in the order scanProduct reads it.
 const productColumns = `t.id
+	, t.store_id
 	, t.branch_id
+	, t.branch_product_id
 	, t.image_url
 	, t.name
 	, t.item_type
@@ -109,7 +94,6 @@ const productColumns = `t.id
 	, t.discount_type
 	, t.discount_value::float8
 	, t.wholesale_prices
-	, t.customer_type_prices
 	, t.track_stock
 	, t.stock::float8
 	, t.minimum_stock::float8
@@ -119,46 +103,41 @@ const productColumns = `t.id
 	, t.units
 	, t.variants
 	, t.ingredients
-	, t.points_earned::float8
-	, t.points_to_redeem::float8
 	, t.description
 	, t.created_at
 	, t.updated_at`
 
 // productSortings maps the sortable fields to their SQL expressions.
 var productSortings = map[string]string{
-	"id":                   "t.id",
-	"created_at":           "t.created_at",
-	"updated_at":           "t.updated_at",
-	"image_url":            "t.image_url",
-	"name":                 "t.name",
-	"item_type":            "t.item_type",
-	"sku":                  "t.sku",
-	"barcode":              "t.barcode",
-	"category_id":          "t.category_id",
-	"unit":                 "t.unit",
-	"selling_price":        "t.selling_price",
-	"purchase_price":       "t.purchase_price",
-	"price_type":           "t.price_type",
-	"tax_id":               "t.tax_id",
-	"discount_type":        "t.discount_type",
-	"discount_value":       "t.discount_value",
-	"wholesale_prices":     "t.wholesale_prices",
-	"customer_type_prices": "t.customer_type_prices",
-	"track_stock":          "t.track_stock",
-	"stock":                "t.stock",
-	"minimum_stock":        "t.minimum_stock",
-	"shelf_location":       "t.shelf_location",
-	"weight_grams":         "t.weight_grams",
-	"track_imei":           "t.track_imei",
-	"units":                "t.units",
-	"variants":             "t.variants",
-	"ingredients":          "t.ingredients",
-	"points_earned":        "t.points_earned",
-	"points_to_redeem":     "t.points_to_redeem",
-	"description":          "t.description",
-	"category.name":        "(SELECT r.name FROM categories r WHERE r.id = t.category_id)",
-	"tax.name":             "(SELECT r.name FROM taxes r WHERE r.id = t.tax_id)",
+	"id":               "t.id",
+	"created_at":       "t.created_at",
+	"updated_at":       "t.updated_at",
+	"image_url":        "t.image_url",
+	"name":             "t.name",
+	"item_type":        "t.item_type",
+	"sku":              "t.sku",
+	"barcode":          "t.barcode",
+	"category_id":      "t.category_id",
+	"unit":             "t.unit",
+	"selling_price":    "t.selling_price",
+	"purchase_price":   "t.purchase_price",
+	"price_type":       "t.price_type",
+	"tax_id":           "t.tax_id",
+	"discount_type":    "t.discount_type",
+	"discount_value":   "t.discount_value",
+	"wholesale_prices": "t.wholesale_prices",
+	"track_stock":      "t.track_stock",
+	"stock":            "t.stock",
+	"minimum_stock":    "t.minimum_stock",
+	"shelf_location":   "t.shelf_location",
+	"weight_grams":     "t.weight_grams",
+	"track_imei":       "t.track_imei",
+	"units":            "t.units",
+	"variants":         "t.variants",
+	"ingredients":      "t.ingredients",
+	"description":      "t.description",
+	"category.name":    "(SELECT r.name FROM categories r WHERE r.id = t.category_id)",
+	"tax.name":         "(SELECT r.name FROM taxes r WHERE r.id = t.tax_id)",
 }
 
 func scanProduct(row pgx.Row) (*models.Product, error) {
@@ -167,7 +146,9 @@ func scanProduct(row pgx.Row) (*models.Product, error) {
 	var taxName *string
 	err := row.Scan(
 		&response.ID,
+		&response.StoreID,
 		&response.BranchID,
+		&response.BranchProductID,
 		&response.ImageURL,
 		&response.Name,
 		&response.ItemType,
@@ -184,7 +165,6 @@ func scanProduct(row pgx.Row) (*models.Product, error) {
 		&response.DiscountType,
 		&response.DiscountValue,
 		&response.WholesalePrices,
-		&response.CustomerTypePrices,
 		&response.TrackStock,
 		&response.Stock,
 		&response.MinimumStock,
@@ -194,8 +174,6 @@ func scanProduct(row pgx.Row) (*models.Product, error) {
 		&response.Units,
 		&response.Variants,
 		&response.Ingredients,
-		&response.PointsEarned,
-		&response.PointsToRedeem,
 		&response.Description,
 		&response.CreatedAt,
 		&response.UpdatedAt,
@@ -214,7 +192,7 @@ func (q *productRepository) FindProducts(
 	defer pools.BuilderPool.Put(sb)
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM products t %s", condition)
+	_, _ = fmt.Fprintf(sb, "SELECT COUNT(1) FROM product_details t %s", condition)
 	var total int64
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
@@ -226,7 +204,7 @@ func (q *productRepository) FindProducts(
 		return response, 0, nil
 	}
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT %s FROM products t %s ORDER BY ", productColumns, condition)
+	_, _ = fmt.Fprintf(sb, "SELECT %s FROM product_details t %s ORDER BY ", productColumns, condition)
 	if len(request.Sortings) == 0 {
 		_, _ = sb.WriteString("t.id DESC")
 	}
@@ -273,7 +251,7 @@ func (q *productRepository) FindProduct(
 	defer pools.BuilderPool.Put(sb)
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT %s FROM products t %s LIMIT 1", productColumns, condition)
+	_, _ = fmt.Fprintf(sb, "SELECT %s FROM product_details t %s LIMIT 1", productColumns, condition)
 	var row pgx.Row
 	if tx != nil {
 		row = tx.QueryRow(ctx, sb.String(), params...)
@@ -291,6 +269,8 @@ func (q *productRepository) FindProduct(
 	return response, nil
 }
 
+// CreateProduct stores the product once for the store and gives every branch its own prices and stock: the branch
+// that adds it gets the stock of the request, the others start without any.
 func (q *productRepository) CreateProduct(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -301,7 +281,7 @@ func (q *productRepository) CreateProduct(
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
 	_, _ = sb.WriteString(`INSERT INTO products (
-		branch_id
+		store_id
 		, image_url
 		, name
 		, item_type
@@ -309,35 +289,18 @@ func (q *productRepository) CreateProduct(
 		, barcode
 		, category_id
 		, unit
-		, selling_price
-		, purchase_price
-		, price_type
 		, tax_id
-		, discount_type
-		, discount_value
-		, wholesale_prices
-		, customer_type_prices
 		, track_stock
-		, stock
-		, minimum_stock
-		, shelf_location
 		, weight_grams
 		, track_imei
-		, units
-		, variants
 		, ingredients
-		, points_earned
-		, points_to_redeem
 		, description
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, $16::jsonb, $17, $18, $19, $20, $21, $22, $23::jsonb, $24::jsonb, $25::jsonb, $26, $27, $28, $29, $30)
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16)
 	RETURNING id`)
-	var id uuid.UUID
-	err := tx.QueryRow(
-		ctx,
-		sb.String(),
-		request.BranchID,
+	id, err := queryValue[uuid.UUID](ctx, tx, ctxt, sb.String(),
+		request.StoreID,
 		request.ImageURL,
 		request.Name,
 		request.ItemType,
@@ -345,40 +308,79 @@ func (q *productRepository) CreateProduct(
 		request.Barcode,
 		request.CategoryID,
 		request.Unit,
-		request.SellingPrice,
-		request.PurchasePrice,
-		request.PriceType,
 		request.TaxID,
-		request.DiscountType,
-		request.DiscountValue,
-		request.WholesalePrices,
-		request.CustomerTypePrices,
 		request.TrackStock,
-		request.Stock,
-		request.MinimumStock,
-		request.ShelfLocation,
 		request.WeightGrams,
 		request.TrackIMEI,
-		request.Units,
-		request.Variants,
 		request.Ingredients,
-		request.PointsEarned,
-		request.PointsToRedeem,
 		request.Description,
 		request.CreatedAt,
 		request.UpdatedAt,
-	).Scan(&id)
+	)
 	if err != nil {
-		if err = writeError(err, models.ErrProductConflict); !errors.Is(err, models.ErrProductConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		}
+		return nil, writeError(err, models.ErrProductConflict)
+	}
+	sb.Reset()
+	_, _ = sb.WriteString(`INSERT INTO branch_products (
+		branch_id
+		, product_id
+		, selling_price
+		, purchase_price
+		, price_type
+		, discount_type
+		, discount_value
+		, wholesale_prices
+		, units
+		, variants
+		, stock
+		, minimum_stock
+		, shelf_location
+		, created_at
+		, updated_at
+	)
+	SELECT b.id
+		, $3
+		, $4
+		, $5
+		, $6
+		, $7
+		, $8
+		, $9::jsonb
+		, $10::jsonb
+		, $11::jsonb
+		, CASE WHEN b.id = $2 THEN $12 ELSE 0 END
+		, $13
+		, CASE WHEN b.id = $2 THEN $14 END
+		, $15
+		, $16
+	FROM branches b
+	WHERE b.store_id = $1`)
+	if _, err = execute(ctx, tx, ctxt, sb.String(),
+		request.StoreID,
+		request.BranchID,
+		id,
+		request.SellingPrice,
+		request.PurchasePrice,
+		request.PriceType,
+		request.DiscountType,
+		request.DiscountValue,
+		request.WholesalePrices,
+		request.Units,
+		request.Variants,
+		request.Stock,
+		request.MinimumStock,
+		request.ShelfLocation,
+		request.CreatedAt,
+		request.UpdatedAt,
+	); err != nil {
 		return nil, err
 	}
-	return q.FindProduct(ctx, tx, models.NewProductFilter().WithProductIDs(id))
+	return q.FindProduct(ctx, tx, models.NewProductFilter().WithBranchIDs(request.BranchID).WithProductIDs(id))
 }
 
-// UpdateProduct locks the row and writes only the attributes whose value differs from the stored one. When nothing
-// changed no UPDATE is executed; otherwise updated_at is set to request.UpdatedAt (the caller's time.Now()).
+// UpdateProduct locks the product and writes only the attributes whose value differs from the stored one: the
+// shared ones for every branch, prices and shelf for the branch of the request. updated_at of a row is set to
+// request.UpdatedAt (the caller's time.Now()) only when something in that row changed.
 func (q *productRepository) UpdateProduct(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -388,73 +390,13 @@ func (q *productRepository) UpdateProduct(
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
-	_, _ = sb.WriteString(`SELECT t.image_url
-		, t.name
-		, t.item_type
-		, t.sku
-		, t.barcode
-		, t.category_id
-		, t.unit
-		, t.selling_price::float8
-		, t.purchase_price::float8
-		, t.price_type
-		, t.tax_id
-		, t.discount_type
-		, t.discount_value::float8
-		, t.wholesale_prices
-		, t.customer_type_prices
-		, t.track_stock
-		, t.stock::float8
-		, t.minimum_stock::float8
-		, t.shelf_location
-		, t.weight_grams::float8
-		, t.track_imei
-		, t.units
-		, t.variants
-		, t.ingredients
-		, t.points_earned::float8
-		, t.points_to_redeem::float8
-		, t.description
-	FROM products t
+	_, _ = fmt.Fprintf(sb, `SELECT %s
+	FROM product_details t
 	WHERE t.id = $1
 		AND t.branch_id = $2
 		AND t.deleted_at IS NULL
-	FOR NO KEY UPDATE`)
-	var current models.Product
-	err := tx.QueryRow(
-		ctx,
-		sb.String(),
-		request.ID,
-		request.BranchID,
-	).Scan(
-		&current.ImageURL,
-		&current.Name,
-		&current.ItemType,
-		&current.SKU,
-		&current.Barcode,
-		&current.CategoryID,
-		&current.Unit,
-		&current.SellingPrice,
-		&current.PurchasePrice,
-		&current.PriceType,
-		&current.TaxID,
-		&current.DiscountType,
-		&current.DiscountValue,
-		&current.WholesalePrices,
-		&current.CustomerTypePrices,
-		&current.TrackStock,
-		&current.Stock,
-		&current.MinimumStock,
-		&current.ShelfLocation,
-		&current.WeightGrams,
-		&current.TrackIMEI,
-		&current.Units,
-		&current.Variants,
-		&current.Ingredients,
-		&current.PointsEarned,
-		&current.PointsToRedeem,
-		&current.Description,
-	)
+	FOR NO KEY UPDATE`, productColumns)
+	current, err := scanProduct(tx.QueryRow(ctx, sb.String(), request.ID, request.BranchID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrProductNotFound
 	}
@@ -462,208 +404,40 @@ func (q *productRepository) UpdateProduct(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return nil, err
 	}
-	var params []any
-	var n int
-	sb.Reset()
-	_, _ = sb.WriteString("UPDATE products SET")
-	if !equalPtr(current.ImageURL, request.ImageURL) {
-		params = append(params, request.ImageURL)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " image_url = $%d", n)
+	var shared, branch changes
+	shared.set(!equalPtr(current.ImageURL, request.ImageURL), "image_url", request.ImageURL)
+	shared.set(current.Name != request.Name, "name", request.Name)
+	shared.set(current.ItemType != request.ItemType, "item_type", request.ItemType)
+	shared.set(current.SKU != request.SKU, "sku", request.SKU)
+	shared.set(!equalPtr(current.Barcode, request.Barcode), "barcode", request.Barcode)
+	shared.set(!equalPtr(current.CategoryID, request.CategoryID), "category_id", request.CategoryID)
+	shared.set(!equalPtr(current.Unit, request.Unit), "unit", request.Unit)
+	shared.set(!equalPtr(current.TaxID, request.TaxID), "tax_id", request.TaxID)
+	shared.set(current.TrackStock != request.TrackStock, "track_stock", request.TrackStock)
+	shared.set(!equalPtr(current.WeightGrams, request.WeightGrams), "weight_grams", request.WeightGrams)
+	shared.set(current.TrackIMEI != request.TrackIMEI, "track_imei", request.TrackIMEI)
+	shared.set(!equalJSON(current.Ingredients, request.Ingredients), "ingredients", request.Ingredients, "::jsonb")
+	shared.set(!equalPtr(current.Description, request.Description), "description", request.Description)
+	branch.set(current.SellingPrice != request.SellingPrice, "selling_price", request.SellingPrice)
+	branch.set(current.PurchasePrice != request.PurchasePrice, "purchase_price", request.PurchasePrice)
+	branch.set(current.PriceType != request.PriceType, "price_type", request.PriceType)
+	branch.set(!equalPtr(current.DiscountType, request.DiscountType), "discount_type", request.DiscountType)
+	branch.set(!equalPtr(current.DiscountValue, request.DiscountValue), "discount_value", request.DiscountValue)
+	branch.set(!equalJSON(current.WholesalePrices, request.WholesalePrices), "wholesale_prices", request.WholesalePrices, "::jsonb")
+	branch.set(!equalJSON(current.Units, request.Units), "units", request.Units, "::jsonb")
+	branch.set(!equalJSON(current.Variants, request.Variants), "variants", request.Variants, "::jsonb")
+	branch.set(!equalPtr(current.MinimumStock, request.MinimumStock), "minimum_stock", request.MinimumStock)
+	branch.set(!equalPtr(current.ShelfLocation, request.ShelfLocation), "shelf_location", request.ShelfLocation)
+	if err = shared.apply(ctx, tx, ctxt, "products", current.ID, request.UpdatedAt); err != nil {
+		return nil, writeError(err, models.ErrProductConflict)
 	}
-	if current.Name != request.Name {
-		params = append(params, request.Name)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " name = $%d", n)
+	if err = branch.apply(ctx, tx, ctxt, "branch_products", current.BranchProductID, request.UpdatedAt); err != nil {
+		return nil, err
 	}
-	if current.ItemType != request.ItemType {
-		params = append(params, request.ItemType)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " item_type = $%d", n)
-	}
-	if current.SKU != request.SKU {
-		params = append(params, request.SKU)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " sku = $%d", n)
-	}
-	if !equalPtr(current.Barcode, request.Barcode) {
-		params = append(params, request.Barcode)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " barcode = $%d", n)
-	}
-	if !equalPtr(current.CategoryID, request.CategoryID) {
-		params = append(params, request.CategoryID)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " category_id = $%d", n)
-	}
-	if !equalPtr(current.Unit, request.Unit) {
-		params = append(params, request.Unit)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " unit = $%d", n)
-	}
-	if current.SellingPrice != request.SellingPrice {
-		params = append(params, request.SellingPrice)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " selling_price = $%d", n)
-	}
-	if current.PurchasePrice != request.PurchasePrice {
-		params = append(params, request.PurchasePrice)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " purchase_price = $%d", n)
-	}
-	if current.PriceType != request.PriceType {
-		params = append(params, request.PriceType)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " price_type = $%d", n)
-	}
-	if !equalPtr(current.TaxID, request.TaxID) {
-		params = append(params, request.TaxID)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " tax_id = $%d", n)
-	}
-	if !equalPtr(current.DiscountType, request.DiscountType) {
-		params = append(params, request.DiscountType)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " discount_type = $%d", n)
-	}
-	if !equalPtr(current.DiscountValue, request.DiscountValue) {
-		params = append(params, request.DiscountValue)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " discount_value = $%d", n)
-	}
-	if !equalJSON(current.WholesalePrices, request.WholesalePrices) {
-		params = append(params, request.WholesalePrices)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " wholesale_prices = $%d::jsonb", n)
-	}
-	if !equalJSON(current.CustomerTypePrices, request.CustomerTypePrices) {
-		params = append(params, request.CustomerTypePrices)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " customer_type_prices = $%d::jsonb", n)
-	}
-	if current.TrackStock != request.TrackStock {
-		params = append(params, request.TrackStock)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " track_stock = $%d", n)
-	}
-	if !equalPtr(current.MinimumStock, request.MinimumStock) {
-		params = append(params, request.MinimumStock)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " minimum_stock = $%d", n)
-	}
-	if !equalPtr(current.ShelfLocation, request.ShelfLocation) {
-		params = append(params, request.ShelfLocation)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " shelf_location = $%d", n)
-	}
-	if !equalPtr(current.WeightGrams, request.WeightGrams) {
-		params = append(params, request.WeightGrams)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " weight_grams = $%d", n)
-	}
-	if current.TrackIMEI != request.TrackIMEI {
-		params = append(params, request.TrackIMEI)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " track_imei = $%d", n)
-	}
-	if !equalJSON(current.Units, request.Units) {
-		params = append(params, request.Units)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " units = $%d::jsonb", n)
-	}
-	if !equalJSON(current.Variants, request.Variants) {
-		params = append(params, request.Variants)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " variants = $%d::jsonb", n)
-	}
-	if !equalJSON(current.Ingredients, request.Ingredients) {
-		params = append(params, request.Ingredients)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " ingredients = $%d::jsonb", n)
-	}
-	if !equalPtr(current.PointsEarned, request.PointsEarned) {
-		params = append(params, request.PointsEarned)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " points_earned = $%d", n)
-	}
-	if !equalPtr(current.PointsToRedeem, request.PointsToRedeem) {
-		params = append(params, request.PointsToRedeem)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " points_to_redeem = $%d", n)
-	}
-	if !equalPtr(current.Description, request.Description) {
-		params = append(params, request.Description)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " description = $%d", n)
-	}
-	if len(params) > 0 {
-		params = append(params, request.UpdatedAt)
-		_, _ = fmt.Fprintf(sb, ", updated_at = $%d", len(params))
-		params = append(params, request.ID)
-		_, _ = fmt.Fprintf(sb, " WHERE id = $%d", len(params))
-		if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
-			if err = writeError(err, models.ErrProductConflict); !errors.Is(err, models.ErrProductConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
-				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-			}
-			return nil, err
-		}
-	}
-	return q.FindProduct(ctx, tx, models.NewProductFilter().WithProductIDs(request.ID))
+	return q.FindProduct(ctx, tx, models.NewProductFilter().WithBranchIDs(request.BranchID).WithProductIDs(request.ID))
 }
 
-// DeleteProducts marks as deleted (deleted_at, the caller's time.Now()) the products of the filter and returns how many went.
+// DeleteProducts marks as deleted, for every branch of the store, (deleted_at, the caller's time.Now()) the products of the filter and returns how many went.
 func (q *productRepository) DeleteProducts(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -673,14 +447,17 @@ func (q *productRepository) DeleteProducts(
 	ctxt := "ProductRepository-DeleteProducts"
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
-	condition, params := q.buildCondition(request, sb)
 	if len(request.ProductIDs) == 0 {
 		return 0, errors.New("product: refusing to delete without a condition")
 	}
 	sb.Reset()
-	params = append(params, deletedAt)
-	_, _ = fmt.Fprintf(sb, "UPDATE products t SET deleted_at = $%d, updated_at = $%d %s", len(params), len(params), condition)
-	tag, err := tx.Exec(ctx, sb.String(), params...)
+	_, _ = sb.WriteString(`UPDATE products t SET
+		deleted_at = $3
+		, updated_at = $3
+	WHERE t.id = ANY($1)
+		AND t.store_id IN (SELECT b.store_id FROM branches b WHERE b.id = ANY($2))
+		AND t.deleted_at IS NULL`)
+	tag, err := tx.Exec(ctx, sb.String(), request.ProductIDs, request.BranchIDs, deletedAt)
 	if IsForeignKeyViolation(err) {
 		return 0, models.ErrProductInUse
 	}
@@ -742,7 +519,7 @@ func (q *productRepository) NextSKU(
 	sb.Reset()
 	_, _ = sb.WriteString(`SELECT COALESCE(MAX(NULLIF(REGEXP_REPLACE(t.sku, '^P', ''), '')::bigint), 0) + 1
 	FROM products t
-	WHERE t.branch_id = $1
+	WHERE t.store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1)
 		AND t.sku ~ '^P[0-9]{1,15}$'`)
 	var row pgx.Row
 	if tx != nil {
@@ -771,7 +548,7 @@ func (q *productRepository) SKUExists(
 	_, _ = sb.WriteString(`SELECT EXISTS(
 		SELECT 1
 		FROM products t
-		WHERE t.branch_id = $1
+		WHERE t.store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1)
 			AND LOWER(t.sku) = LOWER($2)
 			AND t.deleted_at IS NULL`)
 	params := []any{branchID, sku}
@@ -786,92 +563,4 @@ func (q *productRepository) SKUExists(
 		return false, err
 	}
 	return exists, nil
-}
-
-func (q *productRepository) FindBranchCopy(
-	ctx context.Context,
-	tx pgx.Tx,
-	branchID,
-	sourceProductID uuid.UUID,
-	sku string,
-) (uuid.UUID, error) {
-	ctxt := "ProductRepository-FindBranchCopy"
-	sb := pools.BuilderPool.Get()
-	defer pools.BuilderPool.Put(sb)
-	sb.Reset()
-	_, _ = sb.WriteString(`SELECT t.id
-	FROM products t
-	WHERE t.branch_id = $1
-		AND t.deleted_at IS NULL
-		AND (t.source_product_id = $2 OR LOWER(t.sku) = LOWER($3))
-	ORDER BY (t.source_product_id = $2) DESC NULLS LAST
-	LIMIT 1`)
-	var response uuid.UUID
-	err := tx.QueryRow(ctx, sb.String(), branchID, sourceProductID, sku).Scan(&response)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return response, models.ErrProductNotFound
-	}
-	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-	}
-	return response, err
-}
-
-func (q *productRepository) CopyProductToBranch(
-	ctx context.Context,
-	tx pgx.Tx,
-	branchID,
-	sourceProductID uuid.UUID,
-	createdAt time.Time,
-) (uuid.UUID, error) {
-	ctxt := "ProductRepository-CopyProductToBranch"
-	sb := pools.BuilderPool.Get()
-	defer pools.BuilderPool.Put(sb)
-	sb.Reset()
-	_, _ = sb.WriteString(`INSERT INTO products (
-		branch_id
-		, source_product_id
-		, name
-		, item_type
-		, sku
-		, barcode
-		, unit
-		, selling_price
-		, purchase_price
-		, price_type
-		, track_stock
-		, units
-		, variants
-		, image_url
-		, created_at
-		, updated_at
-	)
-	SELECT $1
-		, t.id
-		, t.name
-		, t.item_type
-		, t.sku
-		, t.barcode
-		, t.unit
-		, t.selling_price
-		, t.purchase_price
-		, t.price_type
-		, TRUE
-		, t.units
-		, t.variants
-		, t.image_url
-		, $3
-		, $3
-	FROM products t
-	WHERE t.id = $2
-	RETURNING id`)
-	var response uuid.UUID
-	err := tx.QueryRow(ctx, sb.String(), branchID, sourceProductID, createdAt).Scan(&response)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return response, models.ErrProductNotFound
-	}
-	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-	}
-	return response, err
 }

@@ -21,8 +21,6 @@ type SettingService interface {
 	// UpdateSetting changes the attributes of the patch and returns the setting as it is afterwards. When no
 	// value differs from the stored one nothing is written.
 	UpdateSetting(ctx context.Context, tx pgx.Tx, request *models.SettingUpdate) (any, error)
-	// FindStorage tells how much space the data of a store takes.
-	FindStorage(ctx context.Context, storeID uuid.UUID) (*models.Storage, error)
 }
 
 type settingService struct {
@@ -137,13 +135,4 @@ func (q *settingService) UpdateSetting(ctx context.Context, tx pgx.Tx, request *
 		}
 	}
 	return response, nil
-}
-
-func (q *settingService) FindStorage(ctx context.Context, storeID uuid.UUID) (*models.Storage, error) {
-	ctxt := "SettingService-FindStorage"
-	response, err := q.storeRepository.FindStorage(ctx, storeID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStorage")
-	}
-	return response, err
 }

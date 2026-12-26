@@ -16,7 +16,6 @@ type ProfitLossRow struct {
 	GrossProfit     float64 `json:"gross_profit" example:"55000"`
 	OtherIncome     float64 `json:"other_income" example:"0"`
 	MDRFees         float64 `json:"mdr_fees" example:"1050"`
-	Commissions     float64 `json:"commissions" example:"3000"`
 	OtherExpenses   float64 `json:"other_expenses" example:"20000"`
 	NetProfit       float64 `json:"net_profit" example:"30950"`
 }
@@ -29,7 +28,6 @@ type ProfitLossSummary struct {
 	GrossProfit     float64 `json:"gross_profit" example:"55000"`
 	OtherIncome     float64 `json:"other_income" example:"0"`
 	MDRFees         float64 `json:"mdr_fees" example:"1050"`
-	Commissions     float64 `json:"commissions" example:"3000"`
 	OtherExpenses   float64 `json:"other_expenses" example:"20000"`
 	NetProfit       float64 `json:"net_profit" example:"30950"`
 	PurchaseTotal   float64 `json:"purchase_total" example:"1925000"`
@@ -125,7 +123,6 @@ type DailyPurchasesRow struct {
 	PurchaseCount int64   `json:"purchase_count" example:"3"`
 	ItemQuantity  float64 `json:"item_quantity" example:"60"`
 	GrandTotal    float64 `json:"grand_total" example:"1925000"`
-	PaidAmount    float64 `json:"paid_amount" example:"500000"`
 }
 
 // DailyPurchasesSummary sums the daily purchases report up.
@@ -133,7 +130,6 @@ type DailyPurchasesSummary struct {
 	PurchaseCount int64   `json:"purchase_count" example:"3"`
 	ItemQuantity  float64 `json:"item_quantity" example:"60"`
 	GrandTotal    float64 `json:"grand_total" example:"1925000"`
-	PaidAmount    float64 `json:"paid_amount" example:"500000"`
 }
 
 // PurchaseTransactionsRow is a row of the purchase transactions report.
@@ -141,71 +137,14 @@ type PurchaseTransactionsRow struct {
 	ID            uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
 	PurchaseDate  string    `json:"purchase_date" example:"2026-11-08"`
 	ReceiptNumber string    `json:"receipt_number" example:"PO/20261108/0003"`
-	SupplierName  *string   `json:"supplier_name" example:"PT Sumber Makmur"`
 	StaffName     string    `json:"staff_name" example:"Abigael Lestari"`
-	PaymentType   string    `json:"payment_type" example:"credit"`
 	GrandTotal    float64   `json:"grand_total" example:"1925000"`
-	PaidAmount    float64   `json:"paid_amount" example:"500000"`
 }
 
 // PurchaseTransactionsSummary sums the purchase transactions report up.
 type PurchaseTransactionsSummary struct {
 	PurchaseCount int64   `json:"purchase_count" example:"3"`
 	GrandTotal    float64 `json:"grand_total" example:"1925000"`
-}
-
-// CustomerPointsRow is a row of the points by customer report.
-type CustomerPointsRow struct {
-	CustomerID       uuid.UUID `json:"customer_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	CustomerName     string    `json:"customer_name" example:"Ruth Simanjuntak"`
-	CustomerCode     *string   `json:"customer_code" example:"CUS-001"`
-	PointsEarned     int64     `json:"points_earned" example:"14"`
-	PointsRedeemed   int64     `json:"points_redeemed" example:"0"`
-	TransactionCount int64     `json:"transaction_count" example:"3"`
-	PointsBalance    int64     `json:"points_balance" example:"120"`
-}
-
-// CustomerPointsSummary sums the points by customer report up.
-type CustomerPointsSummary struct {
-	PointsRedeemed   int64 `json:"points_redeemed" example:"0"`
-	PointsEarned     int64 `json:"points_earned" example:"14"`
-	TransactionCount int64 `json:"transaction_count" example:"3"`
-}
-
-// PointRedemptionsRow is a row of the point redemptions report.
-type PointRedemptionsRow struct {
-	ProductID        *uuid.UUID `json:"product_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	ProductName      string     `json:"product_name" example:"Kopi Susu Gula Aren"`
-	Quantity         float64    `json:"quantity" example:"6"`
-	TransactionCount int64      `json:"transaction_count" example:"3"`
-	PointsRedeemed   int64      `json:"points_redeemed" example:"14"`
-	Profit           float64    `json:"profit" example:"42000"`
-}
-
-// PointRedemptionsSummary sums the point redemptions report up.
-type PointRedemptionsSummary struct {
-	PointsRedeemed   int64   `json:"points_redeemed" example:"14"`
-	Quantity         float64 `json:"quantity" example:"6"`
-	Profit           float64 `json:"profit" example:"42000"`
-	TransactionCount int64   `json:"transaction_count" example:"3"`
-}
-
-// PointEarningsRow is a row of the point-earning sales report.
-type PointEarningsRow struct {
-	ProductID        *uuid.UUID `json:"product_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	ProductName      string     `json:"product_name" example:"Kopi Susu Gula Aren"`
-	Quantity         float64    `json:"quantity" example:"6"`
-	TransactionCount int64      `json:"transaction_count" example:"3"`
-	PointsEarned     int64      `json:"points_earned" example:"14"`
-	Profit           float64    `json:"profit" example:"42000"`
-}
-
-// PointEarningsSummary sums the point-earning sales report up.
-type PointEarningsSummary struct {
-	PointsEarned     int64   `json:"points_earned" example:"14"`
-	Quantity         float64 `json:"quantity" example:"6"`
-	Profit           float64 `json:"profit" example:"42000"`
-	TransactionCount int64   `json:"transaction_count" example:"3"`
 }
 
 // CapitalRow is a row of the inventory capital report.
@@ -240,17 +179,6 @@ type FeeSummary struct {
 	TransactionCount int64   `json:"transaction_count" example:"12"`
 }
 
-// MDRFeeRow is a row of the mdr fees report.
-type MDRFeeRow struct {
-	CreatedAt         time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	ReceiptNumber     string    `json:"receipt_number" example:"S/20261108/0007"`
-	CashierName       string    `json:"cashier_name" example:"Abigael Lestari"`
-	PaymentMethod     string    `json:"payment_method" example:"qris"`
-	TransactionAmount float64   `json:"transaction_amount" example:"150000"`
-	MDRRate           float64   `json:"mdr_rate" example:"0.7"`
-	Amount            float64   `json:"amount" example:"1050"`
-}
-
 // TaxReportRow is a row of the taxes report.
 type TaxReportRow struct {
 	Date             string   `json:"date" example:"2026-11-08"`
@@ -265,57 +193,6 @@ type TaxReportRow struct {
 type TaxReportSummary struct {
 	TaxableAmount float64 `json:"taxable_amount" example:"145000"`
 	TaxAmount     float64 `json:"tax_amount" example:"15950"`
-}
-
-// VisitorsRow is a row of the visitors report.
-type VisitorsRow struct {
-	Period       string  `json:"period" example:"10:00"`
-	VisitorCount int64   `json:"visitor_count" example:"12"`
-	NetSales     float64 `json:"net_sales" example:"145000"`
-}
-
-// VisitorsSummary sums the visitors report up.
-type VisitorsSummary struct {
-	VisitorCount     int64   `json:"visitor_count" example:"12"`
-	AveragePerPeriod float64 `json:"average_per_period" example:"8.5"`
-	NetSales         float64 `json:"net_sales" example:"145000"`
-}
-
-// PromotionTransactionsRow is a row of the promotion transactions report.
-type PromotionTransactionsRow struct {
-	PromotionID      uuid.UUID `json:"promotion_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	PromotionName    string    `json:"promotion_name" example:"Weekend deal"`
-	TransactionCount int64     `json:"transaction_count" example:"12"`
-	DiscountTotal    float64   `json:"discount_total" example:"45000"`
-	NetSales         float64   `json:"net_sales" example:"900000"`
-	Profit           float64   `json:"profit" example:"310000"`
-}
-
-// PromotionTransactionsSummary sums the promotion transactions report up.
-type PromotionTransactionsSummary struct {
-	TransactionCount int64   `json:"transaction_count" example:"12"`
-	DiscountTotal    float64 `json:"discount_total" example:"45000"`
-	NetSales         float64 `json:"net_sales" example:"900000"`
-	Profit           float64 `json:"profit" example:"310000"`
-}
-
-// PromotionProductsRow is a row of the promotion product sales report.
-type PromotionProductsRow struct {
-	ProductID        *uuid.UUID `json:"product_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	ProductName      string     `json:"product_name" example:"Kopi Susu Gula Aren"`
-	PromotionName    string     `json:"promotion_name" example:"Weekend deal"`
-	Quantity         float64    `json:"quantity" example:"6"`
-	DiscountTotal    float64    `json:"discount_total" example:"10800"`
-	NetSales         float64    `json:"net_sales" example:"97200"`
-	Profit           float64    `json:"profit" example:"40200"`
-	TransactionCount int64      `json:"transaction_count" example:"3"`
-}
-
-// PromotionProductsSummary sums the promotion product sales report up.
-type PromotionProductsSummary struct {
-	TransactionCount int64   `json:"transaction_count" example:"3"`
-	Profit           float64 `json:"profit" example:"40200"`
-	NetSales         float64 `json:"net_sales" example:"97200"`
 }
 
 // BranchReportRow is a row of the branch performance report.

@@ -74,7 +74,6 @@ func (q *userRepository) FindUser(ctx context.Context, tx pgx.Tx, userID uuid.UU
 		, t.email
 		, t.role
 		, t.avatar_url
-		, t.permissions
 		, t.two_factor_enabled
 		, t.phone
 		, t.phone_verified
@@ -105,9 +104,6 @@ func (q *userRepository) FindUser(ctx context.Context, tx pgx.Tx, userID uuid.UU
 	}
 	if err != nil {
 		return nil, err
-	}
-	if response.Role == models.RoleOwner || response.Role == models.RoleAdministrator {
-		response.Permissions = []string{"*"}
 	}
 	return response, nil
 }

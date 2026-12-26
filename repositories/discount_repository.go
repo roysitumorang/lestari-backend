@@ -60,7 +60,7 @@ func NewDiscountRepository(
 
 // discountColumns is the SELECT list of discounts (alias t), in the order scanDiscount reads it.
 const discountColumns = `t.id
-	, t.branch_id
+	, t.store_id
 	, t.name
 	, t.type
 	, t.value::float8
@@ -83,7 +83,7 @@ func scanDiscount(row pgx.Row) (*models.Discount, error) {
 	var response models.Discount
 	err := row.Scan(
 		&response.ID,
-		&response.BranchID,
+		&response.StoreID,
 		&response.Name,
 		&response.Type,
 		&response.Value,
@@ -190,7 +190,7 @@ func (q *discountRepository) CreateDiscount(
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
 	_, _ = sb.WriteString(`INSERT INTO discounts (
-		branch_id
+		store_id
 		, name
 		, type
 		, value
@@ -203,7 +203,7 @@ func (q *discountRepository) CreateDiscount(
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
-		request.BranchID,
+		request.StoreID,
 		request.Name,
 		request.Type,
 		request.Value,
@@ -237,14 +237,14 @@ func (q *discountRepository) UpdateDiscount(
 		, t.is_active
 	FROM discounts t
 	WHERE t.id = $1
-		AND t.branch_id = $2
+		AND t.store_id = $2
 	FOR NO KEY UPDATE`)
 	var current models.Discount
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
 		request.ID,
-		request.BranchID,
+		request.StoreID,
 	).Scan(
 		&current.Name,
 		&current.Type,
@@ -337,9 +337,9 @@ func (q *discountRepository) buildCondition(request *models.DiscountFilter, sb *
 		params = append(params, request.DiscountIDs)
 		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))
 	}
-	if len(request.BranchIDs) > 0 {
-		params = append(params, request.BranchIDs)
-		conds = append(conds, helper.Sprintf("t.branch_id = ANY($%d)", len(params)))
+	if len(request.StoreIDs) > 0 {
+		params = append(params, request.StoreIDs)
+		conds = append(conds, helper.Sprintf("t.store_id = ANY($%d)", len(params)))
 	}
 	if request.IsActive != nil {
 		params = append(params, *request.IsActive)

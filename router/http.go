@@ -96,18 +96,6 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.AuthService,
 		q.CashDrawerService,
 	).Mount(v1.Group("/cash-drawers"))
-	controllers.NewSupplierController(
-		q.AuthService,
-		q.SupplierService,
-	).Mount(v1.Group("/suppliers"))
-	controllers.NewCustomerTypeController(
-		q.AuthService,
-		q.CustomerTypeService,
-	).Mount(v1.Group("/customer-types"))
-	controllers.NewCustomerController(
-		q.AuthService,
-		q.CustomerService,
-	).Mount(v1.Group("/customers"))
 	controllers.NewFinanceEntryController(
 		q.AuthService,
 		q.FinanceEntryService,
@@ -124,14 +112,6 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.AuthService,
 		q.PaymentMethodService,
 	).Mount(v1.Group("/payment-methods"))
-	controllers.NewPromotionController(
-		q.AuthService,
-		q.PromotionService,
-	).Mount(v1.Group("/promotions"))
-	controllers.NewCommissionController(
-		q.AuthService,
-		q.CommissionService,
-	).Mount(v1.Group("/commissions"))
 	controllers.NewProductController(
 		q.AuthService,
 		q.ProductService,
@@ -145,14 +125,6 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.StockOpnameService,
 		q.ProductService,
 	).Mount(v1.Group("/stock-opnames"))
-	controllers.NewStockTransferController(
-		q.AuthService,
-		q.StockTransferService,
-	).Mount(v1.Group("/stock-transfers"))
-	controllers.NewBranchProductController(
-		q.AuthService,
-		q.BranchProductService,
-	).Mount(v1.Group("/branch-products"))
 	controllers.NewAuthController(
 		q.AuthService,
 		q.LoginService,
@@ -174,15 +146,10 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.ReportService,
 		q.SettingService,
 	).Mount(v1)
-	controllers.NewPointController(
-		q.AuthService,
-		q.PointService,
-	).Mount(v1.Group("/customers"))
 	controllers.NewSaleController(
 		q.AuthService,
 		q.SaleService,
 		q.ShiftService,
-		q.CustomerService,
 		q.SettingService,
 		q.ActivityService,
 	).Mount(v1)
@@ -190,10 +157,6 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.AuthService,
 		q.PurchaseService,
 	).Mount(v1.Group("/purchases"))
-	controllers.NewDebtController(
-		q.AuthService,
-		q.DebtService,
-	).Mount(v1)
 	controllers.NewReturnController(
 		q.AuthService,
 		q.ReturnService,
@@ -203,11 +166,8 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.ReportService,
 		q.ShiftService,
 		q.JobService,
+		cfg.BranchesEnabled,
 	).Mount(v1.Group("/reports"))
-	controllers.NewBranchController(
-		q.AuthService,
-		q.BranchService,
-	).Mount(v1)
 	controllers.NewSettingController(
 		cfg,
 		q.AuthService,
@@ -221,6 +181,24 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.StaffService,
 		q.ActivityService,
 	).Mount(v1)
+	controllers.NewSyncController(
+		q.AuthService,
+		q.SyncService,
+	).Mount(v1.Group("/sync"))
+	if cfg.BranchesEnabled {
+		controllers.NewStockTransferController(
+			q.AuthService,
+			q.StockTransferService,
+		).Mount(v1.Group("/stock-transfers"))
+		controllers.NewBranchProductController(
+			q.AuthService,
+			q.BranchProductService,
+		).Mount(v1.Group("/branch-products"))
+		controllers.NewBranchController(
+			q.AuthService,
+			q.BranchService,
+		).Mount(v1)
+	}
 	return app
 }
 

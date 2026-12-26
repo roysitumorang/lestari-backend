@@ -7,20 +7,10 @@ import (
 )
 
 const (
-	PaymentTypeCash   = "cash"
-	PaymentTypeCredit = "credit"
-
-	SaleStatusCompleted = "completed"
-	SaleStatusUnpaid    = "unpaid"
-
 	StockMovementTypeSale     = "sale"
 	StockMovementTypeVoid     = "void"
 	StockMovementTypeReturn   = "return"
 	StockMovementTypePurchase = "purchase"
-
-	PromotionTypeProductDiscount = "product_discount"
-	PromotionTypeBuyXGetY        = "buy_x_get_y"
-	PromotionTypeMinimumPurchase = "minimum_purchase"
 )
 
 var (
@@ -28,54 +18,47 @@ var (
 	// ErrSaleConflict is returned when the receipt number is already used in the branch.
 	ErrSaleConflict  = errors.New("sale already exists")
 	ErrShiftNotFound = errors.New("shift not found")
+	// ErrSyncConflict is returned when the id of a record sent by a phone is used elsewhere.
+	ErrSyncConflict = errors.New("record id already in use")
 
-	PaymentTypes = []string{PaymentTypeCash, PaymentTypeCredit}
-	// SalePaymentMethods are the ways a sale, a purchase or a debt is paid.
+	// SalePaymentMethods are the ways a sale or a purchase is paid.
 	SalePaymentMethods = []string{"cash", "debit", "credit_card", "qris", "e_wallet", "bank_transfer", "other"}
 
 	// MapSaleSortings lists the fields a client may sort sales by (?sort=).
 	MapSaleSortings = map[string]struct{}{
-		"created_at": {}, "receipt_number": {}, "cashier_name": {}, "customer_name": {}, "payment_method": {}, "payment_type": {},
-		"subtotal": {}, "discount_total": {}, "tax_total": {}, "grand_total": {}, "paid_amount": {}, "profit": {}, "status": {}, "due_date": {},
+		"created_at": {}, "receipt_number": {}, "cashier_name": {}, "payment_method": {},
+		"subtotal": {}, "discount_total": {}, "tax_total": {}, "grand_total": {}, "paid_amount": {}, "profit": {},
 	}
 )
 
 // Sale is one sales transaction; items and fees are filled when a single sale is read.
 type Sale struct {
-	ID             uuid.UUID   `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	CreatedAt      time.Time   `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	UpdatedAt      time.Time   `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
-	ReceiptNumber  string      `json:"receipt_number" example:"S/20261108/0007"`
-	CashierID      *uuid.UUID  `json:"cashier_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
-	CashierName    string      `json:"cashier_name" example:"Abigael Lestari"`
-	CustomerID     *uuid.UUID  `json:"customer_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"`
-	Customer       *Reference  `json:"customer"`
-	CustomerName   *string     `json:"customer_name" example:"Ruth Simanjuntak"`
-	PaymentMethod  string      `json:"payment_method" example:"cash" enums:"cash,debit,credit_card,qris,e_wallet,bank_transfer,other"`
-	PaymentType    string      `json:"payment_type" example:"cash" enums:"cash,credit"`
-	Subtotal       float64     `json:"subtotal" example:"150000"`
-	DiscountTotal  float64     `json:"discount_total" example:"5000"`
-	TaxName        *string     `json:"tax_name" example:"PPN"`
-	TaxTotal       float64     `json:"tax_total" example:"15950"`
-	ServiceCharge  float64     `json:"service_charge" example:"0"`
-	FeeTotal       float64     `json:"fee_total" example:"2000"`
-	Rounding       float64     `json:"rounding" example:"50"`
-	GrandTotal     float64     `json:"grand_total" example:"163000"`
-	PaidAmount     float64     `json:"paid_amount" example:"163000"`
-	ChangeAmount   float64     `json:"change_amount" example:"37000"`
-	Profit         float64     `json:"profit" example:"42000"`
-	PointsEarned   int64       `json:"points_earned" example:"14"`
-	PointsRedeemed int64       `json:"points_redeemed" example:"0"`
-	Label          *string     `json:"label" example:"Table 4"`
-	CustomerType   *string     `json:"customer_type" example:"Member"`
-	Note           *string     `json:"note" example:"no sugar"`
-	Status         string      `json:"status" example:"completed" enums:"completed,unpaid"`
-	DueDate        *string     `json:"due_date" example:"2026-12-08"`
-	Items          []*SaleItem `json:"items,omitempty"`
-	Fees           []*SaleFee  `json:"fees,omitempty"`
+	ID            uuid.UUID  `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	CreatedAt     time.Time  `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
+	UpdatedAt     time.Time  `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
+	ReceiptNumber string     `json:"receipt_number" example:"S/20261108/0007"`
+	CashierID     *uuid.UUID `json:"cashier_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
+	CashierName   string     `json:"cashier_name" example:"Abigael Lestari"`
+	PaymentMethod string     `json:"payment_method" example:"cash" enums:"cash,debit,credit_card,qris,e_wallet,bank_transfer,other"`
+	Subtotal      float64    `json:"subtotal" example:"150000"`
+	DiscountTotal float64    `json:"discount_total" example:"5000"`
+	TaxName       *string    `json:"tax_name" example:"PPN"`
+	TaxTotal      float64    `json:"tax_total" example:"15950"`
+	ServiceCharge float64    `json:"service_charge" example:"0"`
+	FeeTotal      float64    `json:"fee_total" example:"2000"`
+	Rounding      float64    `json:"rounding" example:"50"`
+	GrandTotal    float64    `json:"grand_total" example:"163000"`
+	PaidAmount    float64    `json:"paid_amount" example:"163000"`
+	ChangeAmount  float64    `json:"change_amount" example:"37000"`
+	// null for cashiers
+	Profit *float64    `json:"profit" example:"42000"`
+	Label  *string     `json:"label" example:"Table 4"`
+	Note   *string     `json:"note" example:"no sugar"`
+	Items  []*SaleItem `json:"items,omitempty"`
+	Fees   []*SaleFee  `json:"fees,omitempty"`
 }
 
-// SaleItem is one line of a sale; discount_amount includes the promotion discount of the line.
+// SaleItem is one line of a sale.
 type SaleItem struct {
 	ID             uuid.UUID  `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6d"`
 	ProductID      *uuid.UUID `json:"product_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e"`
@@ -85,8 +68,6 @@ type SaleItem struct {
 	UnitPrice      float64    `json:"unit_price" example:"18000"`
 	DiscountAmount float64    `json:"discount_amount" example:"0"`
 	Subtotal       float64    `json:"subtotal" example:"36000"`
-	PointsEarned   int64      `json:"points_earned" example:"2"`
-	PointsRedeemed int64      `json:"points_redeemed" example:"0"`
 }
 
 // SaleFee is one additional fee charged on a sale.
@@ -100,11 +81,10 @@ type SaleItemRequest struct {
 	ProductID   uuid.UUID `json:"product_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e"`
 	VariantName string    `json:"variant_name" example:"Large"`
 	Quantity    float64   `json:"quantity" example:"2"`
-	// overrides the price worked out from the product (variant, wholesale and customer-type prices)
+	// overrides the price worked out from the product (variant and wholesale prices)
 	UnitPrice *float64 `json:"unit_price" example:"18000"`
 	// overrides the discount of the product
 	DiscountAmount *float64 `json:"discount_amount" example:"0"`
-	PointsRedeemed int64    `json:"points_redeemed" example:"0"`
 }
 
 // SaleRequest is the body of POST /sales, as sent by cashier apps.
@@ -113,21 +93,16 @@ type SaleRequest struct {
 	ReceiptNumber string `json:"receipt_number" example:""`
 	// when the sale happened (ISO 8601); now when empty, for sales made offline
 	CreatedAt     string             `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	CustomerID    *uuid.UUID         `json:"customer_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"`
 	ShiftID       *uuid.UUID         `json:"shift_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"`
 	PaymentMethod string             `json:"payment_method" example:"cash" enums:"cash,debit,credit_card,qris,e_wallet,bank_transfer,other"`
-	PaymentType   string             `json:"payment_type" example:"cash" enums:"cash,credit"`
 	Items         []*SaleItemRequest `json:"items"`
 	// manual discount on the whole sale
 	DiscountTotal float64 `json:"discount_total" example:"5000"`
 	// the default tax of the branch applies when empty
 	TaxID  *uuid.UUID  `json:"tax_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d70"`
 	FeeIDs []uuid.UUID `json:"fee_ids" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d71"`
-	// points redeemed as a discount on the whole sale
-	PointsRedeemed int64 `json:"points_redeemed" example:"0"`
-	// the grand total when empty; a credit sale may pay less
+	// what the customer handed over; the grand total when empty
 	PaidAmount *float64 `json:"paid_amount" example:"200000"`
-	DueDate    string   `json:"due_date" example:""`
 	Label      string   `json:"label" example:"Table 4"`
 	Note       string   `json:"note" example:"no sugar"`
 }
@@ -138,18 +113,17 @@ type SaleCreate struct {
 	BranchID uuid.UUID
 	Actor    Actor
 	At       time.Time
+	// ReceivedAt is when the server learned of a sale made earlier.
+	ReceivedAt time.Time
 }
 
 // SaleFilter selects sales.
 type SaleFilter struct {
-	BranchID   uuid.UUID
-	SaleID     uuid.UUID
-	Keyword    string
-	CashierID  *uuid.UUID
-	CustomerID *uuid.UUID
+	BranchID  uuid.UUID
+	SaleID    uuid.UUID
+	Keyword   string
+	CashierID *uuid.UUID
 	PaymentMethod,
-	PaymentType,
-	Status,
 	StartDate,
 	EndDate string
 	Sortings []Sorting
@@ -162,64 +136,42 @@ type SaleRecord struct {
 	Sale
 	BranchID uuid.UUID
 	ShiftID,
-	TaxID,
-	PromotionID *uuid.UUID
+	TaxID *uuid.UUID
 	TaxRate,
 	CostTotal,
 	MDRRate,
-	MDRAmount,
-	CommissionTotal float64
+	MDRAmount float64
 }
 
 // SaleItemRecord is a sale line as written by the service.
 type SaleItemRecord struct {
 	SaleItem
-	SaleID uuid.UUID
-	CategoryID,
-	PromotionID *uuid.UUID
-	UnitCost,
-	PromotionDiscount float64
-}
-
-// SaleCustomer is what a sale needs to know about its customer.
-type SaleCustomer struct {
-	CustomerTypeID   *uuid.UUID
-	CustomerTypeName *string
-	DiscountType     *string
-	DiscountValue    *float64
-	PointMultiplier  float64
-	Points           int64
+	SaleID     uuid.UUID
+	CategoryID *uuid.UUID
+	UnitCost   float64
 }
 
 // SaleProduct is a product as sold: its prices, recipe and stock, locked for the transaction.
 type SaleProduct struct {
-	ID                 uuid.UUID
-	Name               string
-	CategoryID         *uuid.UUID
-	SellingPrice       float64
-	PurchasePrice      float64
-	PriceType          string
-	DiscountType       *string
-	DiscountValue      *float64
-	WholesalePrices    []*WholesalePrice
-	CustomerTypePrices []*CustomerTypePrice
-	Ingredients        []*Ingredient
-	Variants           []*Variant
-	TrackStock         bool
-	Stock              float64
-	PointsEarned       *float64
+	ID              uuid.UUID
+	Name            string
+	CategoryID      *uuid.UUID
+	SellingPrice    float64
+	PurchasePrice   float64
+	PriceType       string
+	DiscountType    *string
+	DiscountValue   *float64
+	WholesalePrices []*WholesalePrice
+	Ingredients     []*Ingredient
+	Variants        []*Variant
+	TrackStock      bool
+	Stock           float64
 }
 
 // WholesalePrice is the price from a minimum quantity on.
 type WholesalePrice struct {
 	MinQuantity float64 `json:"min_quantity"`
 	Price       float64 `json:"price"`
-}
-
-// CustomerTypePrice is the price for customers of a type.
-type CustomerTypePrice struct {
-	CustomerTypeID uuid.UUID `json:"customer_type_id"`
-	Price          float64   `json:"price"`
 }
 
 // Ingredient is a product consumed when a recipe product is sold.
@@ -233,28 +185,6 @@ type Variant struct {
 	Name          string   `json:"name"`
 	SellingPrice  *float64 `json:"selling_price"`
 	PurchasePrice *float64 `json:"purchase_price"`
-}
-
-// ActivePromotion is a promotion in effect at the time of a sale.
-type ActivePromotion struct {
-	ID              uuid.UUID
-	Type            string
-	DiscountType    *string
-	DiscountValue   *float64
-	MinimumPurchase float64
-	BuyQuantity     float64
-	GetQuantity     float64
-	Products        []*Ingredient
-}
-
-// Covers reports whether the promotion applies to a product.
-func (q *ActivePromotion) Covers(productID uuid.UUID) bool {
-	for _, item := range q.Products {
-		if item.ProductID == productID {
-			return true
-		}
-	}
-	return false
 }
 
 // SaleTax is the tax applied to a sale.
@@ -275,14 +205,6 @@ type SaleFeeRule struct {
 type MDR struct {
 	MDRType  *string
 	MDRValue *float64
-}
-
-// CommissionRule is a commission the cashier earns on a sale.
-type CommissionRule struct {
-	Basis      string
-	Type       string
-	Value      float64
-	ProductIDs []uuid.UUID
 }
 
 // SoldQuantity is how much of a product a document carries.

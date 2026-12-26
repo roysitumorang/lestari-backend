@@ -1,6 +1,6 @@
 //	@title			Lestari API
 //	@version		1.0.0
-//	@description	Back-office API of the Lestari point of sale. Every response uses the same envelope; lists put a page of rows in data, errors put a code (and field messages) there.
+//	@description	API of the Lestari point of sale: the back office of the owner and the sync of the cashier app. Every response uses the same envelope; lists put a page of rows in data, errors put a code (and field messages) there.
 
 //	@contact.name	Roy Situmorang
 

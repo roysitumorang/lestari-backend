@@ -36,6 +36,7 @@ type authService struct {
 	userRepository    repositories.UserRepository
 	storeRepository   repositories.StoreRepository
 	settingRepository repositories.SettingRepository
+	features          models.Features
 }
 
 func NewAuthService(
@@ -43,12 +44,14 @@ func NewAuthService(
 	userRepository repositories.UserRepository,
 	storeRepository repositories.StoreRepository,
 	settingRepository repositories.SettingRepository,
+	features models.Features,
 ) AuthService {
 	return &authService{
 		tokens:            tokens,
 		userRepository:    userRepository,
 		storeRepository:   storeRepository,
 		settingRepository: settingRepository,
+		features:          features,
 	}
 }
 
@@ -96,6 +99,7 @@ func (q *authService) Login(ctx context.Context, request *models.LoginRequest, a
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 		return nil, nil, err
 	}
+	user.Features = q.features
 	return newSession(tokens, user), credentials, nil
 }
 
@@ -133,6 +137,9 @@ func (q *authService) FindUser(ctx context.Context, userID uuid.UUID, branchID *
 	response, err := q.userRepository.FindUser(ctx, nil, userID, branchID)
 	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+	}
+	if response != nil {
+		response.Features = q.features
 	}
 	return response, err
 }
@@ -222,5 +229,6 @@ func (q *authService) OpenSession(ctx context.Context, tx pgx.Tx, userID, storeI
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
 		return nil, err
 	}
+	user.Features = q.features
 	return newSession(tokens, user), nil
 }

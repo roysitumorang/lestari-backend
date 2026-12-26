@@ -8,7 +8,6 @@ import (
 
 // Keys of the branch settings.
 const (
-	SettingPoints        = "points"
 	SettingStore         = "store"
 	SettingDefaultTax    = "default-tax"
 	SettingServiceCharge = "service-charge"
@@ -24,8 +23,6 @@ var (
 // NewSetting returns the setting of a key with its default values, or nil for an unknown key.
 func NewSetting(key string) any {
 	switch key {
-	case SettingPoints:
-		return &PointsSetting{EarnSpendAmount: 10000, EarnPoints: 1, RedeemPointValue: 100}
 	case SettingStore:
 		return &StoreSetting{CountryCode: "ID", Currency: "IDR", Timezone: "Asia/Jakarta", StockValuationMethod: "average"}
 	case SettingDefaultTax:
@@ -40,19 +37,6 @@ func NewSetting(key string) any {
 		return &DisplaySetting{ColorTheme: "emerald", ShowBreadcrumbs: true, Language: "en"}
 	}
 	return nil
-}
-
-// PointsSetting configures loyalty points.
-type PointsSetting struct {
-	IsEnabled         bool `json:"is_enabled" example:"true"`
-	EarnOnCreditSales bool `json:"earn_on_credit_sales" example:"false"`
-	// earn_points points for every earn_spend_amount spent
-	EarnSpendAmount float64 `json:"earn_spend_amount" example:"10000" minimum:"0"`
-	EarnPoints      float64 `json:"earn_points" example:"1" minimum:"0"`
-	// what one redeemed point is worth
-	RedeemPointValue    float64 `json:"redeem_point_value" example:"100" minimum:"0"`
-	MinimumRedeemPoints float64 `json:"minimum_redeem_points" example:"0" minimum:"0"`
-	ExpiryDays          float64 `json:"expiry_days" example:"0" minimum:"0"`
 }
 
 // StoreSetting is the profile of the branch as documents show it.
@@ -103,28 +87,26 @@ type RoundingSetting struct {
 
 // ReceiptSetting chooses what a receipt shows.
 type ReceiptSetting struct {
-	ShowLogo            bool    `json:"show_logo" example:"true"`
-	AutoPrint           bool    `json:"auto_print" example:"false"`
-	ShowReceiptNumber   bool    `json:"show_receipt_number" example:"true"`
-	ShowReceiptCode     bool    `json:"show_receipt_code" example:"false"`
-	ShowSequenceNumber  bool    `json:"show_sequence_number" example:"false"`
-	ShowUnit            bool    `json:"show_unit" example:"false"`
-	ShowCustomerAddress bool    `json:"show_customer_address" example:"false"`
-	ShowTotalQuantity   bool    `json:"show_total_quantity" example:"true"`
-	ShowSignature       bool    `json:"show_signature" example:"false"`
-	ShowPriceType       bool    `json:"show_price_type" example:"false"`
-	SeparateAdminFee    bool    `json:"separate_admin_fee" example:"false"`
-	ShowPoints          bool    `json:"show_points" example:"false"`
-	HideTaxPercentage   bool    `json:"hide_tax_percentage" example:"false"`
-	ShowQRCode          bool    `json:"show_qr_code" example:"false"`
-	LogoURL             *string `json:"logo_url" example:"/uploads/receipt-logo.png"`
-	HeaderNote          *string `json:"header_note" example:"NPWP 01.234.567.8-901.000"`
-	FooterNote          *string `json:"footer_note" example:"Thank you for shopping with us!"`
+	ShowLogo           bool    `json:"show_logo" example:"true"`
+	AutoPrint          bool    `json:"auto_print" example:"false"`
+	ShowReceiptNumber  bool    `json:"show_receipt_number" example:"true"`
+	ShowReceiptCode    bool    `json:"show_receipt_code" example:"false"`
+	ShowSequenceNumber bool    `json:"show_sequence_number" example:"false"`
+	ShowUnit           bool    `json:"show_unit" example:"false"`
+	ShowTotalQuantity  bool    `json:"show_total_quantity" example:"true"`
+	ShowSignature      bool    `json:"show_signature" example:"false"`
+	ShowPriceType      bool    `json:"show_price_type" example:"false"`
+	SeparateAdminFee   bool    `json:"separate_admin_fee" example:"false"`
+	HideTaxPercentage  bool    `json:"hide_tax_percentage" example:"false"`
+	ShowQRCode         bool    `json:"show_qr_code" example:"false"`
+	LogoURL            *string `json:"logo_url" example:"/uploads/receipt-logo.png"`
+	HeaderNote         *string `json:"header_note" example:"NPWP 01.234.567.8-901.000"`
+	FooterNote         *string `json:"footer_note" example:"Thank you for shopping with us!"`
 }
 
 // ReceiptFlags are the true/false attributes of ReceiptSetting.
 var ReceiptFlags = []string{"show_logo", "auto_print", "show_receipt_number", "show_receipt_code", "show_sequence_number", "show_unit",
-	"show_customer_address", "show_total_quantity", "show_signature", "show_price_type", "separate_admin_fee", "show_points",
+	"show_total_quantity", "show_signature", "show_price_type", "separate_admin_fee",
 	"hide_tax_percentage", "show_qr_code"}
 
 // DisplaySetting is how the back office looks, and the language used when a request names none.
@@ -144,12 +126,6 @@ type SettingUpdate struct {
 	At    time.Time
 }
 
-// Storage is how much space the data of a store takes.
-type Storage struct {
-	UsedMB           float64 `json:"used_mb" example:"12.4"`
-	TransactionCount int64   `json:"transaction_count" example:"1840"`
-}
-
 // ResetOTPRequest is the body of POST /settings/reset-data/otp.
 type ResetOTPRequest struct {
 	Channel string `json:"channel" example:"email" enums:"email,whatsapp"`
@@ -166,8 +142,8 @@ type ResetDataRequest struct {
 }
 
 // ResetDataTypes are the kinds of data a reset can delete.
-var ResetDataTypes = []string{"images", "products", "sales", "purchases", "customers", "suppliers", "staff", "taxes", "discounts", "categories",
-	"fees", "promotions", "shifts", "points", "held_transactions"}
+var ResetDataTypes = []string{"images", "products", "sales", "purchases", "staff", "taxes", "discounts", "categories",
+	"fees", "shifts", "held_transactions"}
 
 // DataReset is a validated reset of one branch. StartDate and EndDate (YYYY-MM-DD) bound the dated data.
 type DataReset struct {

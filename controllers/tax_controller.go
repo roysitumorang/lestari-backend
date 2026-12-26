@@ -58,7 +58,7 @@ func taxError(err error) error {
 // V1Index godoc
 //
 //	@Summary		List taxes
-//	@Description	Taxes of the active branch.
+//	@Description	Taxes of the store.
 //	@Tags			Taxes
 //	@Param			q			query		string	false	"search in name"
 //	@Param			is_active	query		bool	false	"only rows with this is active"
@@ -73,7 +73,7 @@ func (q *taxController) V1Index(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "TaxController-V1Index"
 	request := sanitizers.FindTaxes(c).
-		WithBranchIDs(currentBranchID(c))
+		WithStoreIDs(currentStoreID(c))
 	response, total, err := q.taxService.FindTaxes(ctx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTaxes")
@@ -103,7 +103,7 @@ func (q *taxController) V1Show(c fiber.Ctx) error {
 		ctx,
 		nil,
 		models.NewTaxFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithTaxIDs(taxID),
 	)
 	if err != nil {
@@ -133,7 +133,7 @@ func (q *taxController) V1Create(c fiber.Ctx) error {
 	}
 	now := time.Now()
 	tax := request.Apply(&models.Tax{
-		BranchID:  currentBranchID(c),
+		StoreID:   currentStoreID(c),
 		CreatedAt: now,
 		UpdatedAt: now,
 	})
@@ -185,7 +185,7 @@ func (q *taxController) V1Update(c fiber.Ctx) error {
 		ctx,
 		nil,
 		models.NewTaxFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithTaxIDs(taxID),
 	)
 	if err != nil {
@@ -240,7 +240,7 @@ func (q *taxController) V1Delete(c fiber.Ctx) error {
 		ctx,
 		tx,
 		models.NewTaxFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithTaxIDs(taxID),
 	); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteTaxes")
@@ -283,7 +283,7 @@ func (q *taxController) V1BulkDelete(c fiber.Ctx) error {
 		ctx,
 		tx,
 		models.NewTaxFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithTaxIDs(taxIDs...),
 	); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteTaxes")

@@ -47,7 +47,7 @@ func ValidateStockOpnameRow(row map[string]any, create bool) (*models.StockOpnam
 	response := &models.StockOpnameRequest{}
 	response.OpnameDate = b.date(v, response, "opname_date")
 	response.PerformedByName = b.text(v, response, "performed_by_name")
-	response.PerformedByRole = b.text(v, response, "performed_by_role", "owner", "administrator", "manager", "cashier")
+	response.PerformedByRole = b.text(v, response, "performed_by_role", "owner", "cashier")
 	response.Note = b.text(v, response, "note")
 	required(v, "opname_date", response.OpnameDate == nil && (create || response.IsNull("opname_date")))
 	required(v, "performed_by_name", response.PerformedByName == nil && (create || response.IsNull("performed_by_name")))

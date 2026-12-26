@@ -187,21 +187,3 @@ func QueryID(c fiber.Ctx, key string) (*uuid.UUID, bool) {
 func lastDayOfMonth(year, month int) string {
 	return time.Date(year, time.Month(month)+1, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
 }
-
-// PointAdjustment reads the body of a point adjustment and returns the signed number of points.
-func PointAdjustment(c fiber.Ctx) (points int64, note string, err error) {
-	request, err := Decode[models.PointAdjustmentRequest](c)
-	if err != nil {
-		return 0, "", err
-	}
-	if request.Points < 1 {
-		return 0, "", helper.Invalid("points", "Must be at least 1.")
-	}
-	switch request.Mode {
-	case "add":
-		return int64(request.Points), request.Note, nil
-	case "subtract":
-		return -int64(request.Points), request.Note, nil
-	}
-	return 0, "", helper.Invalid("mode", "Must be one of: add, subtract.")
-}

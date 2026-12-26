@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,6 +26,8 @@ type Config struct {
 	APIPrefix       string        // default /api/v1
 	Timezone        string        // database session time zone, default Asia/Jakarta
 	BodyLimitMB     int
+	// BranchesEnabled opens the endpoints for several branches (BRANCHES_ENABLED); a single shop leaves it off.
+	BranchesEnabled bool
 	// TrustedProxies lists reverse proxies whose ProxyHeader is believed: IPs, CIDR ranges and the keywords
 	// loopback, private, linklocal and unix. Empty = ignore proxy headers and use the TCP peer address.
 	TrustedProxies []string
@@ -46,6 +49,7 @@ func Load() Config {
 		APIPrefix:       env("API_PREFIX", "/api/v1"),
 		Timezone:        env("APP_TIMEZONE", "Asia/Jakarta"),
 		BodyLimitMB:     atoi(env("BODY_LIMIT_MB", "20"), 20),
+		BranchesEnabled: flag(env("BRANCHES_ENABLED", "0")),
 		ProxyHeader:     env("PROXY_HEADER", "X-Forwarded-For"),
 	}
 	// Default: trust a reverse proxy on the same machine (nginx → 127.0.0.1:8080). "none" disables.
@@ -82,6 +86,11 @@ func list(v string) []string {
 		}
 	}
 	return out
+}
+
+// flag reads a yes/no setting: 1, true, yes and on are yes.
+func flag(v string) bool {
+	return slices.Contains([]string{"1", "true", "yes", "on"}, strings.ToLower(strings.TrimSpace(v)))
 }
 
 func (c Config) IsProduction() bool { return c.Env == "production" }

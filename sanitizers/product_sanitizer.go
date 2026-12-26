@@ -63,12 +63,11 @@ func ValidateProductRow(row map[string]any, create bool) (*models.ProductRequest
 	response.Unit = b.text(v, response, "unit")
 	response.SellingPrice = b.number(v, response, "selling_price", new(float64(0)), nil)
 	response.PurchasePrice = b.number(v, response, "purchase_price", new(float64(0)), nil)
-	response.PriceType = b.text(v, response, "price_type", "single", "wholesale", "customer_type")
+	response.PriceType = b.text(v, response, "price_type", "single", "wholesale")
 	response.TaxID = b.id(v, response, "tax_id")
 	response.DiscountType = b.text(v, response, "discount_type", "percent", "amount")
 	response.DiscountValue = b.number(v, response, "discount_value", new(float64(0)), nil)
 	response.WholesalePrices = b.document(v, response, "wholesale_prices")
-	response.CustomerTypePrices = b.document(v, response, "customer_type_prices")
 	response.TrackStock = b.boolean(v, response, "track_stock")
 	if create {
 		response.Stock = b.number(v, response, "stock", nil, nil)
@@ -80,8 +79,6 @@ func ValidateProductRow(row map[string]any, create bool) (*models.ProductRequest
 	response.Units = b.document(v, response, "units")
 	response.Variants = b.document(v, response, "variants")
 	response.Ingredients = b.document(v, response, "ingredients")
-	response.PointsEarned = b.number(v, response, "points_earned", new(float64(0)), nil)
-	response.PointsToRedeem = b.number(v, response, "points_to_redeem", new(float64(0)), nil)
 	response.Description = b.text(v, response, "description")
 	required(v, "name", response.Name == nil && (create || response.IsNull("name")))
 	if response.ItemType == nil && create {
@@ -99,9 +96,6 @@ func ValidateProductRow(row map[string]any, create bool) (*models.ProductRequest
 	}
 	if response.WholesalePrices == nil && (create || response.IsNull("wholesale_prices")) {
 		response.WholesalePrices = json.RawMessage("[]")
-	}
-	if response.CustomerTypePrices == nil && (create || response.IsNull("customer_type_prices")) {
-		response.CustomerTypePrices = json.RawMessage("[]")
 	}
 	if response.TrackStock == nil && (create || response.IsNull("track_stock")) {
 		response.TrackStock = new(true)

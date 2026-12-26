@@ -79,6 +79,7 @@ func (q *branchProductController) V1Index(c fiber.Ctx) error {
 // branchProductExportColumns are the columns of the export.
 var branchProductExportColumns = []export.Column{
 	{Key: "id", Label: "id"},
+	{Key: "product_id", Label: "product_id"},
 	{Key: "branch_id", Label: "branch_id"},
 	{Key: "branch_name", Label: "branch_name"},
 	{Key: "product_name", Label: "product_name"},
@@ -131,7 +132,7 @@ func (q *branchProductController) V1Export(c fiber.Ctx) error {
 //	@Summary		Update a branch product
 //	@Description	Changes the prices or availability of a product in its branch. Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was.
 //	@Tags			Branch products
-//	@Param			id		path		string						true	"product id (UUID)"
+//	@Param			id		path		string						true	"branch product id (UUID)"
 //	@Param			request	body		models.BranchProductRequest	true	"attributes to change"
 //	@Success		200		{object}	helper.Response{data=models.BranchProduct}
 //	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
@@ -184,7 +185,7 @@ func (q *branchProductController) V1Update(c fiber.Ctx) error {
 // V1SyncPrices godoc
 //
 //	@Summary		Copy head-office prices to branches
-//	@Description	Sets the selling price of the products of the chosen branches to the price of the matching head-office product (the product it was copied from, or the one with the same SKU). Products that already have that price are left alone.
+//	@Description	Sets the selling price of the products of the chosen branches to the price at the head office. Products that already have that price are left alone.
 //	@Tags			Branch products
 //	@Param			request	body		models.BranchPriceSyncRequest	true	"branches and, optionally, products"
 //	@Success		200		{object}	helper.Response{data=models.UpdatedResponse}

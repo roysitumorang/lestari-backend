@@ -60,7 +60,7 @@ func NewCategoryRepository(
 
 // categoryColumns is the SELECT list of categories (alias t), in the order scanCategory reads it.
 const categoryColumns = `t.id
-	, t.branch_id
+	, t.store_id
 	, t.name
 	, t.color
 	, t.sort_order::bigint
@@ -85,7 +85,7 @@ func scanCategory(row pgx.Row) (*models.Category, error) {
 	var response models.Category
 	err := row.Scan(
 		&response.ID,
-		&response.BranchID,
+		&response.StoreID,
 		&response.Name,
 		&response.Color,
 		&response.SortOrder,
@@ -193,7 +193,7 @@ func (q *categoryRepository) CreateCategory(
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
 	_, _ = sb.WriteString(`INSERT INTO categories (
-		branch_id
+		store_id
 		, name
 		, color
 		, sort_order
@@ -206,7 +206,7 @@ func (q *categoryRepository) CreateCategory(
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
-		request.BranchID,
+		request.StoreID,
 		request.Name,
 		request.Color,
 		request.SortOrder,
@@ -240,14 +240,14 @@ func (q *categoryRepository) UpdateCategory(
 		, t.description
 	FROM categories t
 	WHERE t.id = $1
-		AND t.branch_id = $2
+		AND t.store_id = $2
 	FOR NO KEY UPDATE`)
 	var current models.Category
 	err := tx.QueryRow(
 		ctx,
 		sb.String(),
 		request.ID,
-		request.BranchID,
+		request.StoreID,
 	).Scan(
 		&current.Name,
 		&current.Color,
@@ -340,9 +340,9 @@ func (q *categoryRepository) buildCondition(request *models.CategoryFilter, sb *
 		params = append(params, request.CategoryIDs)
 		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))
 	}
-	if len(request.BranchIDs) > 0 {
-		params = append(params, request.BranchIDs)
-		conds = append(conds, helper.Sprintf("t.branch_id = ANY($%d)", len(params)))
+	if len(request.StoreIDs) > 0 {
+		params = append(params, request.StoreIDs)
+		conds = append(conds, helper.Sprintf("t.store_id = ANY($%d)", len(params)))
 	}
 	if request.Keyword != "" {
 		params = append(params, "%"+request.Keyword+"%")

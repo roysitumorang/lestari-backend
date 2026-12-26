@@ -69,7 +69,7 @@ func productError(err error) error {
 //	@Param			item_type		query		string	false	"only rows with this item type"	Enums(product, service)
 //	@Param			category_id		query		string	false	"only rows with this category id"
 //	@Param			stock_status	query		string	false	"in_stock, low or out"	Enums(in_stock, low, out)
-//	@Param			sort			query		string	false	"sort field"			Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, customer_type_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, points_earned, points_to_redeem, description, category.name, tax.name, created_at, updated_at)
+//	@Param			sort			query		string	false	"sort field"			Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, description, category.name, tax.name, created_at, updated_at)
 //	@Param			order			query		string	false	"sort direction"		Enums(asc, desc)	default(asc)
 //	@Param			page			query		int		false	"page, from 1"			default(1)
 //	@Param			per_page		query		int		false	"rows per page"			default(25)	maximum(1000)
@@ -140,6 +140,7 @@ func (q *productController) V1Create(c fiber.Ctx) error {
 	}
 	now := time.Now()
 	product := request.Apply(&models.Product{
+		StoreID:   currentStoreID(c),
 		BranchID:  currentBranchID(c),
 		Actor:     currentActor(c),
 		CreatedAt: now,
@@ -325,7 +326,6 @@ var productExportColumns = []export.Column{
 	{Key: "discount_type", Label: "discount_type"},
 	{Key: "discount_value", Label: "discount_value", Format: "number"},
 	{Key: "wholesale_prices", Label: "wholesale_prices"},
-	{Key: "customer_type_prices", Label: "customer_type_prices"},
 	{Key: "track_stock", Label: "track_stock", Format: "boolean"},
 	{Key: "stock", Label: "stock", Format: "number"},
 	{Key: "minimum_stock", Label: "minimum_stock", Format: "number"},
@@ -335,8 +335,6 @@ var productExportColumns = []export.Column{
 	{Key: "units", Label: "units"},
 	{Key: "variants", Label: "variants"},
 	{Key: "ingredients", Label: "ingredients"},
-	{Key: "points_earned", Label: "points_earned", Format: "number"},
-	{Key: "points_to_redeem", Label: "points_to_redeem", Format: "number"},
 	{Key: "description", Label: "description"},
 	{Key: "created_at", Label: "created_at", Format: "datetime"},
 }
@@ -352,7 +350,7 @@ var productExportColumns = []export.Column{
 //	@Param			item_type		query		string	false	"only rows with this item type"	Enums(product, service)
 //	@Param			category_id		query		string	false	"only rows with this category id"
 //	@Param			stock_status	query		string	false	"in_stock, low or out"	Enums(in_stock, low, out)
-//	@Param			sort			query		string	false	"sort field"			Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, customer_type_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, points_earned, points_to_redeem, description, category.name, tax.name, created_at, updated_at)
+//	@Param			sort			query		string	false	"sort field"			Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, description, category.name, tax.name, created_at, updated_at)
 //	@Param			order			query		string	false	"sort direction"		Enums(asc, desc)	default(asc)
 //	@Success		200				{file}		binary
 //	@Failure		401				{object}	helper.Response{data=helper.ErrorData}
@@ -404,7 +402,6 @@ func (q *productController) V1ImportTemplate(c fiber.Ctx) error {
 		{Key: "discount_type", Label: "discount_type"},
 		{Key: "discount_value", Label: "discount_value"},
 		{Key: "wholesale_prices", Label: "wholesale_prices"},
-		{Key: "customer_type_prices", Label: "customer_type_prices"},
 		{Key: "track_stock", Label: "track_stock"},
 		{Key: "stock", Label: "stock"},
 		{Key: "minimum_stock", Label: "minimum_stock"},
@@ -414,11 +411,9 @@ func (q *productController) V1ImportTemplate(c fiber.Ctx) error {
 		{Key: "units", Label: "units"},
 		{Key: "variants", Label: "variants"},
 		{Key: "ingredients", Label: "ingredients"},
-		{Key: "points_earned", Label: "points_earned"},
-		{Key: "points_to_redeem", Label: "points_to_redeem"},
 		{Key: "description", Label: "description"},
 	}
-	example := map[string]any{"item_type": "product", "selling_price": float64(0), "purchase_price": float64(0), "price_type": "single", "discount_type": "percent", "discount_value": float64(0), "track_stock": "true", "stock": float64(0), "minimum_stock": float64(0), "weight_grams": float64(0), "track_imei": "true", "points_earned": float64(0), "points_to_redeem": float64(0)}
+	example := map[string]any{"item_type": "product", "selling_price": float64(0), "purchase_price": float64(0), "price_type": "single", "discount_type": "percent", "discount_value": float64(0), "track_stock": "true", "stock": float64(0), "minimum_stock": float64(0), "weight_grams": float64(0), "track_imei": "true"}
 	response, err := export.XLSX(helper.Lang(c), "Products", columns, []map[string]any{example})
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrXLSX")
@@ -471,6 +466,7 @@ func (q *productController) importRow(c fiber.Ctx, row map[string]any, update bo
 	ctxt := "ProductController-importRow"
 	now := time.Now()
 	product := &models.Product{
+		StoreID:   currentStoreID(c),
 		BranchID:  currentBranchID(c),
 		Actor:     currentActor(c),
 		CreatedAt: now,

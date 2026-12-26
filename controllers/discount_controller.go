@@ -58,7 +58,7 @@ func discountError(err error) error {
 // V1Index godoc
 //
 //	@Summary		List discounts
-//	@Description	Discounts of the active branch.
+//	@Description	Discounts of the store.
 //	@Tags			Discounts
 //	@Param			q			query		string	false	"search in name"
 //	@Param			is_active	query		bool	false	"only rows with this is active"
@@ -73,7 +73,7 @@ func (q *discountController) V1Index(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "DiscountController-V1Index"
 	request := sanitizers.FindDiscounts(c).
-		WithBranchIDs(currentBranchID(c))
+		WithStoreIDs(currentStoreID(c))
 	response, total, err := q.discountService.FindDiscounts(ctx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDiscounts")
@@ -103,7 +103,7 @@ func (q *discountController) V1Show(c fiber.Ctx) error {
 		ctx,
 		nil,
 		models.NewDiscountFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithDiscountIDs(discountID),
 	)
 	if err != nil {
@@ -133,7 +133,7 @@ func (q *discountController) V1Create(c fiber.Ctx) error {
 	}
 	now := time.Now()
 	discount := request.Apply(&models.Discount{
-		BranchID:  currentBranchID(c),
+		StoreID:   currentStoreID(c),
 		CreatedAt: now,
 		UpdatedAt: now,
 	})
@@ -185,7 +185,7 @@ func (q *discountController) V1Update(c fiber.Ctx) error {
 		ctx,
 		nil,
 		models.NewDiscountFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithDiscountIDs(discountID),
 	)
 	if err != nil {
@@ -240,7 +240,7 @@ func (q *discountController) V1Delete(c fiber.Ctx) error {
 		ctx,
 		tx,
 		models.NewDiscountFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithDiscountIDs(discountID),
 	); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteDiscounts")
@@ -283,7 +283,7 @@ func (q *discountController) V1BulkDelete(c fiber.Ctx) error {
 		ctx,
 		tx,
 		models.NewDiscountFilter().
-			WithBranchIDs(currentBranchID(c)).
+			WithStoreIDs(currentStoreID(c)).
 			WithDiscountIDs(discountIDs...),
 	); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteDiscounts")

@@ -181,7 +181,6 @@ func (q *stockTransferService) CreateStockTransfer(
 		if err = q.receive(ctx, tx, &receipt{
 			branchID:  request.ToBranchID,
 			productID: product.ID,
-			sku:       product.SKU,
 			quantity:  item.Quantity,
 			reference: request.TransferNumber,
 			decision:  &models.StockTransferDecision{Actor: request.Actor, At: request.CreatedAt},
@@ -212,31 +211,21 @@ func (q *stockTransferService) CreateStockTransfer(
 	return q.FindStockTransfer(ctx, tx, models.NewStockTransferFilter().WithStockTransferIDs(response.ID))
 }
 
-// receipt is stock arriving in a branch from a product of another branch.
+// receipt is stock arriving in a branch.
 type receipt struct {
 	branchID,
 	productID uuid.UUID
-	sku       string
 	quantity  float64
 	reference string
 	decision  *models.StockTransferDecision
 }
 
-// receive adds stock to the product the receiving branch keeps for the sent one (its copy, or the product with
-// the same SKU), creating the product there when the branch does not have it yet.
+// receive adds stock of a product to the receiving branch.
 func (q *stockTransferService) receive(ctx context.Context, tx pgx.Tx, request *receipt) error {
 	ctxt := "StockTransferService-receive"
-	productID, err := q.productRepository.FindBranchCopy(ctx, tx, request.branchID, request.productID, request.sku)
-	if errors.Is(err, models.ErrProductNotFound) {
-		productID, err = q.productRepository.CopyProductToBranch(ctx, tx, request.branchID, request.productID, request.decision.At)
-	}
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranchCopy")
-		return err
-	}
-	if _, err = q.stockRepository.ChangeStock(ctx, tx, &models.StockChange{
+	if _, err := q.stockRepository.ChangeStock(ctx, tx, &models.StockChange{
 		BranchID:  request.branchID,
-		ProductID: productID,
+		ProductID: request.productID,
 		Change:    request.quantity,
 		Type:      models.StockMovementTypeTransferIn,
 		Reference: request.reference,
@@ -244,8 +233,9 @@ func (q *stockTransferService) receive(ctx context.Context, tx pgx.Tx, request *
 		At:        request.decision.At,
 	}); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
+		return err
 	}
-	return err
+	return nil
 }
 
 // giveBack returns stock of a transfer to the product it was taken from.
@@ -318,14 +308,9 @@ func (q *stockTransferService) AcceptStockTransfer(
 			return err
 		}
 		if quantity > 0 {
-			var sku string
-			if item.SKU != nil {
-				sku = *item.SKU
-			}
 			if err = q.receive(ctx, tx, &receipt{
 				branchID:  stockTransfer.ToBranchID,
 				productID: *item.ProductID,
-				sku:       sku,
 				quantity:  quantity,
 				reference: stockTransfer.TransferNumber,
 				decision:  request,

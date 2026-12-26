@@ -18,17 +18,9 @@ type ReportService interface {
 	FindSalesByCategory(ctx context.Context, f *models.ReportFilter) ([]*models.SalesByCategoryRow, *models.SalesByCategorySummary, int64, error)
 	FindDailyPurchases(ctx context.Context, f *models.ReportFilter) ([]*models.DailyPurchasesRow, *models.DailyPurchasesSummary, int64, error)
 	FindPurchaseTransactions(ctx context.Context, f *models.ReportFilter) ([]*models.PurchaseTransactionsRow, *models.PurchaseTransactionsSummary, int64, error)
-	FindCustomerPoints(ctx context.Context, f *models.ReportFilter) ([]*models.CustomerPointsRow, *models.CustomerPointsSummary, int64, error)
-	FindPointRedemptions(ctx context.Context, f *models.ReportFilter) ([]*models.PointRedemptionsRow, *models.PointRedemptionsSummary, int64, error)
-	FindPointEarnings(ctx context.Context, f *models.ReportFilter) ([]*models.PointEarningsRow, *models.PointEarningsSummary, int64, error)
 	FindCapital(ctx context.Context, f *models.ReportFilter) ([]*models.CapitalRow, *models.CapitalSummary, int64, error)
 	FindSaleFees(ctx context.Context, f *models.ReportFilter) ([]*models.FeeRow, *models.FeeSummary, int64, error)
-	FindPurchaseFees(ctx context.Context, f *models.ReportFilter) ([]*models.FeeRow, *models.FeeSummary, int64, error)
-	FindMDRFees(ctx context.Context, f *models.ReportFilter) ([]*models.MDRFeeRow, *models.FeeSummary, int64, error)
 	FindTaxes(ctx context.Context, f *models.ReportFilter) ([]*models.TaxReportRow, *models.TaxReportSummary, int64, error)
-	FindVisitors(ctx context.Context, f *models.ReportFilter) ([]*models.VisitorsRow, *models.VisitorsSummary, int64, error)
-	FindPromotionTransactions(ctx context.Context, f *models.ReportFilter) ([]*models.PromotionTransactionsRow, *models.PromotionTransactionsSummary, int64, error)
-	FindPromotionProducts(ctx context.Context, f *models.ReportFilter) ([]*models.PromotionProductsRow, *models.PromotionProductsSummary, int64, error)
 	FindBranches(ctx context.Context, f *models.ReportFilter) ([]*models.BranchReportRow, *models.BranchReportSummary, int64, error)
 	FindStockTransfers(ctx context.Context, f *models.ReportFilter) ([]*models.StockTransferReportRow, *models.ReportNoSummary, int64, error)
 	FindStockTransferConfirmations(ctx context.Context, f *models.ReportFilter) ([]*models.StockTransferReportRow, *models.ReportNoSummary, int64, error)
@@ -119,33 +111,6 @@ func (q *reportService) FindPurchaseTransactions(ctx context.Context, f *models.
 	return response, summary, total, err
 }
 
-func (q *reportService) FindCustomerPoints(ctx context.Context, f *models.ReportFilter) ([]*models.CustomerPointsRow, *models.CustomerPointsSummary, int64, error) {
-	ctxt := "ReportService-FindCustomerPoints"
-	response, summary, total, err := q.reportRepository.FindCustomerPoints(ctx, f)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCustomerPoints")
-	}
-	return response, summary, total, err
-}
-
-func (q *reportService) FindPointRedemptions(ctx context.Context, f *models.ReportFilter) ([]*models.PointRedemptionsRow, *models.PointRedemptionsSummary, int64, error) {
-	ctxt := "ReportService-FindPointRedemptions"
-	response, summary, total, err := q.reportRepository.FindPointRedemptions(ctx, f)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointRedemptions")
-	}
-	return response, summary, total, err
-}
-
-func (q *reportService) FindPointEarnings(ctx context.Context, f *models.ReportFilter) ([]*models.PointEarningsRow, *models.PointEarningsSummary, int64, error) {
-	ctxt := "ReportService-FindPointEarnings"
-	response, summary, total, err := q.reportRepository.FindPointEarnings(ctx, f)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPointEarnings")
-	}
-	return response, summary, total, err
-}
-
 func (q *reportService) FindCapital(ctx context.Context, f *models.ReportFilter) ([]*models.CapitalRow, *models.CapitalSummary, int64, error) {
 	ctxt := "ReportService-FindCapital"
 	response, summary, total, err := q.reportRepository.FindCapital(ctx, f)
@@ -164,56 +129,11 @@ func (q *reportService) FindSaleFees(ctx context.Context, f *models.ReportFilter
 	return response, summary, total, err
 }
 
-func (q *reportService) FindPurchaseFees(ctx context.Context, f *models.ReportFilter) ([]*models.FeeRow, *models.FeeSummary, int64, error) {
-	ctxt := "ReportService-FindPurchaseFees"
-	response, summary, total, err := q.reportRepository.FindPurchaseFees(ctx, f)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchaseFees")
-	}
-	return response, summary, total, err
-}
-
-func (q *reportService) FindMDRFees(ctx context.Context, f *models.ReportFilter) ([]*models.MDRFeeRow, *models.FeeSummary, int64, error) {
-	ctxt := "ReportService-FindMDRFees"
-	response, summary, total, err := q.reportRepository.FindMDRFees(ctx, f)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindMDRFees")
-	}
-	return response, summary, total, err
-}
-
 func (q *reportService) FindTaxes(ctx context.Context, f *models.ReportFilter) ([]*models.TaxReportRow, *models.TaxReportSummary, int64, error) {
 	ctxt := "ReportService-FindTaxes"
 	response, summary, total, err := q.reportRepository.FindTaxes(ctx, f)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTaxes")
-	}
-	return response, summary, total, err
-}
-
-func (q *reportService) FindVisitors(ctx context.Context, f *models.ReportFilter) ([]*models.VisitorsRow, *models.VisitorsSummary, int64, error) {
-	ctxt := "ReportService-FindVisitors"
-	response, summary, total, err := q.reportRepository.FindVisitors(ctx, f)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindVisitors")
-	}
-	return response, summary, total, err
-}
-
-func (q *reportService) FindPromotionTransactions(ctx context.Context, f *models.ReportFilter) ([]*models.PromotionTransactionsRow, *models.PromotionTransactionsSummary, int64, error) {
-	ctxt := "ReportService-FindPromotionTransactions"
-	response, summary, total, err := q.reportRepository.FindPromotionTransactions(ctx, f)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionTransactions")
-	}
-	return response, summary, total, err
-}
-
-func (q *reportService) FindPromotionProducts(ctx context.Context, f *models.ReportFilter) ([]*models.PromotionProductsRow, *models.PromotionProductsSummary, int64, error) {
-	ctxt := "ReportService-FindPromotionProducts"
-	response, summary, total, err := q.reportRepository.FindPromotionProducts(ctx, f)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPromotionProducts")
 	}
 	return response, summary, total, err
 }

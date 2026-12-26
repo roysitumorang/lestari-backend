@@ -17,111 +17,107 @@ var (
 
 	// MapProductSortings lists the fields a client may sort by (?sort=).
 	MapProductSortings = map[string]struct{}{
-		"id":                   {},
-		"created_at":           {},
-		"updated_at":           {},
-		"image_url":            {},
-		"name":                 {},
-		"item_type":            {},
-		"sku":                  {},
-		"barcode":              {},
-		"category_id":          {},
-		"unit":                 {},
-		"selling_price":        {},
-		"purchase_price":       {},
-		"price_type":           {},
-		"tax_id":               {},
-		"discount_type":        {},
-		"discount_value":       {},
-		"wholesale_prices":     {},
-		"customer_type_prices": {},
-		"track_stock":          {},
-		"stock":                {},
-		"minimum_stock":        {},
-		"shelf_location":       {},
-		"weight_grams":         {},
-		"track_imei":           {},
-		"units":                {},
-		"variants":             {},
-		"ingredients":          {},
-		"points_earned":        {},
-		"points_to_redeem":     {},
-		"description":          {},
-		"category.name":        {},
-		"tax.name":             {},
+		"id":               {},
+		"created_at":       {},
+		"updated_at":       {},
+		"image_url":        {},
+		"name":             {},
+		"item_type":        {},
+		"sku":              {},
+		"barcode":          {},
+		"category_id":      {},
+		"unit":             {},
+		"selling_price":    {},
+		"purchase_price":   {},
+		"price_type":       {},
+		"tax_id":           {},
+		"discount_type":    {},
+		"discount_value":   {},
+		"wholesale_prices": {},
+		"track_stock":      {},
+		"stock":            {},
+		"minimum_stock":    {},
+		"shelf_location":   {},
+		"weight_grams":     {},
+		"track_imei":       {},
+		"units":            {},
+		"variants":         {},
+		"ingredients":      {},
+		"description":      {},
+		"category.name":    {},
+		"tax.name":         {},
 	}
 )
 
-// Product is one row of products.
+// Product is a product of the store as one branch sells it: the name, SKU, barcode, category, unit and tax are
+// shared by every branch; the prices (units and variants carry prices too), discount, stock and shelf belong to
+// the branch.
 type Product struct {
 	ID       uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	StoreID  uuid.UUID `json:"-"`
 	BranchID uuid.UUID `json:"-"`
+	// BranchProductID is the row that holds what belongs to the branch.
+	BranchProductID uuid.UUID `json:"-"`
 	// Actor is who is saving; it is set by the controller and never stored on the row.
-	Actor              Actor           `json:"-"`
-	ImageURL           *string         `json:"image_url" example:"/uploads/kopi-susu.jpg"`
-	Name               string          `json:"name" example:"Kopi Susu Gula Aren"`
-	ItemType           string          `json:"item_type" example:"product" enums:"product,service"`
-	SKU                string          `json:"sku" example:"P000001"`
-	Barcode            *string         `json:"barcode" example:"8991234567890"`
-	CategoryID         *uuid.UUID      `json:"category_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	Category           *Reference      `json:"category"`
-	Unit               *string         `json:"unit" example:"cup"`
-	SellingPrice       float64         `json:"selling_price" example:"18000"`
-	PurchasePrice      float64         `json:"purchase_price" example:"9500"`
-	PriceType          string          `json:"price_type" example:"single" enums:"single,wholesale,customer_type"`
-	TaxID              *uuid.UUID      `json:"tax_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	Tax                *Reference      `json:"tax"`
-	DiscountType       *string         `json:"discount_type" example:"percent" enums:"percent,amount"`
-	DiscountValue      *float64        `json:"discount_value" example:"10"`
-	WholesalePrices    json.RawMessage `json:"wholesale_prices" swaggertype:"array,object"`
-	CustomerTypePrices json.RawMessage `json:"customer_type_prices" swaggertype:"array,object"`
-	TrackStock         bool            `json:"track_stock" example:"true"`
-	Stock              float64         `json:"stock" example:"24"`
-	MinimumStock       *float64        `json:"minimum_stock" example:"5"`
-	ShelfLocation      *string         `json:"shelf_location" example:"A-3"`
-	WeightGrams        *float64        `json:"weight_grams" example:"250"`
-	TrackIMEI          bool            `json:"track_imei" example:"true"`
-	Units              json.RawMessage `json:"units" swaggertype:"array,object"`
-	Variants           json.RawMessage `json:"variants" swaggertype:"array,object"`
-	Ingredients        json.RawMessage `json:"ingredients" swaggertype:"array,object"`
-	PointsEarned       *float64        `json:"points_earned" example:"1"`
-	PointsToRedeem     *float64        `json:"points_to_redeem" example:"20"`
-	Description        *string         `json:"description" example:"Iced milk coffee with palm sugar"`
-	CreatedAt          time.Time       `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	UpdatedAt          time.Time       `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
+	Actor           Actor           `json:"-"`
+	ImageURL        *string         `json:"image_url" example:"/uploads/kopi-susu.jpg"`
+	Name            string          `json:"name" example:"Kopi Susu Gula Aren"`
+	ItemType        string          `json:"item_type" example:"product" enums:"product,service"`
+	SKU             string          `json:"sku" example:"P000001"`
+	Barcode         *string         `json:"barcode" example:"8991234567890"`
+	CategoryID      *uuid.UUID      `json:"category_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	Category        *Reference      `json:"category"`
+	Unit            *string         `json:"unit" example:"cup"`
+	SellingPrice    float64         `json:"selling_price" example:"18000"`
+	PurchasePrice   float64         `json:"purchase_price" example:"9500"`
+	PriceType       string          `json:"price_type" example:"single" enums:"single,wholesale"`
+	TaxID           *uuid.UUID      `json:"tax_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	Tax             *Reference      `json:"tax"`
+	DiscountType    *string         `json:"discount_type" example:"percent" enums:"percent,amount"`
+	DiscountValue   *float64        `json:"discount_value" example:"10"`
+	WholesalePrices json.RawMessage `json:"wholesale_prices" swaggertype:"array,object"`
+	TrackStock      bool            `json:"track_stock" example:"true"`
+	Stock           float64         `json:"stock" example:"24"`
+	MinimumStock    *float64        `json:"minimum_stock" example:"5"`
+	ShelfLocation   *string         `json:"shelf_location" example:"A-3"`
+	WeightGrams     *float64        `json:"weight_grams" example:"250"`
+	TrackIMEI       bool            `json:"track_imei" example:"true"`
+	Units           json.RawMessage `json:"units" swaggertype:"array,object"`
+	Variants        json.RawMessage `json:"variants" swaggertype:"array,object"`
+	Ingredients     json.RawMessage `json:"ingredients" swaggertype:"array,object"`
+	Description     *string         `json:"description" example:"Iced milk coffee with palm sugar"`
+	CreatedAt       time.Time       `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
+	UpdatedAt       time.Time       `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
 }
 
 // ProductRequest is the body of POST /products and PUT /products/{id}. On update only the attributes present are changed;
 // an attribute sent as null clears an optional value.
 type ProductRequest struct {
-	Nulls              `json:"-"`
-	ImageURL           *string         `json:"image_url" example:"/uploads/kopi-susu.jpg"`
-	Name               *string         `json:"name" example:"Kopi Susu Gula Aren"`
-	ItemType           *string         `json:"item_type" example:"product" enums:"product,service"`
-	SKU                *string         `json:"sku" example:"P000001"`
-	Barcode            *string         `json:"barcode" example:"8991234567890"`
-	CategoryID         *uuid.UUID      `json:"category_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	Unit               *string         `json:"unit" example:"cup"`
-	SellingPrice       *float64        `json:"selling_price" example:"18000" minimum:"0"`
-	PurchasePrice      *float64        `json:"purchase_price" example:"9500" minimum:"0"`
-	PriceType          *string         `json:"price_type" example:"single" enums:"single,wholesale,customer_type"`
-	TaxID              *uuid.UUID      `json:"tax_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	DiscountType       *string         `json:"discount_type" example:"percent" enums:"percent,amount"`
-	DiscountValue      *float64        `json:"discount_value" example:"10" minimum:"0"`
-	WholesalePrices    json.RawMessage `json:"wholesale_prices" swaggertype:"array,object"`
-	CustomerTypePrices json.RawMessage `json:"customer_type_prices" swaggertype:"array,object"`
-	TrackStock         *bool           `json:"track_stock" example:"true"`
-	Stock              *float64        `json:"stock" example:"24"`
-	MinimumStock       *float64        `json:"minimum_stock" example:"5" minimum:"0"`
-	ShelfLocation      *string         `json:"shelf_location" example:"A-3"`
-	WeightGrams        *float64        `json:"weight_grams" example:"250" minimum:"0"`
-	TrackIMEI          *bool           `json:"track_imei" example:"true"`
-	Units              json.RawMessage `json:"units" swaggertype:"array,object"`
-	Variants           json.RawMessage `json:"variants" swaggertype:"array,object"`
-	Ingredients        json.RawMessage `json:"ingredients" swaggertype:"array,object"`
-	PointsEarned       *float64        `json:"points_earned" example:"1" minimum:"0"`
-	PointsToRedeem     *float64        `json:"points_to_redeem" example:"20" minimum:"0"`
-	Description        *string         `json:"description" example:"Iced milk coffee with palm sugar"`
+	Nulls           `json:"-"`
+	ImageURL        *string         `json:"image_url" example:"/uploads/kopi-susu.jpg"`
+	Name            *string         `json:"name" example:"Kopi Susu Gula Aren"`
+	ItemType        *string         `json:"item_type" example:"product" enums:"product,service"`
+	SKU             *string         `json:"sku" example:"P000001"`
+	Barcode         *string         `json:"barcode" example:"8991234567890"`
+	CategoryID      *uuid.UUID      `json:"category_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	Unit            *string         `json:"unit" example:"cup"`
+	SellingPrice    *float64        `json:"selling_price" example:"18000" minimum:"0"`
+	PurchasePrice   *float64        `json:"purchase_price" example:"9500" minimum:"0"`
+	PriceType       *string         `json:"price_type" example:"single" enums:"single,wholesale"`
+	TaxID           *uuid.UUID      `json:"tax_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	DiscountType    *string         `json:"discount_type" example:"percent" enums:"percent,amount"`
+	DiscountValue   *float64        `json:"discount_value" example:"10" minimum:"0"`
+	WholesalePrices json.RawMessage `json:"wholesale_prices" swaggertype:"array,object"`
+	TrackStock      *bool           `json:"track_stock" example:"true"`
+	Stock           *float64        `json:"stock" example:"24"`
+	MinimumStock    *float64        `json:"minimum_stock" example:"5" minimum:"0"`
+	ShelfLocation   *string         `json:"shelf_location" example:"A-3"`
+	WeightGrams     *float64        `json:"weight_grams" example:"250" minimum:"0"`
+	TrackIMEI       *bool           `json:"track_imei" example:"true"`
+	Units           json.RawMessage `json:"units" swaggertype:"array,object"`
+	Variants        json.RawMessage `json:"variants" swaggertype:"array,object"`
+	Ingredients     json.RawMessage `json:"ingredients" swaggertype:"array,object"`
+	Description     *string         `json:"description" example:"Iced milk coffee with palm sugar"`
 }
 
 // Apply copies the attributes present in the request onto the product.
@@ -168,9 +164,6 @@ func (q *ProductRequest) Apply(product *Product) *Product {
 	if q.WholesalePrices != nil {
 		product.WholesalePrices = q.WholesalePrices
 	}
-	if q.CustomerTypePrices != nil {
-		product.CustomerTypePrices = q.CustomerTypePrices
-	}
 	if q.TrackStock != nil {
 		product.TrackStock = *q.TrackStock
 	}
@@ -197,12 +190,6 @@ func (q *ProductRequest) Apply(product *Product) *Product {
 	}
 	if q.Ingredients != nil {
 		product.Ingredients = q.Ingredients
-	}
-	if q.PointsEarned != nil || q.IsNull("points_earned") {
-		product.PointsEarned = q.PointsEarned
-	}
-	if q.PointsToRedeem != nil || q.IsNull("points_to_redeem") {
-		product.PointsToRedeem = q.PointsToRedeem
 	}
 	if q.Description != nil || q.IsNull("description") {
 		product.Description = q.Description

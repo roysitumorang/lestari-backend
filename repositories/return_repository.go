@@ -27,8 +27,8 @@ type ReturnRepository interface {
 	// FindDocumentLine totals a product on a sale or purchase: its quantity and average price after discounts.
 	// A product that is not on the document is pgx.ErrNoRows.
 	FindDocumentLine(ctx context.Context, tx pgx.Tx, documentID, productID uuid.UUID, kind string) (*models.SoldQuantity, error)
-	// FindReturnedQuantity is how much of a product was already returned to the supplier of a purchase.
-	FindReturnedQuantity(ctx context.Context, tx pgx.Tx, purchaseID, productID, exceptReturnID uuid.UUID) (float64, error)
+	// FindReturnedQuantity is how much of a product of a sale or purchase was already returned.
+	FindReturnedQuantity(ctx context.Context, tx pgx.Tx, documentID, productID, exceptReturnID uuid.UUID) (float64, error)
 }
 
 type returnRepository struct {
@@ -53,16 +53,12 @@ const (
 		, (SELECT COUNT(1) FROM return_items ri WHERE ri.return_id = t.id) AS item_count
 		, t.sale_id
 		, sa.receipt_number
-		, CASE WHEN c.id IS NULL THEN NULL ELSE JSON_BUILD_OBJECT('id', c.id, 'name', c.name) END AS customer
 		, t.purchase_id
-		, pu.receipt_number AS purchase_number
-		, CASE WHEN s.id IS NULL THEN NULL ELSE JSON_BUILD_OBJECT('id', s.id, 'name', s.name) END AS supplier`
+		, pu.receipt_number AS purchase_number`
 	returnFrom = `
 	FROM returns t
 	LEFT JOIN sales sa ON sa.id = t.sale_id
-	LEFT JOIN customers c ON c.id = sa.customer_id
-	LEFT JOIN purchases pu ON pu.id = t.purchase_id
-	LEFT JOIN suppliers s ON s.id = pu.supplier_id `
+	LEFT JOIN purchases pu ON pu.id = t.purchase_id `
 )
 
 var mapReturnSortExpressions = map[string]string{
@@ -157,7 +153,8 @@ func (q *returnRepository) CreateReturn(ctx context.Context, tx pgx.Tx, request 
 		saleID = &request.DocumentID
 	}
 	return queryValue[uuid.UUID](ctx, tx, ctxt, `INSERT INTO returns (
-		branch_id
+		id
+		, branch_id
 		, kind
 		, return_number
 		, sale_id
@@ -166,9 +163,9 @@ func (q *returnRepository) CreateReturn(ctx context.Context, tx pgx.Tx, request 
 		, reason
 		, cashier_name
 		, created_at
-	) VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8, $9)
+	) VALUES (COALESCE($10, uuidv7()), $1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8, $9)
 	RETURNING id`,
-		request.BranchID, request.Kind, returnNumber, saleID, purchaseID, request.RefundMethod, request.Reason, request.Actor.Name, request.At)
+		request.BranchID, request.Kind, returnNumber, saleID, purchaseID, request.RefundMethod, request.Reason, request.Actor.Name, request.At, request.ID)
 }
 
 func (q *returnRepository) CreateReturnItem(ctx context.Context, tx pgx.Tx, returnID uuid.UUID, request *models.ReturnItem) error {
@@ -207,12 +204,12 @@ func (q *returnRepository) FindDocumentLine(ctx context.Context, tx pgx.Tx, docu
 	LIMIT 1`, table, column), documentID, productID)
 }
 
-func (q *returnRepository) FindReturnedQuantity(ctx context.Context, tx pgx.Tx, purchaseID, productID, exceptReturnID uuid.UUID) (float64, error) {
+func (q *returnRepository) FindReturnedQuantity(ctx context.Context, tx pgx.Tx, documentID, productID, exceptReturnID uuid.UUID) (float64, error) {
 	ctxt := "ReturnRepository-FindReturnedQuantity"
 	return queryValue[float64](ctx, tx, ctxt, `SELECT COALESCE(SUM(ri.quantity), 0)::float8
 	FROM return_items ri
 	JOIN returns r ON r.id = ri.return_id
-	WHERE r.purchase_id = $1
+	WHERE (r.sale_id = $1 OR r.purchase_id = $1)
 		AND ri.product_id = $2
-		AND r.id <> $3`, purchaseID, productID, exceptReturnID)
+		AND r.id <> $3`, documentID, productID, exceptReturnID)
 }

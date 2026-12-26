@@ -6,13 +6,6 @@ import (
 	"uuid"
 )
 
-const (
-	// BranchRenewalMonthly is the monthly price of one branch; a year gets 15% off.
-	BranchRenewalMonthly = 99000.0
-
-	JobKindCopyProducts = "copy_products"
-)
-
 var (
 	ErrBranchNotFound = errors.New("branch not found")
 
@@ -44,8 +37,6 @@ type Branch struct {
 	IsHeadOffice bool      `json:"is_head_office" example:"false"`
 	CreatedAt    time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
 	UpdatedAt    time.Time `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
-	// Password is the new password of the branch login, when one was sent.
-	Password string `json:"-" db:"-"`
 }
 
 // BranchRequest is the body of POST /branches and PUT /branches/{id}. On update only the attributes present
@@ -57,9 +48,7 @@ type BranchRequest struct {
 	ManagerName *string `json:"manager_name" example:"Sari"`
 	Phone       *string `json:"phone" example:"+6281277770000"`
 	Email       *string `json:"email" example:"laguboti@lestari.id"`
-	// base64 of the password, at least 8 characters; required on create
-	Password *string `json:"password" example:"Y2FiYW5nMTIzNDU="`
-	Address  *string `json:"address" example:"Laguboti, Toba"`
+	Address     *string `json:"address" example:"Laguboti, Toba"`
 }
 
 // Apply copies the attributes present in the request onto the branch.
@@ -76,14 +65,11 @@ func (q *BranchRequest) Apply(branch *Branch) *Branch {
 	if q.Phone != nil || q.IsNull("phone") {
 		branch.Phone = q.Phone
 	}
-	if q.Email != nil {
+	if q.Email != nil || q.IsNull("email") {
 		branch.Email = q.Email
 	}
 	if q.Address != nil || q.IsNull("address") {
 		branch.Address = q.Address
-	}
-	if q.Password != nil {
-		branch.Password = *q.Password
 	}
 	return branch
 }
@@ -131,22 +117,4 @@ func (q *BranchFilter) WithLimit(limit int64) *BranchFilter {
 func (q *BranchFilter) WithPage(page int64) *BranchFilter {
 	q.Page = page
 	return q
-}
-
-// CopyProductsRequest is the body of POST /branches/{id}/copy-products.
-type CopyProductsRequest struct {
-	// categories to copy; all when empty
-	CategoryIDs []uuid.UUID `json:"category_ids" swaggertype:"array,string" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	// true: the copies start with the stock of the head office
-	IncludeStock bool `json:"include_stock" example:"false"`
-}
-
-// ProductCopy copies the products of the head office to another branch of the store.
-type ProductCopy struct {
-	StoreID,
-	HeadOfficeID,
-	BranchID uuid.UUID
-	CategoryIDs  []uuid.UUID
-	IncludeStock bool
-	At           time.Time
 }
