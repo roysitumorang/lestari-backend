@@ -37,10 +37,6 @@ func (q *activityService) Record(ctx context.Context, request *models.Activity) 
 }
 
 func (q *activityService) FindActivities(ctx context.Context, request *models.ActivityFilter) ([]*models.Activity, int64, error) {
-	ctxt := "ActivityService-FindActivities"
 	response, total, err := q.activityRepository.FindActivities(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindActivities")
-	}
 	return response, total, err
 }

@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -40,7 +39,7 @@ func (q *productController) V1GenerateSKU(c fiber.Ctx) error {
 	ctxt := "ProductController-V1GenerateSKU"
 	sku, err := q.productService.NextSKU(ctx, currentBranchID(c))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNextSKU")
+		helper.LogError(ctx, err, ctxt, "ErrNextSKU")
 		return err
 	}
 	return helper.OK(c, models.SKUResponse{SKU: sku})
@@ -61,12 +60,12 @@ func (q *productController) V1CheckSKU(c fiber.Ctx) error {
 	ctxt := "ProductController-V1CheckSKU"
 	sku, exceptProductID, err := sanitizers.CheckSKU(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckSKU")
+		helper.LogError(ctx, err, ctxt, "ErrCheckSKU")
 		return err
 	}
 	available, err := q.productService.SKUAvailable(ctx, currentBranchID(c), sku, exceptProductID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSKUAvailable")
+		helper.LogError(ctx, err, ctxt, "ErrSKUAvailable")
 		return err
 	}
 	return helper.OK(c, models.AvailabilityResponse{Available: available})
@@ -87,7 +86,7 @@ func (q *productController) V1Duplicate(c fiber.Ctx) error {
 	ctxt := "ProductController-V1Duplicate"
 	productID, err := sanitizers.ParamID(c, "id", "Product")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	product, err := q.productService.FindProduct(
@@ -98,7 +97,7 @@ func (q *productController) V1Duplicate(c fiber.Ctx) error {
 			WithProductIDs(productID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
+		helper.LogError(ctx, err, ctxt, "ErrFindProduct")
 		return productError(err)
 	}
 	now := time.Now()
@@ -112,17 +111,17 @@ func (q *productController) V1Duplicate(c fiber.Ctx) error {
 	product.UpdatedAt = now
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.productService.CreateProduct(ctx, tx, product)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateProduct")
+		helper.LogError(ctx, err, ctxt, "ErrCreateProduct")
 		return productError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response)
@@ -169,7 +168,7 @@ func (q *productController) V1Barcodes(c fiber.Ctx) error {
 	ctxt := "ProductController-V1Barcodes"
 	products, err := q.printedProducts(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPrintedProducts")
+		helper.LogError(ctx, err, ctxt, "ErrPrintedProducts")
 		return err
 	}
 	sheet := sanitizers.BarcodeSheet(c)
@@ -235,7 +234,7 @@ func (q *productController) V1Labels(c fiber.Ctx) error {
 	ctxt := "ProductController-V1Labels"
 	products, err := q.printedProducts(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPrintedProducts")
+		helper.LogError(ctx, err, ctxt, "ErrPrintedProducts")
 		return err
 	}
 	rows := make([]map[string]any, len(products))
@@ -264,7 +263,7 @@ func (q *productController) V1Labels(c fiber.Ctx) error {
 	}
 	response, err := export.XLSX(helper.Lang(c), "Labels", columns, rows)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrXLSX")
+		helper.LogError(ctx, err, ctxt, "ErrXLSX")
 		return err
 	}
 	return export.Send(c, "labels.xlsx", xlsxContentType, response)

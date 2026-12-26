@@ -53,7 +53,7 @@ func NewKafkaShareClient(ctx context.Context, brokers []string) (*KafkaClient, e
 		}
 		if !kerr.IsRetriable(err) || time.Now().After(deadline) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPrepareShareGroup")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrPrepareShareGroup")
 		select {
@@ -85,7 +85,7 @@ func NewKafkaShareClient(ctx context.Context, brokers []string) (*KafkaClient, e
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewClient")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &KafkaClient{client: client, share: true}, nil
 }
@@ -213,7 +213,7 @@ func newKafkaClient(ctx context.Context, brokers []string, group string, topics 
 	)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewClient")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return &KafkaClient{client: client}, nil
 }
@@ -224,6 +224,7 @@ func (s *KafkaClient) Ping(ctx context.Context) (err error) {
 	defer cancel()
 	if err = s.client.Ping(ctx); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPing")
+		err = helper.Unexpected(err)
 	}
 	return
 }
@@ -250,7 +251,7 @@ func (s *KafkaClient) publish(ctx context.Context, topic string, request ...mode
 		payload, err := json.Marshal(message)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMarshal")
-			return err
+			return helper.Unexpected(err)
 		}
 		records[i] = &kgo.Record{
 			Topic: cmp.Or(topic, message.Topic.String()),
@@ -264,7 +265,7 @@ func (s *KafkaClient) publish(ctx context.Context, topic string, request ...mode
 	if err := results.FirstErr(); err != nil {
 		err = fmt.Errorf("publish message failed: %w", err)
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrProduceSync")
-		return err
+		return helper.Unexpected(err)
 	}
 	for _, result := range results {
 		record := result.Record
@@ -295,6 +296,7 @@ func (s *KafkaClient) FlushAcks(ctx context.Context) (err error) {
 	defer cancel()
 	if err = s.client.FlushAcks(ctx); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrFlushAcks")
+		err = helper.Unexpected(err)
 	}
 	return
 }
@@ -305,6 +307,7 @@ func (s *KafkaClient) CommitUncommittedOffsets(ctx context.Context) (err error) 
 	defer cancel()
 	if err = s.client.CommitUncommittedOffsets(ctx); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCommitUncommittedOffsets")
+		err = helper.Unexpected(err)
 	}
 	return
 }

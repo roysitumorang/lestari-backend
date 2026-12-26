@@ -25,7 +25,7 @@ func Run(ctx context.Context, args []string) error {
 			versionCommand(),
 			runCommand(logger),
 			migrationCommand(),
-			seedCommand(logger),
+			seedCommand(),
 			routesCommand(logger),
 		},
 	}

@@ -149,7 +149,7 @@ func (q *stockOpnameRepository) FindStockOpnames(
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	response := []*models.StockOpname{}
 	if total == 0 {
@@ -173,20 +173,20 @@ func (q *stockOpnameRepository) FindStockOpnames(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		stockOpname, err := scanStockOpname(rows)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, err
+			return nil, 0, helper.Unexpected(err)
 		}
 		response = append(response, stockOpname)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	return response, total, nil
 }
@@ -216,7 +216,7 @@ func (q *stockOpnameRepository) FindStockOpname(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -259,6 +259,7 @@ func (q *stockOpnameRepository) CreateStockOpname(
 	if err != nil {
 		if err = writeError(err, models.ErrStockOpnameConflict); !errors.Is(err, models.ErrStockOpnameConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -286,7 +287,7 @@ func (q *stockOpnameRepository) DeleteStockOpnames(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }
@@ -337,7 +338,7 @@ func (q *stockOpnameRepository) NextStockOpnameCode(
 	var count int64
 	if err := tx.QueryRow(ctx, sb.String(), branchID, prefix+"%").Scan(&count); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return "", err
+		return "", helper.Unexpected(err)
 	}
 	return helper.Sprintf("%s%04d", prefix, count+1), nil
 }
@@ -376,7 +377,7 @@ func (q *stockOpnameRepository) CreateStockOpnameItems(
 	}
 	if _, err := tx.Exec(ctx, sb.String(), params...); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return err
+		return helper.Unexpected(err)
 	}
 	return nil
 }
@@ -415,7 +416,7 @@ func (q *stockOpnameRepository) FindStockOpnameItems(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	response := []*models.StockOpnameItem{}
@@ -433,13 +434,13 @@ func (q *stockOpnameRepository) FindStockOpnameItems(
 			&item.CurrentStock,
 		); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, err
+			return nil, helper.Unexpected(err)
 		}
 		response = append(response, &item)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -467,7 +468,7 @@ func (q *stockOpnameRepository) LockStockOpname(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -490,6 +491,7 @@ func (q *stockOpnameRepository) DecideStockOpname(
 	_, err := tx.Exec(ctx, sb.String(), request.StockOpnameID, request.Status, request.Reason, request.At)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+		err = helper.Unexpected(err)
 	}
 	return err
 }

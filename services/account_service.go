@@ -58,11 +58,7 @@ func NewAccountService(
 }
 
 func (q *accountService) FindProfile(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (*models.Profile, error) {
-	ctxt := "AccountService-FindProfile"
 	response, err := q.userRepository.FindProfile(ctx, tx, userID)
-	if err != nil && !errors.Is(err, models.ErrUserNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProfile")
-	}
 	return response, err
 }
 
@@ -75,10 +71,8 @@ func optional(value string) *string {
 }
 
 func (q *accountService) UpdateProfile(ctx context.Context, tx pgx.Tx, userID uuid.UUID, request *models.ProfileRequest, at time.Time) (*models.Profile, error) {
-	ctxt := "AccountService-UpdateProfile"
 	profile, err := q.userRepository.FindProfile(ctx, tx, userID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProfile")
 		return nil, err
 	}
 	profile.Name = request.Name
@@ -91,17 +85,12 @@ func (q *accountService) UpdateProfile(ctx context.Context, tx pgx.Tx, userID uu
 	profile.Notifications = request.Notifications
 	profile.UpdatedAt = at
 	response, err := q.userRepository.UpdateProfile(ctx, tx, profile)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProfile")
-	}
 	return response, err
 }
 
 func (q *accountService) CheckPassword(ctx context.Context, userID uuid.UUID, password string) (bool, error) {
-	ctxt := "AccountService-CheckPassword"
 	passwordHash, err := q.userRepository.FindPasswordHash(ctx, userID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPasswordHash")
 		return false, err
 	}
 	return middlewares.CheckPassword(passwordHash, password), nil
@@ -114,7 +103,6 @@ func (q *accountService) SendOTP(ctx context.Context, userID uuid.UUID, purpose,
 		return helper.NewError(429, "too_many_requests", "Please wait a minute before requesting another code.")
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateOTP")
 		return err
 	}
 	if err = q.sender.Send(ctx, email, subject, message(code)); err != nil {
@@ -133,25 +121,19 @@ func (q *accountService) CheckOTP(ctx context.Context, userID uuid.UUID, purpose
 	case errors.Is(err, models.ErrOTPIncorrect):
 		return helper.Invalid(field, "The code is incorrect.")
 	case err != nil:
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckOTP")
+		helper.LogError(ctx, err, ctxt, "ErrCheckOTP")
 	}
 	return err
 }
 
 func (q *accountService) FindEmail(ctx context.Context, userID uuid.UUID) (string, error) {
-	ctxt := "AccountService-FindEmail"
 	response, err := q.userRepository.FindEmail(ctx, userID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindEmail")
-	}
 	return response, err
 }
 
 func (q *accountService) SetupTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, email string) (*models.TwoFactorSetup, error) {
-	ctxt := "AccountService-SetupTwoFactor"
 	secret := middlewares.NewTOTPSecret()
 	if err := q.userRepository.SetPendingTwoFactor(ctx, tx, userID, secret); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSetPendingTwoFactor")
 		return nil, err
 	}
 	response := &models.TwoFactorSetup{
@@ -180,10 +162,8 @@ func qrSVG(modules [][]bool) string {
 }
 
 func (q *accountService) EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, code string) (*models.TwoFactorResponse, error) {
-	ctxt := "AccountService-EnableTwoFactor"
 	pending, err := q.userRepository.FindPendingTwoFactor(ctx, tx, userID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPendingTwoFactor")
 		return nil, err
 	}
 	if pending == nil {
@@ -199,7 +179,6 @@ func (q *accountService) EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID 
 		hashes[i] = middlewares.SHA256(response.RecoveryCodes[i])
 	}
 	if err = q.userRepository.EnableTwoFactor(ctx, tx, userID, hashes); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEnableTwoFactor")
 		return nil, err
 	}
 	return response, nil
@@ -215,16 +194,12 @@ func (q *accountService) DisableTwoFactor(ctx context.Context, tx pgx.Tx, userID
 		return helper.Invalid("password", "Password is incorrect.")
 	}
 	if err = q.userRepository.DisableTwoFactor(ctx, tx, userID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDisableTwoFactor")
+		helper.LogError(ctx, err, ctxt, "ErrDisableTwoFactor")
 	}
 	return err
 }
 
 func (q *accountService) RequestDeactivation(ctx context.Context, tx pgx.Tx, storeID, userID uuid.UUID, at time.Time) (*models.DeactivationRequest, error) {
-	ctxt := "AccountService-RequestDeactivation"
 	response, err := q.userRepository.CreateDeactivationRequest(ctx, tx, storeID, userID, at)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateDeactivationRequest")
-	}
 	return response, err
 }

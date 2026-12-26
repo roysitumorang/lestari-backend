@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -73,13 +72,13 @@ func (q *authController) V1Login(c fiber.Ctx) error {
 	ctxt := "AuthController-V1Login"
 	request, err := sanitizers.Login(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLogin")
+		helper.LogError(ctx, err, ctxt, "ErrLogin")
 		return err
 	}
 	now := time.Now()
 	response, credentials, err := q.authService.Login(ctx, request, now)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLogin")
+		helper.LogError(ctx, err, ctxt, "ErrLogin")
 		return userError(err)
 	}
 	q.activityService.Record(ctx, &models.Activity{
@@ -108,12 +107,12 @@ func (q *authController) V1Refresh(c fiber.Ctx) error {
 	ctxt := "AuthController-V1Refresh"
 	request, err := sanitizers.Decode[models.RefreshRequest](c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+		helper.LogError(ctx, err, ctxt, "ErrDecode")
 		return err
 	}
 	response, err := q.authService.Refresh(ctx, request.RefreshToken)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRefresh")
+		helper.LogError(ctx, err, ctxt, "ErrRefresh")
 		return err
 	}
 	return helper.OK(c, response)
@@ -134,12 +133,12 @@ func (q *authController) V1Register(c fiber.Ctx) error {
 	ctxt := "AuthController-V1Register"
 	if !q.registration {
 		err := helper.Forbidden("Sign-up is closed on this server.")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRegistrationClosed")
+		helper.LogError(ctx, err, ctxt, "ErrRegistrationClosed")
 		return err
 	}
 	request, err := sanitizers.Register(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRegister")
+		helper.LogError(ctx, err, ctxt, "ErrRegister")
 		return err
 	}
 	provision := &models.Provision{
@@ -153,7 +152,7 @@ func (q *authController) V1Register(c fiber.Ctx) error {
 	var userID, storeID uuid.UUID
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		if userID, storeID, err = q.authService.Provision(ctx, tx, provision); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrProvision")
+			helper.LogError(ctx, err, ctxt, "ErrProvision")
 		}
 		return err
 	}); err != nil {
@@ -161,7 +160,7 @@ func (q *authController) V1Register(c fiber.Ctx) error {
 	}
 	session, err := q.authService.OpenSession(ctx, nil, userID, storeID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrOpenSession")
+		helper.LogError(ctx, err, ctxt, "ErrOpenSession")
 		return err
 	}
 	return helper.Created(c, session)
@@ -179,7 +178,7 @@ func (q *authController) V1Logout(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "AuthController-V1Logout"
 	if err := q.authService.Logout(ctx, currentUserID(c)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLogout")
+		helper.LogError(ctx, err, ctxt, "ErrLogout")
 		return err
 	}
 	return helper.NoContent(c)
@@ -198,7 +197,7 @@ func (q *authController) V1Me(c fiber.Ctx) error {
 	ctxt := "AuthController-V1Me"
 	response, err := q.authService.FindUser(ctx, currentUserID(c), new(currentBranchID(c)))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUser")
+		helper.LogError(ctx, err, ctxt, "ErrFindUser")
 		return userError(err)
 	}
 	return helper.OK(c, response)
@@ -219,13 +218,13 @@ func (q *authController) V1ChangePassword(c fiber.Ctx) error {
 	ctxt := "AuthController-V1ChangePassword"
 	request, err := sanitizers.Password(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPassword")
+		helper.LogError(ctx, err, ctxt, "ErrPassword")
 		return err
 	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
 		err := q.authService.ChangePassword(ctx, tx, currentUserID(c), request, time.Now())
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangePassword")
+			helper.LogError(ctx, err, ctxt, "ErrChangePassword")
 		}
 		return userError(err)
 	}); err != nil {

@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -76,7 +75,7 @@ func (q *paymentMethodController) V1Index(c fiber.Ctx) error {
 		WithBranchIDs(currentBranchID(c))
 	response, total, err := q.paymentMethodService.FindPaymentMethods(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPaymentMethods")
+		helper.LogError(ctx, err, ctxt, "ErrFindPaymentMethods")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -96,7 +95,7 @@ func (q *paymentMethodController) V1Show(c fiber.Ctx) error {
 	ctxt := "PaymentMethodController-V1Show"
 	paymentMethodID, err := sanitizers.ParamID(c, "id", "Payment method")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.paymentMethodService.FindPaymentMethod(
@@ -107,7 +106,7 @@ func (q *paymentMethodController) V1Show(c fiber.Ctx) error {
 			WithPaymentMethodIDs(paymentMethodID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPaymentMethod")
+		helper.LogError(ctx, err, ctxt, "ErrFindPaymentMethod")
 		return paymentMethodError(err)
 	}
 	return helper.OK(c, response)
@@ -128,7 +127,7 @@ func (q *paymentMethodController) V1Create(c fiber.Ctx) error {
 	ctxt := "PaymentMethodController-V1Create"
 	request, err := sanitizers.ValidatePaymentMethod(c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePaymentMethod")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePaymentMethod")
 		return err
 	}
 	now := time.Now()
@@ -139,17 +138,17 @@ func (q *paymentMethodController) V1Create(c fiber.Ctx) error {
 	})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.paymentMethodService.CreatePaymentMethod(ctx, tx, paymentMethod)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePaymentMethod")
+		helper.LogError(ctx, err, ctxt, "ErrCreatePaymentMethod")
 		return paymentMethodError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response)
@@ -173,12 +172,12 @@ func (q *paymentMethodController) V1Update(c fiber.Ctx) error {
 	ctxt := "PaymentMethodController-V1Update"
 	paymentMethodID, err := sanitizers.ParamID(c, "id", "Payment method")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidatePaymentMethod(c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePaymentMethod")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePaymentMethod")
 		return err
 	}
 	paymentMethod, err := q.paymentMethodService.FindPaymentMethod(
@@ -189,23 +188,23 @@ func (q *paymentMethodController) V1Update(c fiber.Ctx) error {
 			WithPaymentMethodIDs(paymentMethodID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPaymentMethod")
+		helper.LogError(ctx, err, ctxt, "ErrFindPaymentMethod")
 		return paymentMethodError(err)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	request.Apply(paymentMethod).UpdatedAt = time.Now()
 	response, err := q.paymentMethodService.UpdatePaymentMethod(ctx, tx, paymentMethod)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePaymentMethod")
+		helper.LogError(ctx, err, ctxt, "ErrUpdatePaymentMethod")
 		return paymentMethodError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -227,12 +226,12 @@ func (q *paymentMethodController) V1Delete(c fiber.Ctx) error {
 	ctxt := "PaymentMethodController-V1Delete"
 	paymentMethodID, err := sanitizers.ParamID(c, "id", "Payment method")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -243,11 +242,11 @@ func (q *paymentMethodController) V1Delete(c fiber.Ctx) error {
 			WithBranchIDs(currentBranchID(c)).
 			WithPaymentMethodIDs(paymentMethodID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeletePaymentMethods")
+		helper.LogError(ctx, err, ctxt, "ErrDeletePaymentMethods")
 		return paymentMethodError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.NoContent(c)

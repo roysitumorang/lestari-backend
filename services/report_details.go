@@ -2,10 +2,8 @@ package services
 
 import (
 	"context"
-	"log/slog"
 	"uuid"
 
-	"github.com/roysitumorang/lestari-backend/helper"
 	"github.com/roysitumorang/lestari-backend/models"
 )
 
@@ -18,20 +16,12 @@ type reportDetails interface {
 }
 
 func (q *reportService) FindSalesOfDay(ctx context.Context, branchID uuid.UUID, day string) ([]*models.ReportSale, error) {
-	ctxt := "ReportService-FindSalesOfDay"
 	response, err := q.reportRepository.FindSalesOfDay(ctx, branchID, day)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSalesOfDay")
-	}
 	return response, err
 }
 
 func (q *reportService) FindSalesOfProduct(ctx context.Context, f *models.ReportFilter, productID uuid.UUID) ([]*models.ReportSale, error) {
-	ctxt := "ReportService-FindSalesOfProduct"
 	response, err := q.reportRepository.FindSalesOfProduct(ctx, f, productID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSalesOfProduct")
-	}
 	return response, err
 }
 
@@ -47,15 +37,12 @@ func percentChange(current, previous float64) *float64 {
 }
 
 func (q *reportService) FindDashboard(ctx context.Context, f *models.DashboardFilter) (*models.Dashboard, error) {
-	ctxt := "ReportService-FindDashboard"
 	current, err := q.reportRepository.FindDashboardTotals(ctx, f, f.Date)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDashboardTotals")
 		return nil, err
 	}
 	previous, err := q.reportRepository.FindDashboardTotals(ctx, f, f.PreviousDate)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDashboardTotals")
 		return nil, err
 	}
 	response := &models.Dashboard{
@@ -71,15 +58,12 @@ func (q *reportService) FindDashboard(ctx context.Context, f *models.DashboardFi
 		Alerts: []*models.DashboardAlert{},
 	}
 	if response.Hourly, err = q.reportRepository.FindDashboardHours(ctx, f); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDashboardHours")
 		return nil, err
 	}
 	if response.TopProducts, err = q.reportRepository.FindTopProducts(ctx, f); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTopProducts")
 		return nil, err
 	}
 	if response.LowStock, err = q.reportRepository.FindLowStockProducts(ctx, f.BranchID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindLowStockProducts")
 		return nil, err
 	}
 	return response, nil

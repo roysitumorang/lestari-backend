@@ -3,7 +3,6 @@ package controllers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"maps"
 	"strings"
 	"time"
@@ -63,7 +62,7 @@ func (q *reportController) Mount(r fiber.Router) {
 func reportFilter(c fiber.Ctx, ctxt string, dated bool) (*models.ReportFilter, error) {
 	response, err := sanitizers.FindReport(c, dated)
 	if err != nil {
-		helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrFindReport")
+		helper.LogError(c.Context(), err, ctxt, "ErrFindReport")
 		return nil, err
 	}
 	response.StoreID, response.BranchID = currentStoreID(c), currentBranchID(c)
@@ -87,7 +86,7 @@ func reportList[R, S any](
 	}
 	response, summary, total, err := find(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFind")
+		helper.LogError(ctx, err, ctxt, "ErrFind")
 		return err
 	}
 	meta := helper.Unpaged(len(response))
@@ -123,18 +122,18 @@ func reportExport[R, S any](
 	request.All = true
 	response, summary, _, err := find(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFind")
+		helper.LogError(ctx, err, ctxt, "ErrFind")
 		return err
 	}
 	rows, err := exportRows(response)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExportRows")
+		helper.LogError(ctx, err, ctxt, "ErrExportRows")
 		return err
 	}
 	if totals && summary != nil {
 		sums, err := exportRows([]*S{summary})
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExportRows")
+			helper.LogError(ctx, err, ctxt, "ErrExportRows")
 			return err
 		}
 		last := maps.Clone(sums[0])
@@ -142,7 +141,7 @@ func reportExport[R, S any](
 		rows = append(rows, last)
 	}
 	if err = export.Write(c, name, title, columns, rows); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWrite")
+		helper.LogError(ctx, err, ctxt, "ErrWrite")
 	}
 	return err
 }
@@ -223,12 +222,12 @@ func findShift(c fiber.Ctx, ctxt string, shiftService services.ShiftService) (*m
 	ctx := c.Context()
 	shiftID, err := sanitizers.ParamID(c, "id", "Shift")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return nil, err
 	}
 	response, err := shiftService.FindShift(ctx, nil, currentBranchID(c), shiftID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindShift")
+		helper.LogError(ctx, err, ctxt, "ErrFindShift")
 		return nil, shiftError(err)
 	}
 	return response, nil
@@ -386,7 +385,7 @@ func (q *reportController) V1ShiftPDF(c fiber.Ctx) error {
 		line(payment.PaymentMethod+" ("+export.Thousands(float64(payment.TransactionCount))+")", money(&payment.Amount), false)
 	}
 	if err = export.Send(c, "shift.pdf", "application/pdf", document.Bytes()); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
+		helper.LogError(ctx, err, ctxt, "ErrSend")
 	}
 	return err
 }
@@ -405,7 +404,7 @@ func (q *reportController) V1RebuildDailySales(c fiber.Ctx) error {
 	ctxt := "ReportController-V1RebuildDailySales"
 	payload, err := json.Marshal(map[string]any{"start_date": c.Query("start_date"), "branch_id": currentBranchID(c)})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
+		helper.LogError(ctx, err, ctxt, "ErrMarshal")
 		return err
 	}
 	response, err := q.jobService.StartJob(ctx, &models.Job{
@@ -415,7 +414,7 @@ func (q *reportController) V1RebuildDailySales(c fiber.Ctx) error {
 		CreatedAt: time.Now(),
 	})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStartJob")
+		helper.LogError(ctx, err, ctxt, "ErrStartJob")
 		return err
 	}
 	return helper.OK(c, response)
@@ -436,12 +435,12 @@ func (q *reportController) V1SalesOfDay(c fiber.Ctx) error {
 	day := c.Params("date")
 	if _, err := time.Parse(time.DateOnly, day); err != nil {
 		err = helper.NotFound("Day")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return err
 	}
 	response, err := q.reportService.FindSalesOfDay(ctx, currentBranchID(c), day)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSalesOfDay")
+		helper.LogError(ctx, err, ctxt, "ErrFindSalesOfDay")
 		return err
 	}
 	return helper.OK(c, models.ReportSales{Date: day, Sales: response})
@@ -464,7 +463,7 @@ func (q *reportController) V1SalesOfProduct(c fiber.Ctx) error {
 	productID, err := uuid.Parse(c.Params("product_id"))
 	if err != nil {
 		err = helper.NotFound("Product")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParse")
+		helper.LogError(ctx, err, ctxt, "ErrParse")
 		return err
 	}
 	request, err := reportFilter(c, ctxt, true)
@@ -476,7 +475,7 @@ func (q *reportController) V1SalesOfProduct(c fiber.Ctx) error {
 	}
 	response, err := q.reportService.FindSalesOfProduct(ctx, request, productID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSalesOfProduct")
+		helper.LogError(ctx, err, ctxt, "ErrFindSalesOfProduct")
 		return err
 	}
 	return helper.OK(c, models.ReportSales{Sales: response})
@@ -520,13 +519,13 @@ func (q *dashboardController) V1Show(c fiber.Ctx) error {
 	ctxt := "DashboardController-V1Show"
 	request, err := sanitizers.FindDashboard(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDashboard")
+		helper.LogError(ctx, err, ctxt, "ErrFindDashboard")
 		return err
 	}
 	request.BranchID = currentBranchID(c)
 	response, err := q.reportService.FindDashboard(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDashboard")
+		helper.LogError(ctx, err, ctxt, "ErrFindDashboard")
 		return err
 	}
 	alert := func(kind string, message i18n.Text, label, route string) {
@@ -539,7 +538,7 @@ func (q *dashboardController) V1Show(c fiber.Ctx) error {
 	}
 	var store models.StoreSetting
 	if err = q.settingService.FindSetting(ctx, nil, request.BranchID, models.SettingStore, &store); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return err
 	}
 	if store.Latitude == nil {

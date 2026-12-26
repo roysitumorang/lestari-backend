@@ -108,7 +108,7 @@ func (q *discountRepository) FindDiscounts(
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	response := []*models.Discount{}
 	if total == 0 {
@@ -132,20 +132,20 @@ func (q *discountRepository) FindDiscounts(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		discount, err := scanDiscount(rows)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, err
+			return nil, 0, helper.Unexpected(err)
 		}
 		response = append(response, discount)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	return response, total, nil
 }
@@ -175,7 +175,7 @@ func (q *discountRepository) FindDiscount(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -214,6 +214,7 @@ func (q *discountRepository) CreateDiscount(
 	if err != nil {
 		if err = writeError(err, models.ErrDiscountConflict); !errors.Is(err, models.ErrDiscountConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -256,7 +257,7 @@ func (q *discountRepository) UpdateDiscount(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -298,6 +299,7 @@ func (q *discountRepository) UpdateDiscount(
 		if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
 			if err = writeError(err, models.ErrDiscountConflict); !errors.Is(err, models.ErrDiscountConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				err = helper.Unexpected(err)
 			}
 			return nil, err
 		}
@@ -326,7 +328,7 @@ func (q *discountRepository) DeleteDiscounts(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }

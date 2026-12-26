@@ -2,8 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -73,11 +71,7 @@ func (q *productService) FindProducts(
 	ctx context.Context,
 	request *models.ProductFilter,
 ) ([]*models.Product, int64, error) {
-	ctxt := "ProductService-FindProducts"
 	response, total, err := q.productRepository.FindProducts(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
-	}
 	return response, total, err
 }
 
@@ -86,11 +80,7 @@ func (q *productService) FindProduct(
 	tx pgx.Tx,
 	request *models.ProductFilter,
 ) (*models.Product, error) {
-	ctxt := "ProductService-FindProduct"
 	response, err := q.productRepository.FindProduct(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrProductNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
-	}
 	return response, err
 }
 
@@ -123,22 +113,17 @@ func (q *productService) CreateProduct(
 	tx pgx.Tx,
 	request *models.Product,
 ) (*models.Product, error) {
-	ctxt := "ProductService-CreateProduct"
 	if err := q.checkReferences(ctx, tx, request); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckReferences")
 		return nil, err
 	}
 	if err := q.validate(ctx, tx, request, true); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, err
 	}
 	response, err := q.productRepository.CreateProduct(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateProduct")
 		return nil, err
 	}
 	if err = q.afterCreate(ctx, tx, request, response); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAfterCreate")
 		return nil, err
 	}
 	return response, err
@@ -149,19 +134,13 @@ func (q *productService) UpdateProduct(
 	tx pgx.Tx,
 	request *models.Product,
 ) (*models.Product, error) {
-	ctxt := "ProductService-UpdateProduct"
 	if err := q.checkReferences(ctx, tx, request); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckReferences")
 		return nil, err
 	}
 	if err := q.validate(ctx, tx, request, false); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, err
 	}
 	response, err := q.productRepository.UpdateProduct(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProduct")
-	}
 	return response, err
 }
 
@@ -172,10 +151,8 @@ func (q *productService) DeleteProducts(
 	request *models.ProductFilter,
 	deletedAt time.Time,
 ) error {
-	ctxt := "ProductService-DeleteProducts"
 	deleted, err := q.productRepository.DeleteProducts(ctx, tx, request, deletedAt)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteProducts")
 		return err
 	}
 	if deleted != int64(len(request.ProductIDs)) {

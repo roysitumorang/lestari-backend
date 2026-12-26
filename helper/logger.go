@@ -35,7 +35,7 @@ func NewLogger() *slog.Logger {
 func Sprintf(format string, args ...any) string { return fmt.Sprintf(format, args...) }
 
 func logContext(context, scope string) []any {
-	fields := []any{slog.String("service", build.AppName)}
+	fields := []any{slog.String("topic", build.AppName+"-service-log"), slog.String("service", build.AppName)}
 	if context != "" {
 		fields = append(fields, slog.String("context", context))
 	}
@@ -51,7 +51,7 @@ func withCaller(fields []any) []any {
 	if fn := runtime.FuncForPC(pc); fn != nil {
 		name = fn.Name()
 	}
-	return append(fields, slog.String("func", name), slog.String("file", Sprintf("%s:%d", file, line)))
+	return append(fields, slog.String("func", name), slog.String("file", Sprintf("%s:%d", file, line)), slog.Int("line", line))
 }
 
 // Log writes a message; context is "Layer-Method" (e.g. "TaxRepository-FindTaxes") and scope names the failing

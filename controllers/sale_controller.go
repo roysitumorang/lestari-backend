@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -72,11 +71,11 @@ func writeExport(c fiber.Ctx, ctxt, name, title string, columns []export.Column,
 	ctx := c.Context()
 	rows, err := exportRows(response)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExportRows")
+		helper.LogError(ctx, err, ctxt, "ErrExportRows")
 		return err
 	}
 	if err = export.Write(c, name, title, columns, rows); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWrite")
+		helper.LogError(ctx, err, ctxt, "ErrWrite")
 	}
 	return err
 }
@@ -108,7 +107,7 @@ func (q *saleController) V1Index(c fiber.Ctx) error {
 	request.BranchID = currentBranchID(c)
 	response, total, err := q.saleService.FindSales(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSales")
+		helper.LogError(ctx, err, ctxt, "ErrFindSales")
 		return err
 	}
 	hideProfit(c, response...)
@@ -158,7 +157,7 @@ func (q *saleController) V1Export(c fiber.Ctx) error {
 	request.BranchID, request.Limit, request.Page = currentBranchID(c), exportLimit, 1
 	response, _, err := q.saleService.FindSales(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSales")
+		helper.LogError(ctx, err, ctxt, "ErrFindSales")
 		return err
 	}
 	return writeExport(c, ctxt, "sales", "Sales", saleExportColumns, response)
@@ -181,7 +180,7 @@ func (q *saleController) V1Create(c fiber.Ctx) error {
 	now := time.Now()
 	request, at, err := sanitizers.ValidateSale(c, now)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSale")
+		helper.LogError(ctx, err, ctxt, "ErrValidateSale")
 		return err
 	}
 	var response *models.Sale
@@ -193,7 +192,7 @@ func (q *saleController) V1Create(c fiber.Ctx) error {
 			At:          at,
 			ReceivedAt:  now,
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateSale")
+			helper.LogError(ctx, err, ctxt, "ErrCreateSale")
 		}
 		return saleError(err)
 	}); err != nil {
@@ -218,12 +217,12 @@ func (q *saleController) findSale(c fiber.Ctx, ctxt string) (*models.Sale, error
 	ctx := c.Context()
 	saleID, err := sanitizers.ParamID(c, "id", "Sale")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return nil, err
 	}
 	response, err := q.saleService.FindSale(ctx, nil, currentBranchID(c), saleID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSale")
+		helper.LogError(ctx, err, ctxt, "ErrFindSale")
 		return nil, saleError(err)
 	}
 	hideProfit(c, response)
@@ -263,13 +262,13 @@ func (q *saleController) V1Delete(c fiber.Ctx) error {
 	ctxt := "SaleController-V1Delete"
 	saleID, err := sanitizers.ParamID(c, "id", "Sale")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
 		_, err := q.saleService.DeleteSale(ctx, tx, currentBranchID(c), saleID, currentActor(c), time.Now())
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteSale")
+			helper.LogError(ctx, err, ctxt, "ErrDeleteSale")
 		}
 		return saleError(err)
 	}); err != nil {
@@ -283,7 +282,7 @@ func (q *saleController) V1Delete(c fiber.Ctx) error {
 func storeHeader(c fiber.Ctx, ctxt string, settingService services.SettingService) (name, address, phone string, err error) {
 	var store models.StoreSetting
 	if err = settingService.FindSetting(c.Context(), nil, currentBranchID(c), models.SettingStore, &store); err != nil {
-		helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(c.Context(), err, ctxt, "ErrFindSetting")
 		return
 	}
 	return store.Name, textOr(store.Address, ""), textOr(store.Phone, ""), nil
@@ -317,7 +316,7 @@ func (q *saleController) V1Receipt(c fiber.Ctx) error {
 	}
 	var receipt models.ReceiptSetting
 	if err = q.settingService.FindSetting(ctx, nil, currentBranchID(c), models.SettingReceipt, &receipt); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return err
 	}
 	name, address, phone, err := storeHeader(c, ctxt, q.settingService)
@@ -389,7 +388,7 @@ func (q *saleController) V1Receipt(c fiber.Ctx) error {
 		document.Text(150, y-9, 7, false, tr("Signature"))
 	}
 	if err = export.Send(c, "receipt-"+strings.ReplaceAll(sale.ReceiptNumber, "/", "-")+".pdf", "application/pdf", document.Bytes()); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
+		helper.LogError(ctx, err, ctxt, "ErrSend")
 	}
 	return err
 }
@@ -451,7 +450,7 @@ func (q *saleController) V1DeliveryNote(c fiber.Ctx) error {
 		document.Text(x, y-12, 9, false, label)
 	}
 	if err = export.Send(c, "delivery-note.pdf", "application/pdf", document.Bytes()); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
+		helper.LogError(ctx, err, ctxt, "ErrSend")
 	}
 	return err
 }
@@ -472,7 +471,7 @@ func (q *saleController) V1OpenShift(c fiber.Ctx) error {
 	ctxt := "SaleController-V1OpenShift"
 	request, err := sanitizers.Decode[models.ShiftOpenRequest](c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+		helper.LogError(ctx, err, ctxt, "ErrDecode")
 		return err
 	}
 	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
@@ -488,7 +487,7 @@ func (q *saleController) V1OpenShift(c fiber.Ctx) error {
 func (q *saleController) changeShift(c fiber.Ctx, ctxt string, fn func(tx pgx.Tx) (*models.Shift, error)) (response *models.Shift, err error) {
 	err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		if response, err = fn(tx); err != nil {
-			helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrChangeShift")
+			helper.LogError(c.Context(), err, ctxt, "ErrChangeShift")
 		}
 		return shiftError(err)
 	})
@@ -513,12 +512,12 @@ func (q *saleController) V1CreateShiftExpense(c fiber.Ctx) error {
 	ctxt := "SaleController-V1CreateShiftExpense"
 	shiftID, err := sanitizers.ParamID(c, "id", "Shift")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.Decode[models.ShiftExpenseRequest](c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+		helper.LogError(ctx, err, ctxt, "ErrDecode")
 		return err
 	}
 	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
@@ -547,12 +546,12 @@ func (q *saleController) V1DeleteShiftExpense(c fiber.Ctx) error {
 	ctxt := "SaleController-V1DeleteShiftExpense"
 	shiftID, err := sanitizers.ParamID(c, "id", "Shift")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	expenseID, err := sanitizers.ParamID(c, "expense_id", "Expense")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
@@ -582,12 +581,12 @@ func (q *saleController) V1CloseShift(c fiber.Ctx) error {
 	ctxt := "SaleController-V1CloseShift"
 	shiftID, err := sanitizers.ParamID(c, "id", "Shift")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.Decode[models.ShiftCloseRequest](c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+		helper.LogError(ctx, err, ctxt, "ErrDecode")
 		return err
 	}
 	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {

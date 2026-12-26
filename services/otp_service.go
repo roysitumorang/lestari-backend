@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"strings"
 	"time"
 	"uuid"
@@ -36,10 +35,8 @@ func NewOTPService(
 }
 
 func (q *otpService) CreateOTP(ctx context.Context, userID uuid.UUID, purpose string, at time.Time) (string, error) {
-	ctxt := "OTPService-CreateOTP"
 	recent, err := q.otpRepository.CountOTPsSince(ctx, userID, purpose, at.Add(-time.Minute))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountOTPsSince")
 		return "", err
 	}
 	if recent > 0 {
@@ -47,7 +44,6 @@ func (q *otpService) CreateOTP(ctx context.Context, userID uuid.UUID, purpose st
 	}
 	code := middlewares.RandomDigits(6)
 	if err = q.otpRepository.CreateOTP(ctx, userID, purpose, middlewares.SHA256(code), at, at.Add(models.OTPLifetime*time.Second)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateOTP")
 		return "", err
 	}
 	return code, nil
@@ -60,17 +56,16 @@ func (q *otpService) CheckOTP(ctx context.Context, userID uuid.UUID, purpose, co
 		return models.ErrOTPExpired
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindUsableOTP")
 		return err
 	}
 	if codeHash != middlewares.SHA256(strings.TrimSpace(code)) {
 		if err = q.otpRepository.CountAttempt(ctx, otpID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountAttempt")
+			helper.LogError(ctx, err, ctxt, "ErrCountAttempt")
 		}
 		return models.ErrOTPIncorrect
 	}
 	if err = q.otpRepository.UseOTP(ctx, otpID, at); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUseOTP")
+		helper.LogError(ctx, err, ctxt, "ErrUseOTP")
 	}
 	return err
 }

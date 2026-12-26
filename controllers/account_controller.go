@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -63,7 +62,7 @@ func listActivity(c fiber.Ctx, ctxt string, activityService services.ActivitySer
 	request.Limit, request.Page = sanitizers.PageOf(c, 50)
 	response, total, err := activityService.FindActivities(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindActivities")
+		helper.LogError(ctx, err, ctxt, "ErrFindActivities")
 		return err
 	}
 	for _, activity := range response {
@@ -84,7 +83,7 @@ func (q *accountController) V1Profile(c fiber.Ctx) error {
 	ctxt := "AccountController-V1Profile"
 	response, err := q.accountService.FindProfile(ctx, nil, currentUserID(c))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProfile")
+		helper.LogError(ctx, err, ctxt, "ErrFindProfile")
 		return userError(err)
 	}
 	return helper.OK(c, response)
@@ -105,13 +104,13 @@ func (q *accountController) V1UpdateProfile(c fiber.Ctx) error {
 	ctxt := "AccountController-V1UpdateProfile"
 	request, err := sanitizers.Profile(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrProfile")
+		helper.LogError(ctx, err, ctxt, "ErrProfile")
 		return err
 	}
 	var response *models.Profile
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		if response, err = q.accountService.UpdateProfile(ctx, tx, currentUserID(c), request, time.Now()); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProfile")
+			helper.LogError(ctx, err, ctxt, "ErrUpdateProfile")
 		}
 		return userError(err)
 	}); err != nil {
@@ -135,7 +134,7 @@ func (q *accountController) V1TwoFactorSetup(c fiber.Ctx) error {
 	var response *models.TwoFactorSetup
 	if err := inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		if response, err = q.accountService.SetupTwoFactor(ctx, tx, currentUserID(c), helper.P(c).Email); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSetupTwoFactor")
+			helper.LogError(ctx, err, ctxt, "ErrSetupTwoFactor")
 		}
 		return err
 	}); err != nil {
@@ -160,13 +159,13 @@ func (q *accountController) V1TwoFactorEnable(c fiber.Ctx) error {
 	ctxt := "AccountController-V1TwoFactorEnable"
 	request, err := sanitizers.Decode[models.CodeRequest](c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+		helper.LogError(ctx, err, ctxt, "ErrDecode")
 		return err
 	}
 	var response *models.TwoFactorResponse
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		if response, err = q.accountService.EnableTwoFactor(ctx, tx, currentUserID(c), request.Code); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrEnableTwoFactor")
+			helper.LogError(ctx, err, ctxt, "ErrEnableTwoFactor")
 		}
 		return userError(err)
 	}); err != nil {
@@ -191,13 +190,13 @@ func (q *accountController) V1TwoFactorDisable(c fiber.Ctx) error {
 	ctxt := "AccountController-V1TwoFactorDisable"
 	password, err := sanitizers.PasswordConfirm(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPasswordConfirm")
+		helper.LogError(ctx, err, ctxt, "ErrPasswordConfirm")
 		return err
 	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
 		err := q.accountService.DisableTwoFactor(ctx, tx, currentUserID(c), password)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDisableTwoFactor")
+			helper.LogError(ctx, err, ctxt, "ErrDisableTwoFactor")
 		}
 		return userError(err)
 	}); err != nil {
@@ -234,13 +233,13 @@ func (q *accountController) V1RequestDeactivation(c fiber.Ctx) error {
 	ctxt := "AccountController-V1RequestDeactivation"
 	if !helper.P(c).IsOwner() {
 		err := helper.Forbidden("Only the owner can deactivate the account.")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrForbidden")
+		helper.LogError(ctx, err, ctxt, "ErrForbidden")
 		return err
 	}
 	var response *models.DeactivationRequest
 	if err := inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		if response, err = q.accountService.RequestDeactivation(ctx, tx, currentStoreID(c), currentUserID(c), time.Now()); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRequestDeactivation")
+			helper.LogError(ctx, err, ctxt, "ErrRequestDeactivation")
 		}
 		return err
 	}); err != nil {
@@ -278,7 +277,7 @@ func (q *accountController) V1Notifications(c fiber.Ctx) error {
 	request.StoreID, request.BranchID = currentStoreID(c), currentBranchID(c)
 	response, total, err := q.notificationService.FindNotifications(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotifications")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotifications")
 		return err
 	}
 	for _, notification := range response {
@@ -299,7 +298,7 @@ func (q *accountController) V1UnreadCount(c fiber.Ctx) error {
 	ctxt := "AccountController-V1UnreadCount"
 	count, err := q.notificationService.CountUnread(ctx, currentStoreID(c), currentBranchID(c))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountUnread")
+		helper.LogError(ctx, err, ctxt, "ErrCountUnread")
 		return err
 	}
 	return helper.OK(c, models.CountResponse{Count: count})
@@ -317,7 +316,7 @@ func (q *accountController) V1ReadAll(c fiber.Ctx) error {
 	ctxt := "AccountController-V1ReadAll"
 	updated, err := q.notificationService.MarkAllRead(ctx, currentStoreID(c), currentBranchID(c), time.Now())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarkAllRead")
+		helper.LogError(ctx, err, ctxt, "ErrMarkAllRead")
 		return err
 	}
 	return helper.OK(c, models.UpdatedResponse{Updated: updated})
@@ -337,12 +336,12 @@ func (q *accountController) V1Notification(c fiber.Ctx) error {
 	ctxt := "AccountController-V1Notification"
 	notificationID, err := sanitizers.ParamID(c, "id", "Notification")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.notificationService.FindNotification(ctx, currentStoreID(c), notificationID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindNotification")
+		helper.LogError(ctx, err, ctxt, "ErrFindNotification")
 		return notificationError(err)
 	}
 	return helper.OK(c, response.Localize(helper.Lang(c)))
@@ -362,12 +361,12 @@ func (q *accountController) V1Read(c fiber.Ctx) error {
 	ctxt := "AccountController-V1Read"
 	notificationID, err := sanitizers.ParamID(c, "id", "Notification")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.notificationService.MarkRead(ctx, currentStoreID(c), notificationID, time.Now())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarkRead")
+		helper.LogError(ctx, err, ctxt, "ErrMarkRead")
 		return notificationError(err)
 	}
 	return helper.OK(c, response.Localize(helper.Lang(c)))

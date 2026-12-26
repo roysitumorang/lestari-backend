@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -72,7 +71,7 @@ func (q *purchaseController) V1Index(c fiber.Ctx) error {
 	request.BranchID = currentBranchID(c)
 	response, total, err := q.purchaseService.FindPurchases(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchases")
+		helper.LogError(ctx, err, ctxt, "ErrFindPurchases")
 		return err
 	}
 	return helper.List(c, response, page(request.Limit, request.Page, total))
@@ -114,7 +113,7 @@ func (q *purchaseController) V1Export(c fiber.Ctx) error {
 	request.BranchID, request.Limit, request.Page = currentBranchID(c), exportLimit, 1
 	response, _, err := q.purchaseService.FindPurchases(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchases")
+		helper.LogError(ctx, err, ctxt, "ErrFindPurchases")
 		return err
 	}
 	return writeExport(c, ctxt, "purchases", "Purchases", purchaseExportColumns, response)
@@ -125,13 +124,13 @@ func (q *purchaseController) write(c fiber.Ctx, ctxt string, create bool) (respo
 	ctx := c.Context()
 	request, err := sanitizers.ValidatePurchase(c, create)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidatePurchase")
+		helper.LogError(ctx, err, ctxt, "ErrValidatePurchase")
 		return nil, err
 	}
 	request.BranchID, request.Actor, request.At = currentBranchID(c), currentActor(c), time.Now()
 	if !create {
 		if request.ID, err = sanitizers.ParamID(c, "id", "Purchase"); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+			helper.LogError(ctx, err, ctxt, "ErrParamID")
 			return nil, err
 		}
 	}
@@ -142,7 +141,7 @@ func (q *purchaseController) write(c fiber.Ctx, ctxt string, create bool) (respo
 			response, err = q.purchaseService.UpdatePurchase(ctx, tx, request)
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrWritePurchase")
+			helper.LogError(ctx, err, ctxt, "ErrWritePurchase")
 		}
 		return purchaseError(err)
 	})
@@ -181,12 +180,12 @@ func (q *purchaseController) V1Show(c fiber.Ctx) error {
 	ctxt := "PurchaseController-V1Show"
 	purchaseID, err := sanitizers.ParamID(c, "id", "Purchase")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.purchaseService.FindPurchase(ctx, nil, currentBranchID(c), purchaseID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchase")
+		helper.LogError(ctx, err, ctxt, "ErrFindPurchase")
 		return purchaseError(err)
 	}
 	return helper.OK(c, response)
@@ -227,7 +226,7 @@ func (q *purchaseController) V1Delete(c fiber.Ctx) error {
 	ctxt := "PurchaseController-V1Delete"
 	purchaseID, err := sanitizers.ParamID(c, "id", "Purchase")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
@@ -238,7 +237,7 @@ func (q *purchaseController) V1Delete(c fiber.Ctx) error {
 			At:       time.Now(),
 		})
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeletePurchase")
+			helper.LogError(ctx, err, ctxt, "ErrDeletePurchase")
 		}
 		return purchaseError(err)
 	}); err != nil {

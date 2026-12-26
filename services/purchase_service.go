@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"math"
 	"uuid"
 
@@ -42,32 +41,21 @@ func NewPurchaseService(
 }
 
 func (q *purchaseService) FindPurchases(ctx context.Context, request *models.PurchaseFilter) ([]*models.Purchase, int64, error) {
-	ctxt := "PurchaseService-FindPurchases"
 	response, total, err := q.purchaseRepository.FindPurchases(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchases")
-	}
 	return response, total, err
 }
 
 func (q *purchaseService) FindPurchase(ctx context.Context, tx pgx.Tx, branchID, purchaseID uuid.UUID) (*models.Purchase, error) {
-	ctxt := "PurchaseService-FindPurchase"
 	response, err := q.purchaseRepository.FindPurchase(ctx, tx, branchID, purchaseID)
-	if err != nil && !errors.Is(err, models.ErrPurchaseNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchase")
-	}
 	return response, err
 }
 
 func (q *purchaseService) CreatePurchase(ctx context.Context, tx pgx.Tx, request *models.PurchaseWrite) (*models.Purchase, error) {
-	ctxt := "PurchaseService-CreatePurchase"
 	receiptNumber, err := q.purchaseRepository.NextReceiptNumber(ctx, tx, request.BranchID, request.At)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNextReceiptNumber")
 		return nil, err
 	}
 	if request.ID, err = q.purchaseRepository.CreatePurchase(ctx, tx, request, receiptNumber); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePurchase")
 		return nil, err
 	}
 	if err = q.addItems(ctx, tx, request, receiptNumber); err != nil {
@@ -77,16 +65,11 @@ func (q *purchaseService) CreatePurchase(ctx context.Context, tx pgx.Tx, request
 }
 
 func (q *purchaseService) UpdatePurchase(ctx context.Context, tx pgx.Tx, request *models.PurchaseWrite) (*models.Purchase, error) {
-	ctxt := "PurchaseService-UpdatePurchase"
 	current, err := q.purchaseRepository.FindPurchase(ctx, tx, request.BranchID, request.ID)
 	if err != nil {
-		if !errors.Is(err, models.ErrPurchaseNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchase")
-		}
 		return nil, err
 	}
 	if err = q.purchaseRepository.UpdatePurchase(ctx, tx, current, request); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePurchase")
 		return nil, err
 	}
 	if request.HasItems {
@@ -104,36 +87,28 @@ func (q *purchaseService) DeletePurchase(ctx context.Context, tx pgx.Tx, request
 	ctxt := "PurchaseService-DeletePurchase"
 	current, err := q.purchaseRepository.FindPurchase(ctx, tx, request.BranchID, request.ID)
 	if err != nil {
-		if !errors.Is(err, models.ErrPurchaseNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchase")
-		}
 		return err
 	}
 	if err = q.reverseItems(ctx, tx, request, current.ReceiptNumber, "Purchase deleted"); err != nil {
 		return err
 	}
 	if err = q.purchaseRepository.DeletePurchase(ctx, tx, request.ID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeletePurchase")
+		helper.LogError(ctx, err, ctxt, "ErrDeletePurchase")
 	}
 	return err
 }
 
 // finish refreshes the totals, then reads the purchase back.
 func (q *purchaseService) finish(ctx context.Context, tx pgx.Tx, request *models.PurchaseWrite) (*models.Purchase, error) {
-	ctxt := "PurchaseService-finish"
 	if err := q.recalculate(ctx, tx, request); err != nil {
 		return nil, err
 	}
 	response, err := q.purchaseRepository.FindPurchase(ctx, tx, request.BranchID, request.ID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchase")
-	}
 	return response, err
 }
 
 // addItems stores the lines of a purchase and receives their stock.
 func (q *purchaseService) addItems(ctx context.Context, tx pgx.Tx, request *models.PurchaseWrite, receiptNumber string) error {
-	ctxt := "PurchaseService-addItems"
 	v := &helper.Validation{}
 	added := 0
 	for i, item := range request.Items {
@@ -150,7 +125,6 @@ func (q *purchaseService) addItems(ctx context.Context, tx pgx.Tx, request *mode
 			continue
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProductName")
 			return err
 		}
 		line := &models.PurchaseItem{
@@ -163,7 +137,6 @@ func (q *purchaseService) addItems(ctx context.Context, tx pgx.Tx, request *mode
 			Subtotal:       round2(item.Quantity*item.UnitCost - item.DiscountAmount),
 		}
 		if err = q.purchaseRepository.CreatePurchaseItem(ctx, tx, request.ID, line); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreatePurchaseItem")
 			return err
 		}
 		unitCost := round2(line.Subtotal / item.Quantity)
@@ -177,11 +150,9 @@ func (q *purchaseService) addItems(ctx context.Context, tx pgx.Tx, request *mode
 			Actor:     request.Actor,
 			At:        request.At,
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
 			return err
 		}
 		if err = q.stockRepository.AverageUnitCost(ctx, tx, request.BranchID, item.ProductID, item.Quantity, unitCost, request.At); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrAverageUnitCost")
 			return err
 		}
 		added++
@@ -197,7 +168,6 @@ func (q *purchaseService) reverseItems(ctx context.Context, tx pgx.Tx, request *
 	ctxt := "PurchaseService-reverseItems"
 	items, err := q.purchaseRepository.FindPurchasedQuantities(ctx, tx, request.ID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchasedQuantities")
 		return err
 	}
 	for _, item := range items {
@@ -211,12 +181,11 @@ func (q *purchaseService) reverseItems(ctx context.Context, tx pgx.Tx, request *
 			Note:      note,
 			At:        request.At,
 		}); err != nil && !errors.Is(err, models.ErrProductNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
 			return err
 		}
 	}
 	if err = q.purchaseRepository.DeletePurchaseItems(ctx, tx, request.ID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeletePurchaseItems")
+		helper.LogError(ctx, err, ctxt, "ErrDeletePurchaseItems")
 	}
 	return err
 }
@@ -226,12 +195,11 @@ func (q *purchaseService) recalculate(ctx context.Context, tx pgx.Tx, request *m
 	ctxt := "PurchaseService-recalculate"
 	totals, err := q.purchaseRepository.FindPurchaseTotals(ctx, tx, request.ID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPurchaseTotals")
 		return err
 	}
 	total := round2(math.Max(totals.Subtotal-totals.DiscountTotal, 0) + totals.TaxTotal + totals.FeeTotal)
 	if err = q.purchaseRepository.UpdatePurchaseTotals(ctx, tx, request.ID, totals.Subtotal, total, request.At); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePurchaseTotals")
+		helper.LogError(ctx, err, ctxt, "ErrUpdatePurchaseTotals")
 	}
 	return err
 }

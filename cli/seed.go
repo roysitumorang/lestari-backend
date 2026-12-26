@@ -12,7 +12,7 @@ import (
 	"github.com/roysitumorang/lestari-backend/seeds"
 )
 
-func seedCommand(logger *slog.Logger) *cli.Command {
+func seedCommand() *cli.Command {
 	ctxt := "Cli-SeedCommand"
 	return &cli.Command{
 		Name:  "seed",
@@ -29,7 +29,8 @@ func seedCommand(logger *slog.Logger) *cli.Command {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMigrate")
 				return err
 			}
-			info, err := seeds.Demo(ctx, service.NewApp(logger), service.SeedDeps())
+			// without the request log: one line per record would bury the result
+			info, err := seeds.Demo(ctx, service.NewApp(slog.New(slog.DiscardHandler)), service.SeedDeps())
 			if err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrDemo")
 				return err

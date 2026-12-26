@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -53,7 +52,7 @@ func branchError(err error) error {
 func oneBranch(c fiber.Ctx, ctxt string) (*models.BranchFilter, error) {
 	branchID, err := sanitizers.ParamID(c, "id", "Branch")
 	if err != nil {
-		helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(c.Context(), err, ctxt, "ErrParamID")
 		return nil, err
 	}
 	return models.NewBranchFilter().WithStoreIDs(currentStoreID(c)).WithBranchIDs(branchID), nil
@@ -77,7 +76,7 @@ func (q *branchController) V1Index(c fiber.Ctx) error {
 	request := sanitizers.FindBranches(c).WithStoreIDs(currentStoreID(c))
 	response, total, err := q.branchService.FindBranches(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranches")
+		helper.LogError(ctx, err, ctxt, "ErrFindBranches")
 		return err
 	}
 	return helper.List(c, response, page(request.Limit, request.Page, total))
@@ -101,7 +100,7 @@ func (q *branchController) V1Show(c fiber.Ctx) error {
 	}
 	response, err := q.branchService.FindBranch(ctx, nil, filter)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranch")
+		helper.LogError(ctx, err, ctxt, "ErrFindBranch")
 		return branchError(err)
 	}
 	return helper.OK(c, response)
@@ -123,7 +122,7 @@ func (q *branchController) V1Create(c fiber.Ctx) error {
 	ctxt := "BranchController-V1Create"
 	request, err := sanitizers.ValidateBranch(c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateBranch")
+		helper.LogError(ctx, err, ctxt, "ErrValidateBranch")
 		return err
 	}
 	now := time.Now()
@@ -131,7 +130,7 @@ func (q *branchController) V1Create(c fiber.Ctx) error {
 	var response *models.Branch
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		if response, err = q.branchService.CreateBranch(ctx, tx, branch); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateBranch")
+			helper.LogError(ctx, err, ctxt, "ErrCreateBranch")
 		}
 		return branchError(err)
 	}); err != nil {
@@ -162,19 +161,19 @@ func (q *branchController) V1Update(c fiber.Ctx) error {
 	}
 	request, err := sanitizers.ValidateBranch(c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateBranch")
+		helper.LogError(ctx, err, ctxt, "ErrValidateBranch")
 		return err
 	}
 	branch, err := q.branchService.FindBranch(ctx, nil, filter)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranch")
+		helper.LogError(ctx, err, ctxt, "ErrFindBranch")
 		return branchError(err)
 	}
 	var response *models.Branch
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		request.Apply(branch).UpdatedAt = time.Now()
 		if response, err = q.branchService.UpdateBranch(ctx, tx, branch); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateBranch")
+			helper.LogError(ctx, err, ctxt, "ErrUpdateBranch")
 		}
 		return branchError(err)
 	}); err != nil {
@@ -200,13 +199,13 @@ func (q *branchController) V1Delete(c fiber.Ctx) error {
 	ctxt := "BranchController-V1Delete"
 	branchID, err := sanitizers.ParamID(c, "id", "Branch")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
 		err := q.branchService.DeleteBranch(ctx, tx, currentStoreID(c), branchID, time.Now())
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteBranch")
+			helper.LogError(ctx, err, ctxt, "ErrDeleteBranch")
 		}
 		return branchError(err)
 	}); err != nil {

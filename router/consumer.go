@@ -171,7 +171,7 @@ func (q *Service) runKafkaJob(ctx context.Context, message models.TopicPayload) 
 	}
 	if err := q.Kafka.Client.PublishTo(ctx, models.KafkaDeadTopic, message); err != nil {
 		// its row is marked as failed, so nothing is lost
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublishTo")
+		helper.LogError(ctx, err, ctxt, "ErrPublishTo")
 	}
 }
 

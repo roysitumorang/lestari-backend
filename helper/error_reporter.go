@@ -210,8 +210,12 @@ func caller(skip int) (function, file string) {
 	return function, fmt.Sprintf("%s:%d", name, line)
 }
 
-// CaptureRequest logs and reports an error that ended a request with status 500, whatever it is.
+// CaptureRequest logs and reports an error that ended a request with status 500, whatever it is, unless Capture did
+// both where it happened.
 func CaptureRequest(ctx context.Context, err error, request, ctxt string) {
+	if isLogged(err) && !isExpected(err) {
+		return
+	}
 	fields := append(withCaller(logContext(ctxt, "ErrRequest")), slog.String("request", request))
 	NewLogger().Log(ctx, slog.LevelError, err.Error(), fields...)
 	if reporter := currentErrorReporter(); reporter != nil && !errors.Is(err, context.Canceled) {

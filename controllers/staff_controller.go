@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"slices"
 	"time"
 	"uuid"
@@ -62,7 +61,7 @@ func staffError(err error) error {
 func oneStaff(c fiber.Ctx, ctxt string) (uuid.UUID, *models.StaffFilter, error) {
 	staffID, err := sanitizers.ParamID(c, "id", "Staff member")
 	if err != nil {
-		helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(c.Context(), err, ctxt, "ErrParamID")
 		return staffID, nil, err
 	}
 	return staffID, models.NewStaffFilter().WithStoreIDs(currentStoreID(c)).WithStaffIDs(staffID), nil
@@ -90,7 +89,7 @@ func (q *staffController) V1Index(c fiber.Ctx) error {
 	request := sanitizers.FindStaffs(c).WithStoreIDs(currentStoreID(c))
 	response, total, err := q.staffService.FindStaffs(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStaffs")
+		helper.LogError(ctx, err, ctxt, "ErrFindStaffs")
 		return err
 	}
 	return helper.List(c, response, page(request.Limit, request.Page, total))
@@ -114,7 +113,7 @@ func (q *staffController) V1Show(c fiber.Ctx) error {
 	}
 	response, err := q.staffService.FindStaff(ctx, nil, filter)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStaff")
+		helper.LogError(ctx, err, ctxt, "ErrFindStaff")
 		return staffError(err)
 	}
 	return helper.OK(c, response)
@@ -136,7 +135,7 @@ func (q *staffController) V1Create(c fiber.Ctx) error {
 	ctxt := "StaffController-V1Create"
 	request, err := sanitizers.ValidateStaff(c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateStaff")
+		helper.LogError(ctx, err, ctxt, "ErrValidateStaff")
 		return err
 	}
 	now := time.Now()
@@ -147,7 +146,7 @@ func (q *staffController) V1Create(c fiber.Ctx) error {
 	var response *models.Staff
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		if response, err = q.staffService.CreateStaff(ctx, tx, staff); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateStaff")
+			helper.LogError(ctx, err, ctxt, "ErrCreateStaff")
 		}
 		return staffError(err)
 	}); err != nil {
@@ -178,19 +177,19 @@ func (q *staffController) V1Update(c fiber.Ctx) error {
 	}
 	request, err := sanitizers.ValidateStaff(c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateStaff")
+		helper.LogError(ctx, err, ctxt, "ErrValidateStaff")
 		return err
 	}
 	staff, err := q.staffService.FindStaff(ctx, nil, filter)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStaff")
+		helper.LogError(ctx, err, ctxt, "ErrFindStaff")
 		return staffError(err)
 	}
 	var response *models.Staff
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
 		request.Apply(staff).UpdatedAt = time.Now()
 		if response, err = q.staffService.UpdateStaff(ctx, tx, staff); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateStaff")
+			helper.LogError(ctx, err, ctxt, "ErrUpdateStaff")
 		}
 		return staffError(err)
 	}); err != nil {
@@ -204,13 +203,13 @@ func (q *staffController) deleteStaffs(c fiber.Ctx, ctxt string, staffIDs []uuid
 	ctx := c.Context()
 	if slices.Contains(staffIDs, currentUserID(c)) {
 		err := helper.Conflict("You cannot delete your own account.")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrOwnAccount")
+		helper.LogError(ctx, err, ctxt, "ErrOwnAccount")
 		return err
 	}
 	return inTx(c, ctxt, func(tx pgx.Tx) error {
 		err := q.staffService.DeleteStaffs(ctx, tx, currentStoreID(c), staffIDs, time.Now())
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteStaffs")
+			helper.LogError(ctx, err, ctxt, "ErrDeleteStaffs")
 		}
 		return staffError(err)
 	})
@@ -257,7 +256,7 @@ func (q *staffController) V1BulkDelete(c fiber.Ctx) error {
 	ctxt := "StaffController-V1BulkDelete"
 	staffIDs, err := sanitizers.BulkDeleteIDs(c)
 	if err != nil {
-		helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrBulkDeleteIDs")
+		helper.LogError(c.Context(), err, ctxt, "ErrBulkDeleteIDs")
 		return err
 	}
 	if err = q.deleteStaffs(c, ctxt, staffIDs); err != nil {
@@ -285,7 +284,7 @@ func (q *staffController) V1ResendInvitation(c fiber.Ctx) error {
 		return err
 	}
 	if err = q.staffService.ResendInvitation(ctx, currentStoreID(c), staffID, helper.Lang(c), time.Now()); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrResendInvitation")
+		helper.LogError(ctx, err, ctxt, "ErrResendInvitation")
 		return staffError(err)
 	}
 	return helper.OK(c, models.SentResponse{Sent: true})

@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -76,7 +75,7 @@ func (q *discountController) V1Index(c fiber.Ctx) error {
 		WithStoreIDs(currentStoreID(c))
 	response, total, err := q.discountService.FindDiscounts(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDiscounts")
+		helper.LogError(ctx, err, ctxt, "ErrFindDiscounts")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -96,7 +95,7 @@ func (q *discountController) V1Show(c fiber.Ctx) error {
 	ctxt := "DiscountController-V1Show"
 	discountID, err := sanitizers.ParamID(c, "id", "Discount")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.discountService.FindDiscount(
@@ -107,7 +106,7 @@ func (q *discountController) V1Show(c fiber.Ctx) error {
 			WithDiscountIDs(discountID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDiscount")
+		helper.LogError(ctx, err, ctxt, "ErrFindDiscount")
 		return discountError(err)
 	}
 	return helper.OK(c, response)
@@ -128,7 +127,7 @@ func (q *discountController) V1Create(c fiber.Ctx) error {
 	ctxt := "DiscountController-V1Create"
 	request, err := sanitizers.ValidateDiscount(c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateDiscount")
+		helper.LogError(ctx, err, ctxt, "ErrValidateDiscount")
 		return err
 	}
 	now := time.Now()
@@ -139,17 +138,17 @@ func (q *discountController) V1Create(c fiber.Ctx) error {
 	})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.discountService.CreateDiscount(ctx, tx, discount)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateDiscount")
+		helper.LogError(ctx, err, ctxt, "ErrCreateDiscount")
 		return discountError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response)
@@ -173,12 +172,12 @@ func (q *discountController) V1Update(c fiber.Ctx) error {
 	ctxt := "DiscountController-V1Update"
 	discountID, err := sanitizers.ParamID(c, "id", "Discount")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidateDiscount(c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateDiscount")
+		helper.LogError(ctx, err, ctxt, "ErrValidateDiscount")
 		return err
 	}
 	discount, err := q.discountService.FindDiscount(
@@ -189,23 +188,23 @@ func (q *discountController) V1Update(c fiber.Ctx) error {
 			WithDiscountIDs(discountID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDiscount")
+		helper.LogError(ctx, err, ctxt, "ErrFindDiscount")
 		return discountError(err)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	request.Apply(discount).UpdatedAt = time.Now()
 	response, err := q.discountService.UpdateDiscount(ctx, tx, discount)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateDiscount")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateDiscount")
 		return discountError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -227,12 +226,12 @@ func (q *discountController) V1Delete(c fiber.Ctx) error {
 	ctxt := "DiscountController-V1Delete"
 	discountID, err := sanitizers.ParamID(c, "id", "Discount")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -243,11 +242,11 @@ func (q *discountController) V1Delete(c fiber.Ctx) error {
 			WithStoreIDs(currentStoreID(c)).
 			WithDiscountIDs(discountID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteDiscounts")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteDiscounts")
 		return discountError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.NoContent(c)
@@ -270,12 +269,12 @@ func (q *discountController) V1BulkDelete(c fiber.Ctx) error {
 	ctxt := "DiscountController-V1BulkDelete"
 	discountIDs, err := sanitizers.BulkDeleteIDs(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBulkDeleteIDs")
+		helper.LogError(ctx, err, ctxt, "ErrBulkDeleteIDs")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -286,11 +285,11 @@ func (q *discountController) V1BulkDelete(c fiber.Ctx) error {
 			WithStoreIDs(currentStoreID(c)).
 			WithDiscountIDs(discountIDs...),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteDiscounts")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteDiscounts")
 		return discountError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, models.DeletedResponse{Deleted: len(discountIDs)})

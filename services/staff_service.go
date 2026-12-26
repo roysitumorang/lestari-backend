@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"strings"
 	"time"
 	"uuid"
@@ -51,26 +50,17 @@ func NewStaffService(
 }
 
 func (q *staffService) FindStaffs(ctx context.Context, request *models.StaffFilter) ([]*models.Staff, int64, error) {
-	ctxt := "StaffService-FindStaffs"
 	response, total, err := q.staffRepository.FindStaffs(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStaffs")
-	}
 	return response, total, err
 }
 
 func (q *staffService) FindStaff(ctx context.Context, tx pgx.Tx, request *models.StaffFilter) (*models.Staff, error) {
-	ctxt := "StaffService-FindStaff"
 	response, err := q.staffRepository.FindStaff(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrStaffNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStaff")
-	}
 	return response, err
 }
 
 // validate checks the rules of a staff member and hashes the password that was sent.
 func (q *staffService) validate(ctx context.Context, tx pgx.Tx, request *models.Staff) (passwordHash string, err error) {
-	ctxt := "StaffService-validate"
 	v := &helper.Validation{}
 	if !strings.Contains(request.Email, "@") {
 		v.Add("email", "Enter a valid email.")
@@ -78,7 +68,6 @@ func (q *staffService) validate(ctx context.Context, tx pgx.Tx, request *models.
 	if request.BranchID != nil {
 		exists, err := repositories.ReferenceExists(ctx, tx, "branches", "store_id", *request.BranchID, request.StoreID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReferenceExists")
 			return "", err
 		}
 		if !exists {
@@ -90,7 +79,6 @@ func (q *staffService) validate(ctx context.Context, tx pgx.Tx, request *models.
 	}
 	if request.Password != "" {
 		if passwordHash, err = middlewares.HashPassword(request.Password); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHashPassword")
 			return "", err
 		}
 	}
@@ -113,7 +101,7 @@ func (q *staffService) CreateStaff(ctx context.Context, tx pgx.Tx, request *mode
 	}
 	response, err := q.staffRepository.CreateStaff(ctx, tx, request, passwordHash)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateStaff")
+		helper.LogError(ctx, err, ctxt, "ErrCreateStaff")
 	}
 	return response, staffError(err)
 }
@@ -127,7 +115,7 @@ func (q *staffService) UpdateStaff(ctx context.Context, tx pgx.Tx, request *mode
 	response, err := q.staffRepository.UpdateStaff(ctx, tx, request, passwordHash)
 	if err != nil {
 		if !errors.Is(err, models.ErrStaffNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateStaff")
+			helper.LogError(ctx, err, ctxt, "ErrUpdateStaff")
 		}
 		return nil, staffError(err)
 	}
@@ -135,10 +123,8 @@ func (q *staffService) UpdateStaff(ctx context.Context, tx pgx.Tx, request *mode
 }
 
 func (q *staffService) DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, at time.Time) error {
-	ctxt := "StaffService-DeleteStaffs"
 	deleted, err := q.staffRepository.DeleteStaffs(ctx, tx, storeID, staffIDs, at)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteStaffs")
 		return err
 	}
 	if deleted != int64(len(staffIDs)) {
@@ -158,11 +144,10 @@ func (q *staffService) ResendInvitation(ctx context.Context, storeID, staffID uu
 	}
 	payload, err := json.Marshal(invitation{StaffID: staffID, Lang: lang})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
 		return err
 	}
 	if _, err = q.jobService.StartJob(ctx, &models.Job{StoreID: storeID, Kind: models.JobKindSendInvitation, Payload: payload, CreatedAt: at}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStartJob")
+		helper.LogError(ctx, err, ctxt, "ErrStartJob")
 	}
 	return err
 }

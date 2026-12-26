@@ -5,7 +5,6 @@ package controllers
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"sort"
 	"strings"
 	"time"
@@ -30,7 +29,7 @@ func currentBranchID(c fiber.Ctx) uuid.UUID {
 // rollback is deferred right after BeginTx; after a commit it is a no-op.
 func rollback(ctx context.Context, tx pgx.Tx, ctxt string) {
 	if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRollback")
+		helper.LogError(ctx, err, ctxt, "ErrRollback")
 	}
 }
 
@@ -101,7 +100,7 @@ func inTx(c fiber.Ctx, ctxt string, fn func(tx pgx.Tx) error) error {
 	ctx := c.Context()
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -109,7 +108,7 @@ func inTx(c fiber.Ctx, ctxt string, fn func(tx pgx.Tx) error) error {
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 	}
 	return err
 }

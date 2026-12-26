@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -53,12 +52,12 @@ func (q *syncController) V1Download(c fiber.Ctx) error {
 	ctxt := "SyncController-V1Download"
 	since, err := sanitizers.SyncSince(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSyncSince")
+		helper.LogError(ctx, err, ctxt, "ErrSyncSince")
 		return err
 	}
 	response, err := q.syncService.Download(ctx, currentStoreID(c), currentBranchID(c), since, time.Now())
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDownload")
+		helper.LogError(ctx, err, ctxt, "ErrDownload")
 		return err
 	}
 	return helper.OK(c, response)
@@ -80,7 +79,7 @@ func (q *syncController) V1Upload(c fiber.Ctx) error {
 	ctxt := "SyncController-V1Upload"
 	request, err := sanitizers.ValidateSyncUpload(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSyncUpload")
+		helper.LogError(ctx, err, ctxt, "ErrValidateSyncUpload")
 		return err
 	}
 	sender := &models.SyncContext{StoreID: currentStoreID(c), BranchID: currentBranchID(c), Actor: currentActor(c), At: time.Now()}
@@ -92,7 +91,7 @@ func (q *syncController) V1Upload(c fiber.Ctx) error {
 			return err
 		})
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSave")
+			helper.LogError(ctx, err, ctxt, "ErrSave")
 			result.Status, result.Message = models.SyncStatusFailed, syncMessage(c, err)
 			response.Failed++
 		}

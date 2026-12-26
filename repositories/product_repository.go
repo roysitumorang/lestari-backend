@@ -197,7 +197,7 @@ func (q *productRepository) FindProducts(
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	response := []*models.Product{}
 	if total == 0 {
@@ -221,20 +221,20 @@ func (q *productRepository) FindProducts(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		product, err := scanProduct(rows)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, err
+			return nil, 0, helper.Unexpected(err)
 		}
 		response = append(response, product)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	return response, total, nil
 }
@@ -264,7 +264,7 @@ func (q *productRepository) FindProduct(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -402,7 +402,7 @@ func (q *productRepository) UpdateProduct(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var shared, branch changes
 	shared.set(!equalPtr(current.ImageURL, request.ImageURL), "image_url", request.ImageURL)
@@ -463,7 +463,7 @@ func (q *productRepository) DeleteProducts(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }
@@ -530,7 +530,7 @@ func (q *productRepository) NextSKU(
 	var next int64
 	if err := row.Scan(&next); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return "", err
+		return "", helper.Unexpected(err)
 	}
 	return helper.Sprintf("P%06d", next), nil
 }
@@ -560,7 +560,7 @@ func (q *productRepository) SKUExists(
 	var exists bool
 	if err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&exists); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return false, err
+		return false, helper.Unexpected(err)
 	}
 	return exists, nil
 }

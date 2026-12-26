@@ -59,41 +59,32 @@ func NewSyncService(
 }
 
 func (q *syncService) Download(ctx context.Context, storeID, branchID uuid.UUID, since, at time.Time) (response *models.SyncDownload, err error) {
-	ctxt := "SyncService-Download"
 	response = &models.SyncDownload{SyncedAt: at, IsFull: since.IsZero(), DeletedProductIDs: []uuid.UUID{}, Settings: &models.SyncSettings{}}
 	if !since.IsZero() {
 		since = since.Add(-models.SyncOverlap)
 		if response.DeletedProductIDs, err = q.syncRepository.FindDeletedProductIDs(ctx, storeID, since); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDeletedProductIDs")
 			return nil, err
 		}
 	}
 	if response.Products, err = q.syncRepository.FindProducts(ctx, branchID, since); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
 		return nil, err
 	}
 	if response.Categories, err = q.syncRepository.FindCategories(ctx, storeID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCategories")
 		return nil, err
 	}
 	if response.Taxes, err = q.syncRepository.FindTaxes(ctx, storeID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTaxes")
 		return nil, err
 	}
 	if response.Discounts, err = q.syncRepository.FindDiscounts(ctx, storeID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDiscounts")
 		return nil, err
 	}
 	if response.Fees, err = q.syncRepository.FindFees(ctx, branchID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindFees")
 		return nil, err
 	}
 	if response.PaymentMethods, err = q.syncRepository.FindPaymentMethods(ctx, branchID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindPaymentMethods")
 		return nil, err
 	}
 	if response.CashDrawers, err = q.syncRepository.FindCashDrawers(ctx, branchID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCashDrawers")
 		return nil, err
 	}
 	for key, into := range map[string]any{
@@ -104,7 +95,6 @@ func (q *syncService) Download(ctx context.Context, storeID, branchID uuid.UUID,
 		models.SettingRounding:      &response.Settings.Rounding,
 	} {
 		if err = q.settingService.FindSetting(ctx, nil, branchID, key, into); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 			return nil, err
 		}
 	}
@@ -118,11 +108,10 @@ func (q *syncService) begin(ctx context.Context, tx pgx.Tx, sender *models.SyncC
 		return false, helper.Invalid("id", "Required")
 	}
 	if err = q.syncRepository.LockRecord(ctx, tx, id); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockRecord")
 		return false, err
 	}
 	if exists, err = q.syncRepository.RecordExists(ctx, tx, kind, sender.BranchID, id); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordExists")
+		helper.LogError(ctx, err, ctxt, "ErrRecordExists")
 	}
 	return exists, err
 }
@@ -147,7 +136,6 @@ func (q *syncService) SaveShift(ctx context.Context, tx pgx.Tx, sender *models.S
 	if exists {
 		open, err := q.syncRepository.LockOpenShift(ctx, tx, sender.BranchID, request.ID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockOpenShift")
 			return "", err
 		}
 		if !open {
@@ -171,7 +159,6 @@ func (q *syncService) SaveShift(ctx context.Context, tx pgx.Tx, sender *models.S
 	}
 	if request.ClosedAt != nil {
 		if err = q.syncRepository.CloseShift(ctx, tx, request); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCloseShift")
 			return "", err
 		}
 	}
@@ -221,10 +208,8 @@ func syncError(ctx context.Context, ctxt, scope string, err error) error {
 
 // knowShift makes sure the shift of a sale or a refund has arrived.
 func (q *syncService) knowShift(ctx context.Context, tx pgx.Tx, sender *models.SyncContext, shiftID uuid.UUID) error {
-	ctxt := "SyncService-knowShift"
 	known, err := q.syncRepository.RecordExists(ctx, tx, models.SyncKindShift, sender.BranchID, shiftID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordExists")
 		return err
 	}
 	if !known {
@@ -292,7 +277,6 @@ func checkSale(request *models.SyncSale, now time.Time) (subtotal, feeTotal floa
 }
 
 func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.SyncContext, request *models.SyncSale) (string, error) {
-	ctxt := "SyncService-SaveSale"
 	exists, err := q.begin(ctx, tx, sender, models.SyncKindSale, request.ID)
 	if err != nil {
 		return "", err
@@ -315,7 +299,6 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 		if _, err = q.saleRepository.FindSaleTax(ctx, tx, sender.BranchID, *request.TaxID); errors.Is(err, models.ErrTaxNotFound) {
 			record.TaxID = nil
 		} else if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSaleTax")
 			return "", err
 		}
 	}
@@ -331,12 +314,10 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 			if errors.Is(err, models.ErrProductNotFound) {
 				return "", helper.Invalid("items", "Product {id} not found.", "id", item.ProductID.String())
 			}
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockSoldProduct")
 			return "", err
 		}
 		cost, err := unitCostOf(ctx, tx, q.saleRepository, sender.BranchID, product, item.Quantity, item.VariantName)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnitCostOf")
 			return "", err
 		}
 		name := item.ProductName
@@ -380,20 +361,17 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 	record.Profit = new(round2(net - record.CostTotal))
 	record.Label, record.Note = optional(request.Label), optional(request.Note)
 	if record.MDRRate, record.MDRAmount, err = mdrOf(ctx, tx, q.saleRepository, sender.BranchID, request.PaymentMethod, request.GrandTotal); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMDROf")
 		return "", err
 	}
 	if err = q.saleRepository.CreateSale(ctx, tx, record); err != nil {
 		if errors.Is(err, models.ErrSaleConflict) {
 			return "", helper.Conflict("A sale with this receipt number already exists.")
 		}
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateSale")
 		return "", err
 	}
 	for i, item := range items {
 		item.SaleID = record.ID
 		if err = q.saleRepository.CreateSaleItem(ctx, tx, item); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateSaleItem")
 			return "", err
 		}
 		if err = moveProductStock(ctx, tx, q.stockRepository, products[i], &models.StockChange{
@@ -405,13 +383,11 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 			At:         request.CreatedAt,
 			ReceivedAt: sender.At,
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMoveProductStock")
 			return "", err
 		}
 	}
 	for _, fee := range request.Fees {
 		if err = q.saleRepository.CreateSaleFee(ctx, tx, record.ID, fee); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateSaleFee")
 			return "", err
 		}
 	}
@@ -419,7 +395,6 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 		if err = q.notificationRepository.CreateNotification(ctx, tx, models.NewNotification(sender.StoreID, &sender.BranchID, i18n.Tr("Stock below zero"),
 			i18n.Tr("Sale {number} was made offline and sold more than the stock of: {products}. Count these products.", "number", record.ReceiptNumber, "products", strings.Join(short, ", ")),
 			"stock", sender.At)); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
 			return "", err
 		}
 	}

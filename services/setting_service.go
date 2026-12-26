@@ -2,14 +2,12 @@ package services
 
 import (
 	"context"
-	"log/slog"
 	"maps"
 	"uuid"
 
 	"github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/roysitumorang/lestari-backend/helper"
 	"github.com/roysitumorang/lestari-backend/models"
 	"github.com/roysitumorang/lestari-backend/repositories"
 )
@@ -56,10 +54,8 @@ func marshalSetting(setting any, overlays ...map[string]any) (json.RawMessage, e
 }
 
 func (q *settingService) FindSetting(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, key string, into any) error {
-	ctxt := "SettingService-FindSetting"
 	stored, err := q.settingRepository.FindSetting(ctx, tx, branchID, key)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return err
 	}
 	defaults := models.NewSetting(key)
@@ -74,43 +70,34 @@ func (q *settingService) FindSetting(ctx context.Context, tx pgx.Tx, branchID uu
 	if err == nil && stored != nil {
 		err = json.Unmarshal(stored, into)
 	}
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
-	}
 	return err
 }
 
 func (q *settingService) UpdateSetting(ctx context.Context, tx pgx.Tx, request *models.SettingUpdate) (any, error) {
-	ctxt := "SettingService-UpdateSetting"
 	defaults := models.NewSetting(request.Key)
 	if defaults == nil {
 		return nil, models.ErrSettingUnknown
 	}
 	stored, err := q.settingRepository.FindSetting(ctx, tx, request.BranchID, request.Key)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 		return nil, err
 	}
 	saved := map[string]any{}
 	if stored != nil {
 		if err = json.Unmarshal(stored, &saved); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
 			return nil, err
 		}
 	}
 	current, err := marshalSetting(defaults, saved)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshalSetting")
 		return nil, err
 	}
 	value, err := marshalSetting(defaults, saved, request.Patch)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshalSetting")
 		return nil, err
 	}
 	response := models.NewSetting(request.Key)
 	if err = json.Unmarshal(value, response); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnmarshal")
 		return nil, err
 	}
 	// both documents are marshalled from maps, so equal settings are equal bytes
@@ -118,18 +105,15 @@ func (q *settingService) UpdateSetting(ctx context.Context, tx pgx.Tx, request *
 		return response, nil
 	}
 	if err = q.settingRepository.SaveSetting(ctx, tx, request.BranchID, request.Key, value, request.At); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveSetting")
 		return nil, err
 	}
 	if store, ok := response.(*models.StoreSetting); ok && store.Name != "" {
 		// the store profile names the branch and, at the head office, the store
 		if err = q.settingRepository.SyncBranchProfile(ctx, tx, request.BranchID, store.Name, deref(store.Phone), deref(store.Address), request.At); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSyncBranchProfile")
 			return nil, err
 		}
 		if request.BranchID == request.HeadOfficeID {
 			if err = q.settingRepository.SyncStoreName(ctx, tx, request.StoreID, store.Name, request.At); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSyncStoreName")
 				return nil, err
 			}
 		}

@@ -2,8 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -44,44 +42,29 @@ func NewBranchService(
 }
 
 func (q *branchService) FindBranches(ctx context.Context, request *models.BranchFilter) ([]*models.Branch, int64, error) {
-	ctxt := "BranchService-FindBranches"
 	response, total, err := q.branchRepository.FindBranches(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranches")
-	}
 	return response, total, err
 }
 
 func (q *branchService) FindBranch(ctx context.Context, tx pgx.Tx, request *models.BranchFilter) (*models.Branch, error) {
-	ctxt := "BranchService-FindBranch"
 	response, err := q.branchRepository.FindBranch(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrBranchNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranch")
-	}
 	return response, err
 }
 
 func (q *branchService) CreateBranch(ctx context.Context, tx pgx.Tx, request *models.Branch) (*models.Branch, error) {
-	ctxt := "BranchService-CreateBranch"
 	response, err := q.branchRepository.CreateBranch(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateBranch")
 		return nil, err
 	}
 	if err = q.storeRepository.SeedBranch(ctx, tx, response.ID, request.CreatedAt); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSeedBranch")
 		return nil, err
 	}
 	return response, nil
 }
 
 func (q *branchService) UpdateBranch(ctx context.Context, tx pgx.Tx, request *models.Branch) (*models.Branch, error) {
-	ctxt := "BranchService-UpdateBranch"
 	response, err := q.branchRepository.UpdateBranch(ctx, tx, request)
 	if err != nil {
-		if !errors.Is(err, models.ErrBranchNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateBranch")
-		}
 		return nil, err
 	}
 	return response, nil
@@ -97,16 +80,12 @@ func (q *branchService) DeleteBranch(ctx context.Context, tx pgx.Tx, storeID, br
 		return helper.Conflict("The head office cannot be deleted.")
 	}
 	if err = q.branchRepository.DeleteBranch(ctx, tx, branchID, at); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteBranch")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteBranch")
 	}
 	return err
 }
 
 func (q *branchService) CountBranches(ctx context.Context, storeID uuid.UUID, branchIDs []uuid.UUID) (int64, error) {
-	ctxt := "BranchService-CountBranches"
 	response, err := q.branchRepository.CountBranches(ctx, storeID, branchIDs)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCountBranches")
-	}
 	return response, err
 }

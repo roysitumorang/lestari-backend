@@ -2,13 +2,11 @@ package services
 
 import (
 	"context"
-	"log/slog"
 	"time"
 
 	"github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/roysitumorang/lestari-backend/helper"
 	"github.com/roysitumorang/lestari-backend/i18n"
 	"github.com/roysitumorang/lestari-backend/models"
 	"github.com/roysitumorang/lestari-backend/repositories"
@@ -40,16 +38,11 @@ func NewDataResetService(
 }
 
 func (q *dataResetService) ResetData(ctx context.Context, request *models.DataReset) (*models.JobResponse, error) {
-	ctxt := "DataResetService-ResetData"
 	payload, err := json.Marshal(request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
 		return nil, err
 	}
 	response, err := q.jobService.StartJob(ctx, &models.Job{StoreID: request.StoreID, Kind: models.JobKindResetData, Payload: payload, CreatedAt: request.At})
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStartJob")
-	}
 	return response, err
 }
 

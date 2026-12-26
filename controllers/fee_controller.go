@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -75,7 +74,7 @@ func (q *feeController) V1Index(c fiber.Ctx) error {
 		WithBranchIDs(currentBranchID(c))
 	response, total, err := q.feeService.FindFees(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindFees")
+		helper.LogError(ctx, err, ctxt, "ErrFindFees")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -95,7 +94,7 @@ func (q *feeController) V1Show(c fiber.Ctx) error {
 	ctxt := "FeeController-V1Show"
 	feeID, err := sanitizers.ParamID(c, "id", "Fee")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.feeService.FindFee(
@@ -106,7 +105,7 @@ func (q *feeController) V1Show(c fiber.Ctx) error {
 			WithFeeIDs(feeID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindFee")
+		helper.LogError(ctx, err, ctxt, "ErrFindFee")
 		return feeError(err)
 	}
 	return helper.OK(c, response)
@@ -127,7 +126,7 @@ func (q *feeController) V1Create(c fiber.Ctx) error {
 	ctxt := "FeeController-V1Create"
 	request, err := sanitizers.ValidateFee(c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateFee")
+		helper.LogError(ctx, err, ctxt, "ErrValidateFee")
 		return err
 	}
 	now := time.Now()
@@ -138,17 +137,17 @@ func (q *feeController) V1Create(c fiber.Ctx) error {
 	})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.feeService.CreateFee(ctx, tx, fee)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateFee")
+		helper.LogError(ctx, err, ctxt, "ErrCreateFee")
 		return feeError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response)
@@ -172,12 +171,12 @@ func (q *feeController) V1Update(c fiber.Ctx) error {
 	ctxt := "FeeController-V1Update"
 	feeID, err := sanitizers.ParamID(c, "id", "Fee")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidateFee(c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateFee")
+		helper.LogError(ctx, err, ctxt, "ErrValidateFee")
 		return err
 	}
 	fee, err := q.feeService.FindFee(
@@ -188,23 +187,23 @@ func (q *feeController) V1Update(c fiber.Ctx) error {
 			WithFeeIDs(feeID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindFee")
+		helper.LogError(ctx, err, ctxt, "ErrFindFee")
 		return feeError(err)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	request.Apply(fee).UpdatedAt = time.Now()
 	response, err := q.feeService.UpdateFee(ctx, tx, fee)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateFee")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateFee")
 		return feeError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -226,12 +225,12 @@ func (q *feeController) V1Delete(c fiber.Ctx) error {
 	ctxt := "FeeController-V1Delete"
 	feeID, err := sanitizers.ParamID(c, "id", "Fee")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -242,11 +241,11 @@ func (q *feeController) V1Delete(c fiber.Ctx) error {
 			WithBranchIDs(currentBranchID(c)).
 			WithFeeIDs(feeID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteFees")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteFees")
 		return feeError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.NoContent(c)

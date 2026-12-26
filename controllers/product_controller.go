@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -83,7 +82,7 @@ func (q *productController) V1Index(c fiber.Ctx) error {
 		WithBranchIDs(currentBranchID(c))
 	response, total, err := q.productService.FindProducts(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
+		helper.LogError(ctx, err, ctxt, "ErrFindProducts")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -103,7 +102,7 @@ func (q *productController) V1Show(c fiber.Ctx) error {
 	ctxt := "ProductController-V1Show"
 	productID, err := sanitizers.ParamID(c, "id", "Product")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.productService.FindProduct(
@@ -114,7 +113,7 @@ func (q *productController) V1Show(c fiber.Ctx) error {
 			WithProductIDs(productID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
+		helper.LogError(ctx, err, ctxt, "ErrFindProduct")
 		return productError(err)
 	}
 	return helper.OK(c, response)
@@ -135,7 +134,7 @@ func (q *productController) V1Create(c fiber.Ctx) error {
 	ctxt := "ProductController-V1Create"
 	request, err := sanitizers.ValidateProduct(c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateProduct")
+		helper.LogError(ctx, err, ctxt, "ErrValidateProduct")
 		return err
 	}
 	now := time.Now()
@@ -148,17 +147,17 @@ func (q *productController) V1Create(c fiber.Ctx) error {
 	})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.productService.CreateProduct(ctx, tx, product)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateProduct")
+		helper.LogError(ctx, err, ctxt, "ErrCreateProduct")
 		return productError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response)
@@ -182,12 +181,12 @@ func (q *productController) V1Update(c fiber.Ctx) error {
 	ctxt := "ProductController-V1Update"
 	productID, err := sanitizers.ParamID(c, "id", "Product")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidateProduct(c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateProduct")
+		helper.LogError(ctx, err, ctxt, "ErrValidateProduct")
 		return err
 	}
 	product, err := q.productService.FindProduct(
@@ -198,23 +197,23 @@ func (q *productController) V1Update(c fiber.Ctx) error {
 			WithProductIDs(productID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
+		helper.LogError(ctx, err, ctxt, "ErrFindProduct")
 		return productError(err)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	request.Apply(product).UpdatedAt = time.Now()
 	response, err := q.productService.UpdateProduct(ctx, tx, product)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateProduct")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateProduct")
 		return productError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -236,12 +235,12 @@ func (q *productController) V1Delete(c fiber.Ctx) error {
 	ctxt := "ProductController-V1Delete"
 	productID, err := sanitizers.ParamID(c, "id", "Product")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -253,11 +252,11 @@ func (q *productController) V1Delete(c fiber.Ctx) error {
 			WithProductIDs(productID),
 		time.Now(),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteProducts")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteProducts")
 		return productError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.NoContent(c)
@@ -280,12 +279,12 @@ func (q *productController) V1BulkDelete(c fiber.Ctx) error {
 	ctxt := "ProductController-V1BulkDelete"
 	productIDs, err := sanitizers.BulkDeleteIDs(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBulkDeleteIDs")
+		helper.LogError(ctx, err, ctxt, "ErrBulkDeleteIDs")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -297,11 +296,11 @@ func (q *productController) V1BulkDelete(c fiber.Ctx) error {
 			WithProductIDs(productIDs...),
 		time.Now(),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteProducts")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteProducts")
 		return productError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, models.DeletedResponse{Deleted: len(productIDs)})
@@ -364,12 +363,12 @@ func (q *productController) V1Export(c fiber.Ctx) error {
 		WithPage(1)
 	response, _, err := q.productService.FindProducts(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProducts")
+		helper.LogError(ctx, err, ctxt, "ErrFindProducts")
 		return err
 	}
 	rows, err := exportRows(response)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExportRows")
+		helper.LogError(ctx, err, ctxt, "ErrExportRows")
 		return err
 	}
 	return export.Write(c, "products", "Products", productExportColumns, rows)
@@ -416,7 +415,7 @@ func (q *productController) V1ImportTemplate(c fiber.Ctx) error {
 	example := map[string]any{"item_type": "product", "selling_price": float64(0), "purchase_price": float64(0), "price_type": "single", "discount_type": "percent", "discount_value": float64(0), "track_stock": "true", "stock": float64(0), "minimum_stock": float64(0), "weight_grams": float64(0), "track_imei": "true"}
 	response, err := export.XLSX(helper.Lang(c), "Products", columns, []map[string]any{example})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrXLSX")
+		helper.LogError(ctx, err, ctxt, "ErrXLSX")
 		return err
 	}
 	return export.Send(c, "products-template.xlsx", xlsxContentType, response)
@@ -439,7 +438,7 @@ func (q *productController) V1Import(c fiber.Ctx) error {
 	ctxt := "ProductController-V1Import"
 	rows, err := sanitizers.ImportRows(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrImportRows")
+		helper.LogError(ctx, err, ctxt, "ErrImportRows")
 		return err
 	}
 	update := sanitizers.ImportMode(c) == "update"
@@ -484,7 +483,7 @@ func (q *productController) importRow(c fiber.Ctx, row map[string]any, update bo
 				WithBranchIDs(currentBranchID(c)).
 				WithSKU(key),
 		); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
+			helper.LogError(ctx, err, ctxt, "ErrFindProduct")
 			if errors.Is(err, models.ErrProductNotFound) {
 				err = helper.BadRequest("No {item} with {key} {value}", "item", i18n.Tr("Product"), "key", "sku", "value", key)
 			}
@@ -494,13 +493,13 @@ func (q *productController) importRow(c fiber.Ctx, row map[string]any, update bo
 	}
 	request, err := sanitizers.ValidateProductRow(row, !update)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateProductRow")
+		helper.LogError(ctx, err, ctxt, "ErrValidateProductRow")
 		return false, err
 	}
 	request.Apply(product)
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return false, err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -510,11 +509,11 @@ func (q *productController) importRow(c fiber.Ctx, row map[string]any, update bo
 		_, err = q.productService.CreateProduct(ctx, tx, product)
 	}
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveProduct")
+		helper.LogError(ctx, err, ctxt, "ErrSaveProduct")
 		return false, err
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return false, err
 	}
 	return !update, nil

@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -70,7 +69,7 @@ func (q *branchProductController) V1Index(c fiber.Ctx) error {
 		WithStoreIDs(currentStoreID(c))
 	response, total, err := q.branchProductService.FindBranchProducts(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranchProducts")
+		helper.LogError(ctx, err, ctxt, "ErrFindBranchProducts")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -116,12 +115,12 @@ func (q *branchProductController) V1Export(c fiber.Ctx) error {
 		WithPage(1)
 	response, _, err := q.branchProductService.FindBranchProducts(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranchProducts")
+		helper.LogError(ctx, err, ctxt, "ErrFindBranchProducts")
 		return err
 	}
 	rows, err := exportRows(response)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrExportRows")
+		helper.LogError(ctx, err, ctxt, "ErrExportRows")
 		return err
 	}
 	return export.Write(c, "branch-products", "Branch products", branchProductExportColumns, rows)
@@ -144,12 +143,12 @@ func (q *branchProductController) V1Update(c fiber.Ctx) error {
 	ctxt := "BranchProductController-V1Update"
 	branchProductID, err := sanitizers.ParamID(c, "id", "Branch product")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidateBranchProduct(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateBranchProduct")
+		helper.LogError(ctx, err, ctxt, "ErrValidateBranchProduct")
 		return err
 	}
 	branchProduct, err := q.branchProductService.FindBranchProduct(
@@ -160,23 +159,23 @@ func (q *branchProductController) V1Update(c fiber.Ctx) error {
 			WithBranchProductIDs(branchProductID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindBranchProduct")
+		helper.LogError(ctx, err, ctxt, "ErrFindBranchProduct")
 		return branchProductError(err)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	request.Apply(branchProduct).UpdatedAt = time.Now()
 	response, err := q.branchProductService.UpdateBranchProduct(ctx, tx, branchProduct)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateBranchProduct")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateBranchProduct")
 		return branchProductError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -197,7 +196,7 @@ func (q *branchProductController) V1SyncPrices(c fiber.Ctx) error {
 	ctxt := "BranchProductController-V1SyncPrices"
 	request, err := sanitizers.ValidateBranchPriceSync(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateBranchPriceSync")
+		helper.LogError(ctx, err, ctxt, "ErrValidateBranchPriceSync")
 		return err
 	}
 	request.StoreID = currentStoreID(c)
@@ -205,17 +204,17 @@ func (q *branchProductController) V1SyncPrices(c fiber.Ctx) error {
 	request.At = time.Now()
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	updated, err := q.branchProductService.SyncPrices(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSyncPrices")
+		helper.LogError(ctx, err, ctxt, "ErrSyncPrices")
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, models.UpdatedResponse{Updated: updated})

@@ -2,12 +2,9 @@ package services
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/roysitumorang/lestari-backend/helper"
 	"github.com/roysitumorang/lestari-backend/models"
 	"github.com/roysitumorang/lestari-backend/repositories"
 )
@@ -55,11 +52,7 @@ func (q *taxService) FindTaxes(
 	ctx context.Context,
 	request *models.TaxFilter,
 ) ([]*models.Tax, int64, error) {
-	ctxt := "TaxService-FindTaxes"
 	response, total, err := q.taxRepository.FindTaxes(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTaxes")
-	}
 	return response, total, err
 }
 
@@ -68,11 +61,7 @@ func (q *taxService) FindTax(
 	tx pgx.Tx,
 	request *models.TaxFilter,
 ) (*models.Tax, error) {
-	ctxt := "TaxService-FindTax"
 	response, err := q.taxRepository.FindTax(ctx, tx, request)
-	if err != nil && !errors.Is(err, models.ErrTaxNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTax")
-	}
 	return response, err
 }
 
@@ -81,11 +70,7 @@ func (q *taxService) CreateTax(
 	tx pgx.Tx,
 	request *models.Tax,
 ) (*models.Tax, error) {
-	ctxt := "TaxService-CreateTax"
 	response, err := q.taxRepository.CreateTax(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTax")
-	}
 	return response, err
 }
 
@@ -94,11 +79,7 @@ func (q *taxService) UpdateTax(
 	tx pgx.Tx,
 	request *models.Tax,
 ) (*models.Tax, error) {
-	ctxt := "TaxService-UpdateTax"
 	response, err := q.taxRepository.UpdateTax(ctx, tx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTax")
-	}
 	return response, err
 }
 
@@ -108,10 +89,8 @@ func (q *taxService) DeleteTaxes(
 	tx pgx.Tx,
 	request *models.TaxFilter,
 ) error {
-	ctxt := "TaxService-DeleteTaxes"
 	deleted, err := q.taxRepository.DeleteTaxes(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteTaxes")
 		return err
 	}
 	if deleted != int64(len(request.TaxIDs)) {

@@ -73,13 +73,13 @@ lestari routes    # list every endpoint
 |---|---|---|
 | `DB_WRITE_URL` (or `DATABASE_URL`) | `postgres://postgres:postgres@localhost:5432/lestari?sslmode=disable` | |
 | `JWT_SECRET` | a public placeholder | **required** in production and in Docker: at least 32 characters, e.g. from `openssl rand -hex 32`. The server refuses to start there with a placeholder or a shorter secret. |
-| `ENV` (or `APP_ENV`) | `development` | `production` hides stack traces and the access log |
+| `ENV` (or `APP_ENV`) | `development` | `production` turns Swagger UI off and refuses a placeholder `JWT_SECRET` |
 | `APP_ADDR` | `:8080` | listen address: `:8080`, `127.0.0.1:8080` or just `8080`; `make run` / `stop` read its port |
 | `PORT_PROFILE` | – | serves pprof on `127.0.0.1` at this port, never on `APP_ADDR`; empty means off. `make profile` records 30 seconds of CPU into `default.pgo` |
 | `SHUTDOWN_TIMEOUT` | `20s` | how long a stop (`make stop`, `docker stop`, Ctrl-C) waits for running requests and jobs. Keep it below the stop timeout of whatever stops the server |
 | `DB_READ_URL` | same as write | optional read replica |
 | `DB_MAX_CONNECTIONS` | pgx default | per pool of the server; `lestari migration` opens 2 and shows as `lestari-cli` in `pg_stat_activity` |
-| `LOG_LEVEL` | `info` | `error` logs only errors (JSON on stdout) |
+| `LOG_LEVEL` | `info` | `error` logs only errors: of the requests, only those with status 5xx |
 | `JOB_QUEUE_DRIVER` | `kafka` | where background jobs wait: `kafka`, or `postgres` to use the `jobs` table and do without Kafka |
 | `KAFKA_BROKERS` | – | **required** with `kafka`: comma-separated, e.g. `localhost:9092`. The server doesn't start when they don't answer |
 | `KAFKA_CONSUMER` | `group` | `group` or `share`, see [Background jobs](#background-jobs) |
@@ -262,6 +262,17 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
 `POST /sales` accepts `items[{product_id, quantity, variant_name?, unit_price?, discount_amount?}]`, `payment_method`,
 `paid_amount`, `discount_total`, `tax_id`, `fee_ids`, `shift_id`, `label`, `note`, and optionally `created_at` and
 `receipt_number`. It works the prices out on the server, for a client that is online.
+
+## Logging
+
+The server writes one JSON object per line to stdout, with `topic` (`lestari-service-log`) and `service` on each.
+
+- **Requests:** method, path, query, route, status, latency, lengths, user agent and client IP; `id` is the `request_id` of
+  the answer. Status 4xx is level `WARN`, 5xx is `ERROR`. Bodies and headers are not logged, nor are `/healthz` and
+  `/uploads/…`.
+- **Errors:** `context` and `scope` name the function and the call that failed; `func`, `file` and `line` say where. An
+  error is logged once: `helper.Capture` logs it where it happens and `helper.Unexpected` marks it, so `helper.LogError` in
+  the controller doesn't log it again.
 
 ## Background jobs
 

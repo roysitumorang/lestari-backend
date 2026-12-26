@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -76,7 +75,7 @@ func (q *taxController) V1Index(c fiber.Ctx) error {
 		WithStoreIDs(currentStoreID(c))
 	response, total, err := q.taxService.FindTaxes(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTaxes")
+		helper.LogError(ctx, err, ctxt, "ErrFindTaxes")
 		return err
 	}
 	return helper.List(c, response, helper.NewMeta(helper.Page{Page: int(request.Page), PerPage: int(request.Limit)}, int(total)))
@@ -96,7 +95,7 @@ func (q *taxController) V1Show(c fiber.Ctx) error {
 	ctxt := "TaxController-V1Show"
 	taxID, err := sanitizers.ParamID(c, "id", "Tax")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.taxService.FindTax(
@@ -107,7 +106,7 @@ func (q *taxController) V1Show(c fiber.Ctx) error {
 			WithTaxIDs(taxID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTax")
+		helper.LogError(ctx, err, ctxt, "ErrFindTax")
 		return taxError(err)
 	}
 	return helper.OK(c, response)
@@ -128,7 +127,7 @@ func (q *taxController) V1Create(c fiber.Ctx) error {
 	ctxt := "TaxController-V1Create"
 	request, err := sanitizers.ValidateTax(c, true)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateTax")
+		helper.LogError(ctx, err, ctxt, "ErrValidateTax")
 		return err
 	}
 	now := time.Now()
@@ -139,17 +138,17 @@ func (q *taxController) V1Create(c fiber.Ctx) error {
 	})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	response, err := q.taxService.CreateTax(ctx, tx, tax)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateTax")
+		helper.LogError(ctx, err, ctxt, "ErrCreateTax")
 		return taxError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.Created(c, response)
@@ -173,12 +172,12 @@ func (q *taxController) V1Update(c fiber.Ctx) error {
 	ctxt := "TaxController-V1Update"
 	taxID, err := sanitizers.ParamID(c, "id", "Tax")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidateTax(c, false)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateTax")
+		helper.LogError(ctx, err, ctxt, "ErrValidateTax")
 		return err
 	}
 	tax, err := q.taxService.FindTax(
@@ -189,23 +188,23 @@ func (q *taxController) V1Update(c fiber.Ctx) error {
 			WithTaxIDs(taxID),
 	)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindTax")
+		helper.LogError(ctx, err, ctxt, "ErrFindTax")
 		return taxError(err)
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
 	request.Apply(tax).UpdatedAt = time.Now()
 	response, err := q.taxService.UpdateTax(ctx, tx, tax)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateTax")
+		helper.LogError(ctx, err, ctxt, "ErrUpdateTax")
 		return taxError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, response)
@@ -227,12 +226,12 @@ func (q *taxController) V1Delete(c fiber.Ctx) error {
 	ctxt := "TaxController-V1Delete"
 	taxID, err := sanitizers.ParamID(c, "id", "Tax")
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -243,11 +242,11 @@ func (q *taxController) V1Delete(c fiber.Ctx) error {
 			WithStoreIDs(currentStoreID(c)).
 			WithTaxIDs(taxID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteTaxes")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteTaxes")
 		return taxError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.NoContent(c)
@@ -270,12 +269,12 @@ func (q *taxController) V1BulkDelete(c fiber.Ctx) error {
 	ctxt := "TaxController-V1BulkDelete"
 	taxIDs, err := sanitizers.BulkDeleteIDs(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBulkDeleteIDs")
+		helper.LogError(ctx, err, ctxt, "ErrBulkDeleteIDs")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrBeginTx")
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
 		return err
 	}
 	defer rollback(ctx, tx, ctxt)
@@ -286,11 +285,11 @@ func (q *taxController) V1BulkDelete(c fiber.Ctx) error {
 			WithStoreIDs(currentStoreID(c)).
 			WithTaxIDs(taxIDs...),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteTaxes")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteTaxes")
 		return taxError(err)
 	}
 	if err = tx.Commit(ctx); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCommit")
+		helper.LogError(ctx, err, ctxt, "ErrCommit")
 		return err
 	}
 	return helper.OK(c, models.DeletedResponse{Deleted: len(taxIDs)})

@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -77,11 +76,7 @@ func (q *stockTransferService) FindStockTransfers(
 	ctx context.Context,
 	request *models.StockTransferFilter,
 ) ([]*models.StockTransfer, int64, error) {
-	ctxt := "StockTransferService-FindStockTransfers"
 	response, total, err := q.stockTransferRepository.FindStockTransfers(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockTransfers")
-	}
 	return response, total, err
 }
 
@@ -90,16 +85,11 @@ func (q *stockTransferService) FindStockTransfer(
 	tx pgx.Tx,
 	request *models.StockTransferFilter,
 ) (*models.StockTransfer, error) {
-	ctxt := "StockTransferService-FindStockTransfer"
 	response, err := q.stockTransferRepository.FindStockTransfer(ctx, tx, request)
 	if err != nil {
-		if !errors.Is(err, models.ErrStockTransferNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockTransfer")
-		}
 		return nil, err
 	}
 	if response.Items, err = q.stockTransferRepository.FindStockTransferItems(ctx, tx, response.ID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockTransferItems")
 		return nil, err
 	}
 	return response, nil
@@ -110,13 +100,11 @@ func (q *stockTransferService) CreateStockTransfer(
 	tx pgx.Tx,
 	request *models.StockTransfer,
 ) (*models.StockTransfer, error) {
-	ctxt := "StockTransferService-CreateStockTransfer"
 	if request.ToBranchID == request.FromBranchID {
 		return nil, helper.Invalid("to_branch_id", "Choose a different branch.")
 	}
 	exists, err := repositories.ReferenceExists(ctx, tx, "branches", "store_id", request.ToBranchID, request.StoreID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReferenceExists")
 		return nil, err
 	}
 	if !exists {
@@ -128,7 +116,6 @@ func (q *stockTransferService) CreateStockTransfer(
 		request.StoreID,
 		request.CreatedAt.In(helper.Location).Format("20060102"),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNextStockTransferNumber")
 		return nil, err
 	}
 	v := &helper.Validation{}
@@ -145,13 +132,11 @@ func (q *stockTransferService) CreateStockTransfer(
 			continue
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProduct")
 			return nil, err
 		}
 		// the lock makes the stock check hold until the stock is taken out below
 		stock, err := q.stockRepository.LockStock(ctx, tx, request.FromBranchID, product.ID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockStock")
 			return nil, err
 		}
 		if stock < item.Quantity {
@@ -172,7 +157,6 @@ func (q *stockTransferService) CreateStockTransfer(
 			Actor:     request.Actor,
 			At:        request.CreatedAt,
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
 			return nil, err
 		}
 		if request.RequiresConfirmation {
@@ -185,26 +169,21 @@ func (q *stockTransferService) CreateStockTransfer(
 			reference: request.TransferNumber,
 			decision:  &models.StockTransferDecision{Actor: request.Actor, At: request.CreatedAt},
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReceive")
 			return nil, err
 		}
 	}
 	if err = v.Err(); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidate")
 		return nil, err
 	}
 	response, err := q.stockTransferRepository.CreateStockTransfer(ctx, tx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateStockTransfer")
 		return nil, err
 	}
 	if err = q.stockTransferRepository.CreateStockTransferItems(ctx, tx, response.ID, request.Items); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateStockTransferItems")
 		return nil, err
 	}
 	if request.RequiresConfirmation {
 		if err = q.notificationRepository.CreateNotification(ctx, tx, models.NewNotification(request.StoreID, &request.ToBranchID, i18n.Tr("Incoming stock transfer"), i18n.Tr("Transfer {number} is waiting for your confirmation.", "number", request.TransferNumber), "report-transfer-confirmations", request.CreatedAt)); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
 			return nil, err
 		}
 	}
@@ -222,7 +201,6 @@ type receipt struct {
 
 // receive adds stock of a product to the receiving branch.
 func (q *stockTransferService) receive(ctx context.Context, tx pgx.Tx, request *receipt) error {
-	ctxt := "StockTransferService-receive"
 	if _, err := q.stockRepository.ChangeStock(ctx, tx, &models.StockChange{
 		BranchID:  request.branchID,
 		ProductID: request.productID,
@@ -232,7 +210,6 @@ func (q *stockTransferService) receive(ctx context.Context, tx pgx.Tx, request *
 		Actor:     request.decision.Actor,
 		At:        request.decision.At,
 	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
 		return err
 	}
 	return nil
@@ -240,7 +217,6 @@ func (q *stockTransferService) receive(ctx context.Context, tx pgx.Tx, request *
 
 // giveBack returns stock of a transfer to the product it was taken from.
 func (q *stockTransferService) giveBack(ctx context.Context, tx pgx.Tx, branchID, productID uuid.UUID, quantity float64, reference string, request *models.StockTransferDecision) error {
-	ctxt := "StockTransferService-giveBack"
 	_, err := q.stockRepository.ChangeStock(ctx, tx, &models.StockChange{
 		BranchID:  branchID,
 		ProductID: productID,
@@ -250,21 +226,14 @@ func (q *stockTransferService) giveBack(ctx context.Context, tx pgx.Tx, branchID
 		Actor:     request.Actor,
 		At:        request.At,
 	})
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
-	}
 	return err
 }
 
 // pending locks the transfer of a decision and checks that the active branch is its receiver and that it still
 // waits for an answer; refusal is the message when another branch tries.
 func (q *stockTransferService) pending(ctx context.Context, tx pgx.Tx, request *models.StockTransferDecision, refusal string) (*models.StockTransfer, []*models.StockTransferItem, error) {
-	ctxt := "StockTransferService-pending"
 	stockTransfer, err := q.stockTransferRepository.LockStockTransfer(ctx, tx, request.StoreID, request.StockTransferID)
 	if err != nil {
-		if !errors.Is(err, models.ErrStockTransferNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockStockTransfer")
-		}
 		return nil, nil, err
 	}
 	if stockTransfer.ToBranchID != request.BranchID {
@@ -275,7 +244,6 @@ func (q *stockTransferService) pending(ctx context.Context, tx pgx.Tx, request *
 	}
 	items, err := q.stockTransferRepository.FindStockTransferItems(ctx, tx, request.StockTransferID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockTransferItems")
 		return nil, nil, err
 	}
 	return stockTransfer, items, nil
@@ -304,7 +272,6 @@ func (q *stockTransferService) AcceptStockTransfer(
 			quantity = received
 		}
 		if err = q.stockTransferRepository.UpdateReceivedQuantity(ctx, tx, stockTransfer.ID, *item.ProductID, quantity); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateReceivedQuantity")
 			return err
 		}
 		if quantity > 0 {
@@ -315,23 +282,20 @@ func (q *stockTransferService) AcceptStockTransfer(
 				reference: stockTransfer.TransferNumber,
 				decision:  request,
 			}); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReceive")
 				return err
 			}
 		}
 		if short := item.Quantity - quantity; short > 0 {
 			if err = q.giveBack(ctx, tx, stockTransfer.FromBranchID, *item.ProductID, short, stockTransfer.TransferNumber+" (not received)", request); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrGiveBack")
 				return err
 			}
 		}
 	}
 	if err = q.stockTransferRepository.UpdateStockTransferStatus(ctx, tx, stockTransfer.ID, models.StockTransferStatusAccepted, request.Note, "", request.At); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateStockTransferStatus")
 		return err
 	}
 	if err = q.notificationRepository.CreateNotification(ctx, tx, models.NewNotification(stockTransfer.StoreID, &stockTransfer.FromBranchID, i18n.Tr("Transfer accepted"), i18n.Tr("Transfer {number} was received.", "number", stockTransfer.TransferNumber), "report-transfers", request.At)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
+		helper.LogError(ctx, err, ctxt, "ErrCreateNotification")
 	}
 	return err
 }
@@ -351,16 +315,14 @@ func (q *stockTransferService) RejectStockTransfer(
 			continue
 		}
 		if err = q.giveBack(ctx, tx, stockTransfer.FromBranchID, *item.ProductID, item.Quantity, stockTransfer.TransferNumber+" (rejected)", request); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrGiveBack")
 			return err
 		}
 	}
 	if err = q.stockTransferRepository.UpdateStockTransferStatus(ctx, tx, stockTransfer.ID, models.StockTransferStatusRejected, "", request.Reason, request.At); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateStockTransferStatus")
 		return err
 	}
 	if err = q.notificationRepository.CreateNotification(ctx, tx, models.NewNotification(stockTransfer.StoreID, &stockTransfer.FromBranchID, i18n.Tr("Transfer rejected"), i18n.Tr("Transfer {number} was rejected: {reason}", "number", stockTransfer.TransferNumber, "reason", request.Reason), "report-transfers", request.At)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateNotification")
+		helper.LogError(ctx, err, ctxt, "ErrCreateNotification")
 	}
 	return err
 }
@@ -373,9 +335,6 @@ func (q *stockTransferService) DeleteStockTransfer(
 	ctxt := "StockTransferService-DeleteStockTransfer"
 	stockTransfer, err := q.stockTransferRepository.LockStockTransfer(ctx, tx, request.StoreID, request.StockTransferID)
 	if err != nil {
-		if !errors.Is(err, models.ErrStockTransferNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockStockTransfer")
-		}
 		return err
 	}
 	if stockTransfer.FromBranchID != request.BranchID {
@@ -390,7 +349,6 @@ func (q *stockTransferService) DeleteStockTransfer(
 	}
 	items, err := q.stockTransferRepository.FindStockTransferItems(ctx, tx, stockTransfer.ID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindStockTransferItems")
 		return err
 	}
 	for _, item := range items {
@@ -398,7 +356,6 @@ func (q *stockTransferService) DeleteStockTransfer(
 			continue
 		}
 		if err = q.giveBack(ctx, tx, stockTransfer.FromBranchID, *item.ProductID, item.Quantity, "Transfer cancelled", request); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrGiveBack")
 			return err
 		}
 	}
@@ -409,7 +366,7 @@ func (q *stockTransferService) DeleteStockTransfer(
 			WithStoreIDs(request.StoreID).
 			WithStockTransferIDs(stockTransfer.ID),
 	); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteStockTransfers")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteStockTransfers")
 	}
 	return err
 }

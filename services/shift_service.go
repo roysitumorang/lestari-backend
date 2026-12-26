@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -44,20 +43,12 @@ func NewShiftService(
 }
 
 func (q *shiftService) FindShifts(ctx context.Context, request *models.ShiftFilter) ([]*models.Shift, int64, error) {
-	ctxt := "ShiftService-FindShifts"
 	response, total, err := q.shiftRepository.FindShifts(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindShifts")
-	}
 	return response, total, err
 }
 
 func (q *shiftService) FindShift(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID) (*models.Shift, error) {
-	ctxt := "ShiftService-FindShift"
 	response, err := q.shiftRepository.FindShift(ctx, tx, branchID, shiftID)
-	if err != nil && !errors.Is(err, models.ErrShiftNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindShift")
-	}
 	return response, err
 }
 
@@ -121,7 +112,6 @@ func shiftOfRecord(err error) error {
 }
 
 func (q *shiftService) OpenShift(ctx context.Context, tx pgx.Tx, branchID, cashierID uuid.UUID, request *models.ShiftOpenRequest, at time.Time) (*models.Shift, error) {
-	ctxt := "ShiftService-OpenShift"
 	v := &helper.Validation{}
 	request.OpeningDenominations = checkDenominations(v, "opening_denominations", request.OpeningDenominations, request.OpeningCash)
 	if err := v.Err(); err != nil {
@@ -130,7 +120,6 @@ func (q *shiftService) OpenShift(ctx context.Context, tx pgx.Tx, branchID, cashi
 	// the drawer stays locked, so two requests cannot both find it free
 	exists, err := q.shiftRepository.LockCashDrawer(ctx, tx, branchID, request.CashDrawerID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockCashDrawer")
 		return nil, err
 	}
 	if !exists {
@@ -138,7 +127,6 @@ func (q *shiftService) OpenShift(ctx context.Context, tx pgx.Tx, branchID, cashi
 	}
 	open, err := q.shiftRepository.HasOpenShift(ctx, tx, request.CashDrawerID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHasOpenShift")
 		return nil, err
 	}
 	if open {
@@ -146,14 +134,12 @@ func (q *shiftService) OpenShift(ctx context.Context, tx pgx.Tx, branchID, cashi
 	}
 	shiftID, err := q.shiftRepository.CreateShift(ctx, tx, branchID, cashierID, request, at)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateShift")
 		return nil, err
 	}
 	return q.FindShift(ctx, tx, branchID, shiftID)
 }
 
 func (q *shiftService) AddExpense(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID, request *models.ShiftExpenseRequest, at time.Time) (*models.Shift, error) {
-	ctxt := "ShiftService-AddExpense"
 	v := &helper.Validation{}
 	checkExpense(v, request.Amount, request.Description)
 	if err := v.Err(); err != nil {
@@ -164,20 +150,17 @@ func (q *shiftService) AddExpense(ctx context.Context, tx pgx.Tx, branchID, shif
 	}
 	request.Description = strings.TrimSpace(request.Description)
 	if err := q.shiftRepository.CreateExpense(ctx, tx, branchID, shiftID, at.In(helper.Location).Format(time.DateOnly), request, at); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateExpense")
 		return nil, err
 	}
 	return q.FindShift(ctx, tx, branchID, shiftID)
 }
 
 func (q *shiftService) DeleteExpense(ctx context.Context, tx pgx.Tx, branchID, shiftID, expenseID uuid.UUID) (*models.Shift, error) {
-	ctxt := "ShiftService-DeleteExpense"
 	if err := q.shiftRepository.LockOpenShift(ctx, tx, branchID, shiftID); err != nil {
 		return nil, err
 	}
 	deleted, err := q.shiftRepository.DeleteExpense(ctx, tx, shiftID, expenseID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteExpense")
 		return nil, err
 	}
 	if !deleted {
@@ -187,7 +170,6 @@ func (q *shiftService) DeleteExpense(ctx context.Context, tx pgx.Tx, branchID, s
 }
 
 func (q *shiftService) CloseShift(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID, request *models.ShiftCloseRequest, at time.Time) (*models.Shift, error) {
-	ctxt := "ShiftService-CloseShift"
 	// waits for the sales, refunds and expenses being saved, and keeps new ones out
 	if err := q.shiftRepository.LockOpenShift(ctx, tx, branchID, shiftID); err != nil {
 		return nil, err
@@ -208,7 +190,6 @@ func (q *shiftService) CloseShift(ctx context.Context, tx pgx.Tx, branchID, shif
 		request.DifferenceReason = ""
 	}
 	if err = q.shiftRepository.CloseShift(ctx, tx, shiftID, request, at); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCloseShift")
 		return nil, err
 	}
 	return q.FindShift(ctx, tx, branchID, shiftID)

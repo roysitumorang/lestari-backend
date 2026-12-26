@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -67,7 +66,7 @@ func showSetting(c fiber.Ctx, ctxt string, settingService services.SettingServic
 	ctx := c.Context()
 	response := models.NewSetting(key)
 	if err := settingService.FindSetting(ctx, nil, currentBranchID(c), key, response); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
+		helper.LogError(ctx, err, ctxt, "ErrFindSetting")
 		return err
 	}
 	return helper.OK(c, response)
@@ -80,12 +79,12 @@ func updateSetting(c fiber.Ctx, ctxt string, settingService services.SettingServ
 	principal := helper.P(c)
 	if principal.Role == models.RoleCashier {
 		err := helper.Forbidden("Cashiers cannot change settings.")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrForbidden")
+		helper.LogError(ctx, err, ctxt, "ErrForbidden")
 		return err
 	}
 	patch, err := sanitizers.ValidateSetting(c, key)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateSetting")
+		helper.LogError(ctx, err, ctxt, "ErrValidateSetting")
 		return err
 	}
 	var response any
@@ -98,7 +97,7 @@ func updateSetting(c fiber.Ctx, ctxt string, settingService services.SettingServ
 			Patch:        patch,
 			At:           time.Now(),
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateSetting")
+			helper.LogError(ctx, err, ctxt, "ErrUpdateSetting")
 		}
 		return err
 	}); err != nil {
@@ -301,18 +300,18 @@ func (q *settingController) V1ResetCode(c fiber.Ctx) error {
 	ctxt := "SettingController-V1ResetCode"
 	if !helper.P(c).IsOwner() {
 		err := helper.Forbidden("Only the owner can reset data.")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrForbidden")
+		helper.LogError(ctx, err, ctxt, "ErrForbidden")
 		return err
 	}
 	email, err := q.accountService.FindEmail(ctx, currentUserID(c))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindEmail")
+		helper.LogError(ctx, err, ctxt, "ErrFindEmail")
 		return userError(err)
 	}
 	if err = q.accountService.SendOTP(ctx, currentUserID(c), models.OTPPurposeResetData, email, time.Now(), helper.T(c, "Your Lestari code"), func(code string) string {
 		return helper.T(c, "Your Lestari data-reset code is {code}. Do not share it.", "code", code)
 	}); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSendOTP")
+		helper.LogError(ctx, err, ctxt, "ErrSendOTP")
 		return err
 	}
 	return helper.OK(c, models.OTPSentResponse{ExpiresIn: models.OTPLifetime, SentTo: mask(email)})
@@ -334,23 +333,23 @@ func (q *settingController) V1ResetData(c fiber.Ctx) error {
 	ctxt := "SettingController-V1ResetData"
 	if !helper.P(c).IsOwner() {
 		err := helper.Forbidden("Only the owner can reset data.")
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrForbidden")
+		helper.LogError(ctx, err, ctxt, "ErrForbidden")
 		return err
 	}
 	request, reset, err := sanitizers.ResetData(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrResetData")
+		helper.LogError(ctx, err, ctxt, "ErrResetData")
 		return err
 	}
 	now := time.Now()
 	if err = q.accountService.CheckOTP(ctx, currentUserID(c), models.OTPPurposeResetData, request.OTP, "otp", now); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckOTP")
+		helper.LogError(ctx, err, ctxt, "ErrCheckOTP")
 		return err
 	}
 	reset.StoreID, reset.BranchID, reset.At = currentStoreID(c), currentBranchID(c), now
 	response, err := q.dataResetService.ResetData(ctx, reset)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrResetData")
+		helper.LogError(ctx, err, ctxt, "ErrResetData")
 		return err
 	}
 	record(c, q.activityService, "data_reset", i18n.Tr("Reset {types}", "types", joinComma(reset.DataTypes)))

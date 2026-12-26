@@ -127,7 +127,7 @@ func (q *financeEntryRepository) FindFinanceEntries(
 	err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&total)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	response := []*models.FinanceEntry{}
 	if total == 0 {
@@ -151,20 +151,20 @@ func (q *financeEntryRepository) FindFinanceEntries(
 	rows, err := q.dbRead.Query(ctx, sb.String(), params...)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrQuery")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		financeEntry, err := scanFinanceEntry(rows)
 		if err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-			return nil, 0, err
+			return nil, 0, helper.Unexpected(err)
 		}
 		response = append(response, financeEntry)
 	}
 	if err = rows.Err(); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrRows")
-		return nil, 0, err
+		return nil, 0, helper.Unexpected(err)
 	}
 	return response, total, nil
 }
@@ -194,7 +194,7 @@ func (q *financeEntryRepository) FindFinanceEntry(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	return response, nil
 }
@@ -241,6 +241,7 @@ func (q *financeEntryRepository) CreateFinanceEntry(
 	if err != nil {
 		if err = writeError(err, models.ErrFinanceEntryConflict); !errors.Is(err, models.ErrFinanceEntryConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
+			err = helper.Unexpected(err)
 		}
 		return nil, err
 	}
@@ -291,7 +292,7 @@ func (q *financeEntryRepository) UpdateFinanceEntry(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
-		return nil, err
+		return nil, helper.Unexpected(err)
 	}
 	var params []any
 	var n int
@@ -361,6 +362,7 @@ func (q *financeEntryRepository) UpdateFinanceEntry(
 		if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
 			if err = writeError(err, models.ErrFinanceEntryConflict); !errors.Is(err, models.ErrFinanceEntryConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				err = helper.Unexpected(err)
 			}
 			return nil, err
 		}
@@ -389,7 +391,7 @@ func (q *financeEntryRepository) DeleteFinanceEntries(
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, err
+		return 0, helper.Unexpected(err)
 	}
 	return tag.RowsAffected(), nil
 }

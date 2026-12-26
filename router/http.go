@@ -16,11 +16,12 @@ import (
 	"github.com/gofiber/contrib/v3/swaggo"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
-	"github.com/gofiber/fiber/v3/middleware/logger"
 	recoverer "github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/gofiber/utils/v2"
+	slogfiber "github.com/samber/slog-fiber"
+
 	"github.com/roysitumorang/lestari-backend/build"
 	"github.com/roysitumorang/lestari-backend/config"
 	"github.com/roysitumorang/lestari-backend/controllers"
@@ -65,9 +66,7 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		},
 	}))
 	app.Use(requestid.New(requestid.Config{Generator: utils.UUIDv4}))
-	if !cfg.IsProduction() || os.Getenv("ACCESS_LOG") == "1" {
-		app.Use(logger.New())
-	}
+	app.Use(requestLog(log))
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:  cfg.CORSOrigins,
 		AllowMethods:  []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
@@ -209,6 +208,31 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		).Mount(v1)
 	}
 	return app
+}
+
+// requestLog writes a line of JSON per request, at level Warn for a status 4xx and Error for 5xx.
+func requestLog(log *slog.Logger) fiber.Handler {
+	// the ids of a request and its client come from requestid and c.IP(): the middleware's own are another id than the
+	// one answered, and the first address of X-Forwarded-For, which a client can make up
+	handler := slogfiber.NewWithConfig(log, slogfiber.Config{
+		DefaultLevel:     slog.LevelInfo,
+		ClientErrorLevel: slog.LevelWarn,
+		ServerErrorLevel: slog.LevelError,
+		WithUserAgent:    true,
+	})
+	return func(c fiber.Ctx) error {
+		// the log reads the length of the response, which would load a whole uploaded file into memory
+		if path := c.Path(); path == "/healthz" || strings.HasPrefix(path, "/uploads/") {
+			return c.Next()
+		}
+		slogfiber.AddCustomAttributes(c,
+			slog.String("topic", build.AppName+"-service-log"),
+			slog.String("service", build.AppName),
+			slog.String("id", requestid.FromContext(c)),
+			slog.String("ip", c.IP()),
+		)
+		return handler(c)
+	}
 }
 
 // HTTPServerMain listens until ctx is cancelled, then shuts down gracefully.

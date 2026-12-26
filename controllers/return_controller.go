@@ -2,7 +2,6 @@ package controllers
 
 import (
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -67,7 +66,7 @@ func (q *returnController) index(c fiber.Ctx, ctxt, kind string) error {
 	request.BranchID = currentBranchID(c)
 	response, total, err := q.returnService.FindReturns(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindReturns")
+		helper.LogError(ctx, err, ctxt, "ErrFindReturns")
 		return err
 	}
 	return helper.List(c, response, page(request.Limit, request.Page, total))
@@ -95,7 +94,7 @@ func (q *returnController) export(c fiber.Ctx, ctxt, kind, name, title string, c
 	request.BranchID, request.Limit, request.Page = currentBranchID(c), exportLimit, 1
 	response, _, err := q.returnService.FindReturns(ctx, request)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindReturns")
+		helper.LogError(ctx, err, ctxt, "ErrFindReturns")
 		return err
 	}
 	return writeExport(c, ctxt, name, title, columns, response)
@@ -105,12 +104,12 @@ func (q *returnController) show(c fiber.Ctx, ctxt, kind string) error {
 	ctx := c.Context()
 	returnID, err := sanitizers.ParamID(c, "id", returnNames[kind])
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	response, err := q.returnService.FindReturn(ctx, nil, currentBranchID(c), returnID, kind)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindReturn")
+		helper.LogError(ctx, err, ctxt, "ErrFindReturn")
 		return returnError(err, kind)
 	}
 	return helper.OK(c, response)
@@ -120,12 +119,12 @@ func (q *returnController) create(c fiber.Ctx, ctxt, kind, what string) error {
 	ctx := c.Context()
 	documentID, err := sanitizers.ParamID(c, "id", what)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
 	request, err := sanitizers.ValidateReturn(c)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrValidateReturn")
+		helper.LogError(ctx, err, ctxt, "ErrValidateReturn")
 		return err
 	}
 	var response *models.Return
@@ -138,7 +137,7 @@ func (q *returnController) create(c fiber.Ctx, ctxt, kind, what string) error {
 			Actor:         currentActor(c),
 			At:            time.Now(),
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateReturn")
+			helper.LogError(ctx, err, ctxt, "ErrCreateReturn")
 		}
 		return returnError(err, kind)
 	}); err != nil {

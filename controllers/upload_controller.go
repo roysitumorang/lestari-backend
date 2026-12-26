@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -61,7 +60,7 @@ func (q *Uploader) Save(c fiber.Ctx, field, purpose string) (*models.Upload, err
 	}
 	file, err := header.Open()
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrOpen")
+		helper.LogError(ctx, err, ctxt, "ErrOpen")
 		return nil, err
 	}
 	defer file.Close()
@@ -80,11 +79,11 @@ func (q *Uploader) Save(c fiber.Ctx, field, purpose string) (*models.Upload, err
 	path := filepath.Join(storeID.String(), middlewares.RandomToken(16)+extension)
 	destination := filepath.Join(q.config.UploadDir, path)
 	if err = os.MkdirAll(filepath.Dir(destination), 0o750); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMkdirAll")
+		helper.LogError(ctx, err, ctxt, "ErrMkdirAll")
 		return nil, err
 	}
 	if err = c.SaveFile(header, destination); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSaveFile")
+		helper.LogError(ctx, err, ctxt, "ErrSaveFile")
 		return nil, err
 	}
 	response, err := q.uploadService.CreateUpload(ctx, &models.Upload{
@@ -96,7 +95,7 @@ func (q *Uploader) Save(c fiber.Ctx, field, purpose string) (*models.Upload, err
 		Purpose:  purpose,
 	})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateUpload")
+		helper.LogError(ctx, err, ctxt, "ErrCreateUpload")
 	}
 	return response, err
 }
@@ -157,7 +156,7 @@ func (q *uploadController) V1Upload(c fiber.Ctx) error {
 	ctxt := "UploadController-V1Upload"
 	response, err := q.uploader.Save(c, "file", c.FormValue("purpose"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSave")
+		helper.LogError(ctx, err, ctxt, "ErrSave")
 		return err
 	}
 	return helper.Created(c, response)
@@ -177,7 +176,7 @@ func (q *uploadController) V1Provinces(c fiber.Ctx) error {
 	ctxt := "UploadController-V1Provinces"
 	response, err := q.regionService.FindProvinces(ctx, c.Query("country_code", "ID"), c.Query("q"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindProvinces")
+		helper.LogError(ctx, err, ctxt, "ErrFindProvinces")
 		return err
 	}
 	return helper.OK(c, response)
@@ -198,7 +197,7 @@ func (q *uploadController) V1Cities(c fiber.Ctx) error {
 	provinceID, _ := sanitizers.QueryID(c, "province_id")
 	response, err := q.regionService.FindCities(ctx, provinceID, c.Query("q"))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindCities")
+		helper.LogError(ctx, err, ctxt, "ErrFindCities")
 		return err
 	}
 	return helper.OK(c, response)

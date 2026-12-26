@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -40,20 +39,12 @@ func NewReturnService(
 }
 
 func (q *returnService) FindReturns(ctx context.Context, request *models.ReturnFilter) ([]*models.Return, int64, error) {
-	ctxt := "ReturnService-FindReturns"
 	response, total, err := q.returnRepository.FindReturns(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindReturns")
-	}
 	return response, total, err
 }
 
 func (q *returnService) FindReturn(ctx context.Context, tx pgx.Tx, branchID, returnID uuid.UUID, kind string) (*models.Return, error) {
-	ctxt := "ReturnService-FindReturn"
 	response, err := q.returnRepository.FindReturn(ctx, tx, branchID, returnID, kind)
-	if err != nil && !errors.Is(err, models.ErrReturnNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindReturn")
-	}
 	return response, err
 }
 
@@ -66,24 +57,19 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 	// a phone sends its refunds after the shift, which may be closed by then
 	if request.ShiftID != nil && request.ReceivedAt.IsZero() {
 		if err := repositories.LockShiftForRecord(ctx, tx, request.BranchID, *request.ShiftID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockShiftForRecord")
+			helper.LogError(ctx, err, ctxt, "ErrLockShiftForRecord")
 			return nil, shiftOfRecord(err)
 		}
 	}
 	if _, err := q.returnRepository.FindDocumentNumber(ctx, tx, request.BranchID, request.DocumentID, request.Kind); err != nil {
-		if !errors.Is(err, models.ErrSaleNotFound) && !errors.Is(err, models.ErrPurchaseNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDocumentNumber")
-		}
 		return nil, err
 	}
 	returnNumber, err := q.returnRepository.NextReturnNumber(ctx, tx, request.BranchID, request.Kind, request.At)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNextReturnNumber")
 		return nil, err
 	}
 	returnID, err := q.returnRepository.CreateReturn(ctx, tx, request, returnNumber)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateReturn")
 		return nil, err
 	}
 	var (
@@ -96,7 +82,6 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 		}
 		line, err := q.returnRepository.FindDocumentLine(ctx, tx, request.DocumentID, item.ProductID, request.Kind)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDocumentLine")
 			return nil, err
 		}
 		if err != nil || item.Quantity <= 0 {
@@ -108,7 +93,6 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 		}
 		returned, err := q.returnRepository.FindReturnedQuantity(ctx, tx, request.DocumentID, item.ProductID, returnID)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindReturnedQuantity")
 			return nil, err
 		}
 		if item.Quantity > line.Quantity-returned {
@@ -122,7 +106,6 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 			UnitPrice:   line.UnitPrice,
 			Subtotal:    subtotal,
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateReturnItem")
 			return nil, err
 		}
 		change := &models.StockChange{
@@ -147,7 +130,6 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 			err = findErr
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrChangeStock")
 			return nil, err
 		}
 		total += subtotal
@@ -157,12 +139,8 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 		return nil, helper.Invalid("items", "Add at least one item to return.")
 	}
 	if err = q.returnRepository.SetRefundAmount(ctx, tx, returnID, total); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSetRefundAmount")
 		return nil, err
 	}
 	response, err := q.returnRepository.FindReturn(ctx, tx, request.BranchID, returnID, request.Kind)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindReturn")
-	}
 	return response, err
 }

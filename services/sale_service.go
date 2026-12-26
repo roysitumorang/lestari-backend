@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"math"
 	"time"
 	"uuid"
@@ -44,20 +43,12 @@ func NewSaleService(
 }
 
 func (q *saleService) FindSales(ctx context.Context, request *models.SaleFilter) ([]*models.Sale, int64, error) {
-	ctxt := "SaleService-FindSales"
 	response, total, err := q.saleRepository.FindSales(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSales")
-	}
 	return response, total, err
 }
 
 func (q *saleService) FindSale(ctx context.Context, tx pgx.Tx, branchID, saleID uuid.UUID) (*models.Sale, error) {
-	ctxt := "SaleService-FindSale"
 	response, err := q.saleRepository.FindSale(ctx, tx, branchID, saleID)
-	if err != nil && !errors.Is(err, models.ErrSaleNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSale")
-	}
 	return response, err
 }
 
@@ -78,7 +69,7 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 	)
 	if request.ShiftID != nil {
 		if err := repositories.LockShiftForRecord(ctx, tx, request.BranchID, *request.ShiftID); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockShiftForRecord")
+			helper.LogError(ctx, err, ctxt, "ErrLockShiftForRecord")
 			return nil, shiftOfRecord(err)
 		}
 	}
@@ -89,7 +80,6 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 		models.SettingRounding:      &rounding,
 	} {
 		if err := q.settingService.FindSetting(ctx, tx, request.BranchID, key, into); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSetting")
 			return nil, err
 		}
 	}
@@ -107,7 +97,6 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 			if errors.Is(err, models.ErrProductNotFound) {
 				return nil, helper.Invalid("items", "Product {id} not found.", "id", item.ProductID.String())
 			}
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockSaleProduct")
 			return nil, err
 		}
 		wanted[product.ID] += item.Quantity
@@ -126,7 +115,6 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 		line := &saleLine{request: item, product: product}
 		cost, err := unitCostOf(ctx, tx, q.saleRepository, request.BranchID, product, item.Quantity, item.VariantName)
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnitCostOf")
 			return nil, err
 		}
 		line.record.SaleItem = models.SaleItem{
@@ -163,7 +151,6 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 			if errors.Is(err, models.ErrTaxNotFound) {
 				return nil, helper.Invalid("tax_id", "Tax not found.")
 			}
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSaleTax")
 			return nil, err
 		}
 		record.TaxID, record.TaxName, record.TaxRate, inclusive = request.TaxID, &tax.Name, tax.Rate, tax.IsInclusive
@@ -185,7 +172,6 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 			if errors.Is(err, models.ErrFeeNotFound) {
 				return nil, helper.Invalid("fee_ids", "Fee not found.")
 			}
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSaleFee")
 			return nil, err
 		}
 		amount := fee.Amount
@@ -215,12 +201,10 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 	}
 	var err error
 	if record.MDRRate, record.MDRAmount, err = mdrOf(ctx, tx, q.saleRepository, request.BranchID, request.PaymentMethod, total); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMDROf")
 		return nil, err
 	}
 	if record.ReceiptNumber = request.ReceiptNumber; record.ReceiptNumber == "" {
 		if record.ReceiptNumber, err = q.saleRepository.NextReceiptNumber(ctx, tx, request.BranchID, request.At); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrNextReceiptNumber")
 			return nil, err
 		}
 	}
@@ -238,13 +222,11 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 		if errors.Is(err, models.ErrReferenceNotFound) {
 			return nil, helper.Invalid("shift_id", "Shift not found.")
 		}
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateSale")
 		return nil, err
 	}
 	for _, line := range lines {
 		line.record.SaleID = record.ID
 		if err = q.saleRepository.CreateSaleItem(ctx, tx, &line.record); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateSaleItem")
 			return nil, err
 		}
 		if err = moveProductStock(ctx, tx, q.stockRepository, line.product, &models.StockChange{
@@ -256,20 +238,15 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 			At:         request.At,
 			ReceivedAt: request.ReceivedAt,
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMoveProductStock")
 			return nil, err
 		}
 	}
 	for _, fee := range fees {
 		if err = q.saleRepository.CreateSaleFee(ctx, tx, record.ID, fee); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateSaleFee")
 			return nil, err
 		}
 	}
 	response, err := q.saleRepository.FindSale(ctx, tx, request.BranchID, record.ID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSale")
-	}
 	return response, err
 }
 
@@ -277,14 +254,10 @@ func (q *saleService) DeleteSale(ctx context.Context, tx pgx.Tx, branchID, saleI
 	ctxt := "SaleService-DeleteSale"
 	sale, err := q.saleRepository.LockSale(ctx, tx, branchID, saleID)
 	if err != nil {
-		if !errors.Is(err, models.ErrSaleNotFound) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockSale")
-		}
 		return "", err
 	}
 	items, err := q.saleRepository.FindSoldQuantities(ctx, tx, saleID)
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindSoldQuantities")
 		return "", err
 	}
 	for _, item := range items {
@@ -293,7 +266,6 @@ func (q *saleService) DeleteSale(ctx context.Context, tx pgx.Tx, branchID, saleI
 			continue // the product was deleted: nothing to give back
 		}
 		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockSaleProduct")
 			return "", err
 		}
 		if err = moveProductStock(ctx, tx, q.stockRepository, product, &models.StockChange{
@@ -304,12 +276,11 @@ func (q *saleService) DeleteSale(ctx context.Context, tx pgx.Tx, branchID, saleI
 			Actor:     actor,
 			At:        at,
 		}); err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMoveProductStock")
 			return "", err
 		}
 	}
 	if err = q.saleRepository.DeleteSale(ctx, tx, saleID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteSale")
+		helper.LogError(ctx, err, ctxt, "ErrDeleteSale")
 	}
 	return sale.ReceiptNumber, err
 }

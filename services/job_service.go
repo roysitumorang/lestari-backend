@@ -74,7 +74,7 @@ func (q *jobService) StartJob(ctx context.Context, request *models.Job) (*models
 	}
 	var err error
 	if request.ID, err = q.jobRepository.CreateJob(ctx, request); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateJob")
+		helper.LogError(ctx, err, ctxt, "ErrCreateJob")
 		return nil, err
 	}
 	if q.publisher == nil {
@@ -83,7 +83,7 @@ func (q *jobService) StartJob(ctx context.Context, request *models.Job) (*models
 		default:
 		}
 	} else if err = q.publisher.Publish(ctx, request.TopicPayload()); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPublish")
+		helper.LogError(ctx, err, ctxt, "ErrPublish")
 		q.FailJob(ctx, request.ID, err)
 		return nil, helper.NewError(503, "queue_unavailable", "The task could not be started. Please try again in a minute.")
 	}
@@ -93,7 +93,7 @@ func (q *jobService) StartJob(ctx context.Context, request *models.Job) (*models
 func (q *jobService) FailJob(ctx context.Context, jobID uuid.UUID, failure error) {
 	ctxt := "JobService-FailJob"
 	if err := q.jobRepository.FailJob(ctx, jobID, time.Now(), failure.Error()); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFailJob")
+		helper.LogError(ctx, err, ctxt, "ErrFailJob")
 	}
 }
 
@@ -103,7 +103,7 @@ func (q *jobService) RunJob(ctx context.Context, jobID uuid.UUID) (int, error) {
 	job, err := q.jobRepository.ClaimJob(ctx, jobID, now, now.Add(-models.JobLockTimeout))
 	if err != nil {
 		if !errors.Is(err, models.ErrJobRunning) {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClaimJob")
+			helper.LogError(ctx, err, ctxt, "ErrClaimJob")
 		}
 		return 0, err
 	}
@@ -129,7 +129,7 @@ func (q *jobService) run(ctx context.Context, job *models.Job) error {
 		helper.Log(ctx, slog.LevelError, helper.Sprintf("job %s (%s) attempt %d failed: %s", job.ID, job.Kind, job.Attempts, err), ctxt, "ErrDo")
 		if err := q.jobRepository.RetryJob(ctx, job.ID, now.Add(models.JobRetryDelay(job.Attempts)), err.Error()); err != nil {
 			// the lock gets too old: it runs again then
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRetryJob")
+			helper.LogError(ctx, err, ctxt, "ErrRetryJob")
 		}
 	}
 	return err
@@ -180,7 +180,7 @@ func (q *jobService) renewLock(ctx context.Context, jobID uuid.UUID) {
 			return
 		case <-ticker.C:
 			if err := q.jobRepository.RenewLock(ctx, jobID, time.Now()); err != nil && ctx.Err() == nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRenewLock")
+				helper.LogError(ctx, err, ctxt, "ErrRenewLock")
 			}
 		}
 	}
@@ -196,7 +196,7 @@ func (q *jobService) Consume(stop, work context.Context) error {
 		if now := time.Now(); now.Sub(recoveredAt) >= time.Minute {
 			recoveredAt = now
 			if n, err := q.jobRepository.UnlockStuckJobs(ctx, now.Add(-models.JobLockTimeout), now, models.JobMaxAttempts); err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUnlockStuckJobs")
+				helper.LogError(ctx, err, ctxt, "ErrUnlockStuckJobs")
 			} else if n > 0 {
 				helper.Log(ctx, slog.LevelInfo, helper.Sprintf("%d stuck jobs due again", n), ctxt, "")
 			}
@@ -205,7 +205,7 @@ func (q *jobService) Consume(stop, work context.Context) error {
 		for stop.Err() == nil {
 			jobs, err := q.jobRepository.ClaimJobs(ctx, models.JobBatchSize, time.Now())
 			if err != nil {
-				helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrClaimJobs")
+				helper.LogError(ctx, err, ctxt, "ErrClaimJobs")
 				break
 			}
 			for i, job := range jobs {
@@ -238,6 +238,6 @@ func (q *jobService) release(ctx context.Context, jobs []*models.Job) {
 	}
 	if err := q.jobRepository.ReleaseJobs(ctx, jobIDs...); err != nil {
 		// the lock gets too old: they run then
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrReleaseJobs")
+		helper.LogError(ctx, err, ctxt, "ErrReleaseJobs")
 	}
 }

@@ -36,6 +36,7 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 - **Expected cash** now subtracts cash refunds and expenses, so a correct count no longer looks short. `POST /shifts/{id}/close` no longer takes `cash_in` and `cash_out`
 - Sales and refunds are refused for a shift that is closed or of another branch
 - **Sign-up is closed by default.** It was open to anyone who could reach the server
+- **Logging:** every request is a line of JSON, in production too, with the `request_id` of the answer. An error of the database is logged once instead of by every layer it passes
 - **Two roles, checked by the server.** Cashiers reach only selling, returns, shifts, sync and their own account, and never see cost prices or profit. Access rights were stored before but not checked. There are no administrators and managers any more
 - Products, categories, taxes and discounts are shared by the whole store.
 - `GET /branch-products` has its own `id` plus `product_id`; a branch no longer has a login of its own
