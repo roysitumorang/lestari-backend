@@ -4,3 +4,7 @@ storage/
 coverage.out
 /lestari
 default.pgo
+# product lists for `lestari seed products`: they hold cost prices
+/*.xlsx
+/*.xls
+/*.csv

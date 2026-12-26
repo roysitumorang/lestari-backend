@@ -18,6 +18,7 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 - **Stock per variant:** a variant is a product of its own under a parent, with its own SKU, barcode, price, cost and stock. Sales, returns, stock opname, transfers, recipes and sync name the variant by `product_id`. `variants` of a product is now this list instead of free JSON; `GET /products?sellable=1` lists what is sold, and the report on sold products takes `group_by=product`
 - **Stock on the product form:** `PUT /products/{id}` changes the stock of a product and of its variants, and records it in the stock history. With `stock_shown`, the stock the form showed, sales made meanwhile keep counting
 - **Barcodes:** a product or variant saved without one gets an EAN-13 for use in the shop, starting with 200. Two products cannot share a barcode, and the barcode sheet prints EAN-13 bars for such codes
+- **`lestari seed products`:** adds the products of an .xlsx or .csv file to a store, with their categories and stock
 - **Kafka for background jobs:** stock recalculation, data reset, the daily sales rebuild and invitations are queued on `KAFKA_BROKERS`, which the server now needs to start. A failed job is tried 5 times. `JOB_QUEUE_DRIVER=postgres` does without Kafka
 - **`ERROR_REPORT_EMAIL`:** gets an email for errors of the server, with file, line and stack trace
 - **`REGISTRATION_ENABLED`:** `POST /auth/register` is closed unless it is `1`
