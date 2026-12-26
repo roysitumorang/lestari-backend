@@ -30,3 +30,31 @@ func TestValidateJWTSecret(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateEmail(t *testing.T) {
+	keys := []string{"KIRIMEMAIL_USERNAME", "KIRIMEMAIL_TOKEN", "KIRIMEMAIL_DOMAIN", "KIRIMEMAIL_FROM", "ERROR_REPORT_EMAIL"}
+	for _, item := range []struct {
+		values [5]string
+		ok     bool
+	}{
+		{[5]string{}, true},
+		{[5]string{"user", "token", "lestari.example", "", "dev@example.com"}, true},
+		{[5]string{"user", "token", "lestari.example", "", ""}, true},
+		{[5]string{"user", "", "lestari.example", "", ""}, false},
+		{[5]string{"user", "token", "lestari.example", "nobody", ""}, false},
+		{[5]string{"", "", "", "", "dev@example.com"}, false},
+		{[5]string{"user", "token", "lestari.example", "", "dev"}, false},
+	} {
+		for i, key := range keys {
+			t.Setenv(key, item.values[i])
+		}
+		t.Setenv("ENV", "development")
+		cfg := Load()
+		if err := cfg.Validate(); (err == nil) != item.ok {
+			t.Errorf("%v: %v", item.values, err)
+		}
+		if reporter := NewErrorReporter(cfg); (reporter != nil) != (item.ok && item.values[4] != "") && item.values[4] != "dev" {
+			t.Errorf("%v: reporter %v", item.values, reporter != nil)
+		}
+	}
+}

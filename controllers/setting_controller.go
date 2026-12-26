@@ -288,13 +288,13 @@ func mask(value string) string {
 // V1ResetCode godoc
 //
 //	@Summary		Send the data-reset code
-//	@Description	Only the owner can reset data. The code goes to the owner's email, or to their phone by WhatsApp when asked and a number is on file.
+//	@Description	Only the owner can reset data. The code goes to the owner's email.
 //	@Tags			Settings
-//	@Param			request	body		models.ResetOTPRequest	false	"where to send the code"
-//	@Success		200		{object}	helper.Response{data=models.OTPSentResponse}
-//	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		403		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		429		{object}	helper.Response{data=helper.ErrorData}
+//	@Success		200	{object}	helper.Response{data=models.OTPSentResponse}
+//	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		403	{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		429	{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		502	{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/settings/reset-data/otp [post]
 func (q *settingController) V1ResetCode(c fiber.Ctx) error {
 	ctx := c.Context()
@@ -304,25 +304,18 @@ func (q *settingController) V1ResetCode(c fiber.Ctx) error {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrForbidden")
 		return err
 	}
-	// the body is optional
-	request := &models.ResetOTPRequest{}
-	_ = helper.Decode(c, request)
-	email, phone, err := q.accountService.FindContact(ctx, currentUserID(c))
+	email, err := q.accountService.FindEmail(ctx, currentUserID(c))
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindContact")
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindEmail")
 		return userError(err)
 	}
-	to, channel := email, "email"
-	if request.Channel == "whatsapp" && phone != nil && *phone != "" {
-		to, channel = *phone, "whatsapp"
-	}
-	if err = q.accountService.SendOTP(ctx, currentUserID(c), models.OTPPurposeResetData, to, channel, time.Now(), func(code string) string {
+	if err = q.accountService.SendOTP(ctx, currentUserID(c), models.OTPPurposeResetData, email, "email", time.Now(), helper.T(c, "Your Lestari code"), func(code string) string {
 		return helper.T(c, "Your Lestari data-reset code is {code}. Do not share it.", "code", code)
 	}); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSendOTP")
 		return err
 	}
-	return helper.OK(c, models.OTPSentResponse{ExpiresIn: models.OTPLifetime, SentTo: mask(to)})
+	return helper.OK(c, models.OTPSentResponse{ExpiresIn: models.OTPLifetime, SentTo: mask(email)})
 }
 
 // V1ResetData godoc

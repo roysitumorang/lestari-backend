@@ -126,11 +126,6 @@ type SettingUpdate struct {
 	At    time.Time
 }
 
-// ResetOTPRequest is the body of POST /settings/reset-data/otp.
-type ResetOTPRequest struct {
-	Channel string `json:"channel" example:"email" enums:"email,whatsapp"`
-}
-
 // ResetDataRequest is the body of POST /settings/reset-data.
 type ResetDataRequest struct {
 	DataTypes []string `json:"data_types" example:"sales,shifts"`

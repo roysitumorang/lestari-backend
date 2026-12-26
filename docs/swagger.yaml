@@ -1817,15 +1817,6 @@ definitions:
         example: 2026
         type: integer
     type: object
-  models.ResetOTPRequest:
-    properties:
-      channel:
-        enum:
-        - email
-        - whatsapp
-        example: email
-        type: string
-    type: object
   models.Return:
     properties:
       cashier_name:
@@ -3683,7 +3674,8 @@ paths:
   /account/phone-verification:
     post:
       description: Sends a six-digit code to the number by WhatsApp or SMS. One code
-        a minute; a code is valid for five minutes.
+        a minute; a code is valid for five minutes. Answers 409 while the server can
+        only send email.
       parameters:
       - description: phone number
         in: body
@@ -3703,6 +3695,15 @@ paths:
               type: object
         "401":
           description: Unauthorized
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
+              type: object
+        "409":
+          description: Conflict
           schema:
             allOf:
             - $ref: '#/definitions/helper.Response'
@@ -11366,14 +11367,7 @@ paths:
       - Settings
   /settings/reset-data/otp:
     post:
-      description: Only the owner can reset data. The code goes to the owner's email,
-        or to their phone by WhatsApp when asked and a number is on file.
-      parameters:
-      - description: where to send the code
-        in: body
-        name: request
-        schema:
-          $ref: '#/definitions/models.ResetOTPRequest'
+      description: Only the owner can reset data. The code goes to the owner's email.
       responses:
         "200":
           description: OK
@@ -11404,6 +11398,15 @@ paths:
               type: object
         "429":
           description: Too Many Requests
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
+              type: object
+        "502":
+          description: Bad Gateway
           schema:
             allOf:
             - $ref: '#/definitions/helper.Response'

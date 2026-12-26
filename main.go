@@ -23,6 +23,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/roysitumorang/lestari-backend/cli"
 	"github.com/roysitumorang/lestari-backend/helper"
@@ -33,6 +34,8 @@ func main() {
 	if err := cli.Run(ctx, os.Args); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, "Main", "ErrRun")
 		// a failed command or startup check exits non-zero, so systemd, docker and scripts see the failure
+		helper.FlushErrorReports(10 * time.Second)
 		os.Exit(1)
 	}
+	helper.FlushErrorReports(10 * time.Second)
 }

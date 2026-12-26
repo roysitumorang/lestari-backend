@@ -27,8 +27,8 @@ type UserRepository interface {
 	FindProfile(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (*models.Profile, error)
 	// UpdateProfile writes only the attributes that differ from the stored ones.
 	UpdateProfile(ctx context.Context, tx pgx.Tx, request *models.Profile) (*models.Profile, error)
-	// FindContact returns the email and phone a code can be sent to.
-	FindContact(ctx context.Context, userID uuid.UUID) (email string, phone *string, err error)
+	// FindEmail returns the address a code is sent to.
+	FindEmail(ctx context.Context, userID uuid.UUID) (string, error)
 	VerifyPhone(ctx context.Context, tx pgx.Tx, userID uuid.UUID, phone string) error
 	// SetPendingTwoFactor stores the secret of a setup that is not confirmed yet.
 	SetPendingTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, secret string) error
@@ -197,20 +197,13 @@ func (q *userRepository) UpdateProfile(ctx context.Context, tx pgx.Tx, request *
 	return q.FindProfile(ctx, tx, request.ID)
 }
 
-func (q *userRepository) FindContact(ctx context.Context, userID uuid.UUID) (email string, phone *string, err error) {
-	ctxt := "UserRepository-FindContact"
-	type contact struct {
-		Email string
-		Phone *string
-	}
-	response, err := queryRow[contact](ctx, q.dbRead, ctxt, "SELECT t.email, t.phone FROM users t WHERE t.id = $1", userID)
+func (q *userRepository) FindEmail(ctx context.Context, userID uuid.UUID) (string, error) {
+	ctxt := "UserRepository-FindEmail"
+	response, err := queryValue[string](ctx, q.dbRead, ctxt, "SELECT t.email FROM users t WHERE t.id = $1", userID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil, models.ErrUserNotFound
+		return "", models.ErrUserNotFound
 	}
-	if err != nil {
-		return "", nil, err
-	}
-	return response.Email, response.Phone, nil
+	return response, err
 }
 
 func (q *userRepository) VerifyPhone(ctx context.Context, tx pgx.Tx, userID uuid.UUID, phone string) error {

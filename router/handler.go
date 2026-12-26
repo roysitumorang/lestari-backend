@@ -140,7 +140,7 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 	}
 	repositories.SetDbWrite(dbWrite)
 	authService := &middlewares.Service{DB: dbWrite, Secret: []byte(cfg.JWTSecret), AccessTTL: cfg.AccessTokenTTL, RefreshTTL: cfg.RefreshTokenTTL, Prefix: cfg.APIPrefix}
-	sender := config.NewSender()
+	sender := config.NewSender(cfg)
 	taxRepository := repositories.NewTaxRepository(dbRead, dbWrite)
 	categoryRepository := repositories.NewCategoryRepository(dbRead, dbWrite)
 	cashDrawerRepository := repositories.NewCashDrawerRepository(dbRead, dbWrite)

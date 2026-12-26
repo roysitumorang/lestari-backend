@@ -126,11 +126,12 @@ func (q *accountController) V1UpdateProfile(c fiber.Ctx) error {
 // V1SendPhoneCode godoc
 //
 //	@Summary		Send a phone verification code
-//	@Description	Sends a six-digit code to the number by WhatsApp or SMS. One code a minute; a code is valid for five minutes.
+//	@Description	Sends a six-digit code to the number by WhatsApp or SMS. One code a minute; a code is valid for five minutes. Answers 409 while the server can only send email.
 //	@Tags			Account
 //	@Param			request	body		models.PhoneVerificationRequest	true	"phone number"
 //	@Success		200		{object}	helper.Response{data=models.OTPSentResponse}
 //	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		409		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		429		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/account/phone-verification [post]
@@ -142,7 +143,7 @@ func (q *accountController) V1SendPhoneCode(c fiber.Ctx) error {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrPhoneVerification")
 		return err
 	}
-	if err = q.accountService.SendOTP(ctx, currentUserID(c), models.OTPPurposePhone, request.Phone, request.Channel, time.Now(), func(code string) string {
+	if err = q.accountService.SendOTP(ctx, currentUserID(c), models.OTPPurposePhone, request.Phone, request.Channel, time.Now(), helper.T(c, "Your Lestari code"), func(code string) string {
 		return helper.T(c, "Your Lestari verification code is {code}", "code", code)
 	}); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSendOTP")

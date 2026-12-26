@@ -141,7 +141,7 @@ func LangExplicit(c fiber.Ctx) bool {
 func T(c fiber.Ctx, s string, args ...any) string { return Lang(c).T(s, args...) }
 
 // ErrorHandler is installed as Fiber's ErrorHandler.
-func ErrorHandler(log func(err error)) fiber.ErrorHandler {
+func ErrorHandler(log func(c fiber.Ctx, err error)) fiber.ErrorHandler {
 	return func(c fiber.Ctx, err error) error {
 		var e *Error
 		var fe *fiber.Error
@@ -155,7 +155,7 @@ func ErrorHandler(log func(err error)) fiber.ErrorHandler {
 			e = NewError(fe.Code, code, fe.Message)
 		default:
 			if log != nil {
-				log(err)
+				log(c, err)
 			}
 			e = NewError(500, "internal_error", "Something went wrong. Please try again.")
 		}

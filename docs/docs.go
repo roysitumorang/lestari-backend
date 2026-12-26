@@ -168,7 +168,7 @@ const docTemplate = `{
         },
         "/account/phone-verification": {
             "post": {
-                "description": "Sends a six-digit code to the number by WhatsApp or SMS. One code a minute; a code is valid for five minutes.",
+                "description": "Sends a six-digit code to the number by WhatsApp or SMS. One code a minute; a code is valid for five minutes. Answers 409 while the server can only send email.",
                 "tags": [
                     "Account"
                 ],
@@ -205,6 +205,24 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "allOf": [
                                 {
@@ -13427,21 +13445,11 @@ const docTemplate = `{
         },
         "/settings/reset-data/otp": {
             "post": {
-                "description": "Only the owner can reset data. The code goes to the owner's email, or to their phone by WhatsApp when asked and a number is on file.",
+                "description": "Only the owner can reset data. The code goes to the owner's email.",
                 "tags": [
                     "Settings"
                 ],
                 "summary": "Send the data-reset code",
-                "parameters": [
-                    {
-                        "description": "where to send the code",
-                        "name": "request",
-                        "in": "body",
-                        "schema": {
-                            "$ref": "#/definitions/models.ResetOTPRequest"
-                        }
-                    }
-                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -13499,6 +13507,24 @@ const docTemplate = `{
                     },
                     "429": {
                         "description": "Too Many Requests",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
                         "schema": {
                             "allOf": [
                                 {
@@ -20114,19 +20140,6 @@ const docTemplate = `{
                 "year": {
                     "type": "integer",
                     "example": 2026
-                }
-            }
-        },
-        "models.ResetOTPRequest": {
-            "type": "object",
-            "properties": {
-                "channel": {
-                    "type": "string",
-                    "enum": [
-                        "email",
-                        "whatsapp"
-                    ],
-                    "example": "email"
                 }
             }
         },

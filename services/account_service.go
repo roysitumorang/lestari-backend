@@ -27,10 +27,10 @@ type AccountService interface {
 	// CheckPassword tells whether password is the user's password.
 	CheckPassword(ctx context.Context, userID uuid.UUID, password string) (bool, error)
 	// SendOTP creates a code for a purpose and sends message(code) over a channel.
-	SendOTP(ctx context.Context, userID uuid.UUID, purpose, target, channel string, at time.Time, message func(code string) string) error
+	SendOTP(ctx context.Context, userID uuid.UUID, purpose, target, channel string, at time.Time, subject string, message func(code string) string) error
 	ConfirmPhone(ctx context.Context, userID uuid.UUID, request *models.PhoneConfirmationRequest, at time.Time) error
-	// FindContact returns the email and phone a code can be sent to.
-	FindContact(ctx context.Context, userID uuid.UUID) (email string, phone *string, err error)
+	// FindEmail returns the address a code is sent to.
+	FindEmail(ctx context.Context, userID uuid.UUID) (string, error)
 	// CheckOTP consumes a code of a purpose; a wrong or expired one is a validation error of `field`.
 	CheckOTP(ctx context.Context, userID uuid.UUID, purpose, target, code, field string, at time.Time) error
 	// SetupTwoFactor creates the secret of an authenticator app; it takes effect once a code confirms it.
@@ -112,8 +112,11 @@ func (q *accountService) CheckPassword(ctx context.Context, userID uuid.UUID, pa
 	return middlewares.CheckPassword(passwordHash, password), nil
 }
 
-func (q *accountService) SendOTP(ctx context.Context, userID uuid.UUID, purpose, target, channel string, at time.Time, message func(code string) string) error {
+func (q *accountService) SendOTP(ctx context.Context, userID uuid.UUID, purpose, target, channel string, at time.Time, subject string, message func(code string) string) error {
 	ctxt := "AccountService-SendOTP"
+	if !q.sender.Supports(channel) {
+		return helper.Conflict("This server only sends email, so a phone number cannot be verified yet.")
+	}
 	// the code of a data reset is not bound to where it was sent
 	bound := target
 	if purpose == models.OTPPurposeResetData {
@@ -127,10 +130,11 @@ func (q *accountService) SendOTP(ctx context.Context, userID uuid.UUID, purpose,
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateOTP")
 		return err
 	}
-	if err = q.sender.Send(ctx, channel, target, message(code)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
+	if err = q.sender.Send(ctx, channel, target, subject, message(code)); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrSend")
+		return errNotSent()
 	}
-	return err
+	return nil
 }
 
 func (q *accountService) CheckOTP(ctx context.Context, userID uuid.UUID, purpose, target, code, field string, at time.Time) error {
@@ -160,12 +164,13 @@ func (q *accountService) ConfirmPhone(ctx context.Context, userID uuid.UUID, req
 	return err
 }
 
-func (q *accountService) FindContact(ctx context.Context, userID uuid.UUID) (email string, phone *string, err error) {
-	ctxt := "AccountService-FindContact"
-	if email, phone, err = q.userRepository.FindContact(ctx, userID); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindContact")
+func (q *accountService) FindEmail(ctx context.Context, userID uuid.UUID) (string, error) {
+	ctxt := "AccountService-FindEmail"
+	response, err := q.userRepository.FindEmail(ctx, userID)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindEmail")
 	}
-	return
+	return response, err
 }
 
 func (q *accountService) SetupTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, email string) (*models.TwoFactorSetup, error) {

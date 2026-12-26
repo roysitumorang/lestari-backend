@@ -25,7 +25,7 @@ type StaffService interface {
 	// DeleteStaffs deletes every staff member of the list or none: a missing id is ErrStaffNotFound.
 	DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, at time.Time) error
 	// ResendInvitation sends the invitation again to a staff member who has not signed in yet.
-	ResendInvitation(ctx context.Context, storeID, staffID uuid.UUID, message func(name string) string) error
+	ResendInvitation(ctx context.Context, storeID, staffID uuid.UUID, subject string, message func(name string) string) error
 }
 
 type staffService struct {
@@ -140,7 +140,7 @@ func (q *staffService) DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid
 	return nil
 }
 
-func (q *staffService) ResendInvitation(ctx context.Context, storeID, staffID uuid.UUID, message func(name string) string) error {
+func (q *staffService) ResendInvitation(ctx context.Context, storeID, staffID uuid.UUID, subject string, message func(name string) string) error {
 	ctxt := "StaffService-ResendInvitation"
 	staff, err := q.FindStaff(ctx, nil, models.NewStaffFilter().WithStoreIDs(storeID).WithStaffIDs(staffID))
 	if err != nil {
@@ -149,8 +149,9 @@ func (q *staffService) ResendInvitation(ctx context.Context, storeID, staffID uu
 	if staff.Status != models.UserStatusInvited {
 		return helper.Conflict("This staff member has already signed in.")
 	}
-	if err = q.sender.Send(ctx, "email", staff.Email, message(staff.Name)); err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrSend")
+	if err = q.sender.Send(ctx, "email", staff.Email, subject, message(staff.Name)); err != nil {
+		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrSend")
+		return errNotSent()
 	}
 	return err
 }

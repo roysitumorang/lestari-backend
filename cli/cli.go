@@ -8,6 +8,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/roysitumorang/lestari-backend/build"
+	"github.com/roysitumorang/lestari-backend/config"
 	"github.com/roysitumorang/lestari-backend/helper"
 )
 
@@ -16,6 +17,7 @@ func Run(ctx context.Context, args []string) error {
 	logger := helper.NewLogger()
 	// .env is optional: in containers the environment is set directly
 	_ = godotenv.Load(".env")
+	helper.SetErrorReporter(config.NewErrorReporter(config.Load()))
 	cmd := &cli.Command{
 		Name:  build.AppName,
 		Usage: "Lestari back-office API",

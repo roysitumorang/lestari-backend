@@ -64,7 +64,8 @@ func Log(ctx context.Context, level slog.Level, message, context, scope string) 
 	NewLogger().Log(ctx, level, message, fields...)
 }
 
-// Capture logs an error where it happened (pgx.ErrNoRows is not an error worth reporting).
+// Capture logs an error where it happened (pgx.ErrNoRows is not an error worth reporting). At level Error it also
+// emails it with the stack trace to ERROR_REPORT_EMAIL, unless a user caused it.
 func Capture(ctx context.Context, level slog.Level, err error, context, scope string) {
 	if err == nil || errors.Is(err, pgx.ErrNoRows) {
 		return
@@ -74,4 +75,8 @@ func Capture(ctx context.Context, level slog.Level, err error, context, scope st
 		fields = withCaller(fields)
 	}
 	NewLogger().Log(ctx, level, err.Error(), fields...)
+	if reporter := currentErrorReporter(); reporter != nil && level >= slog.LevelError && !isExpected(err) {
+		function, file := caller(1)
+		reporter.report(err, [][2]string{{"Context", context}, {"Scope", scope}, {"Function", function}, {"File", file}}, stackTrace(1))
+	}
 }

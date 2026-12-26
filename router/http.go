@@ -53,10 +53,17 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 			if repositories.IsInvalidText(err) {
 				err = helper.BadRequest("An id or value in the request is malformed; ids are UUIDs.")
 			}
-			return helper.ErrorHandler(func(err error) { log.Error("request failed", "err", err) })(c, err)
+			return helper.ErrorHandler(func(c fiber.Ctx, err error) {
+				helper.CaptureRequest(c.Context(), err, c.Method()+" "+c.Path(), "Router-ErrorHandler")
+			})(c, err)
 		},
 	})
-	app.Use(recoverer.New(recoverer.Config{EnableStackTrace: !cfg.IsProduction()}))
+	app.Use(recoverer.New(recoverer.Config{
+		EnableStackTrace: true,
+		StackTraceHandler: func(c fiber.Ctx, value any) {
+			helper.CapturePanic(c.Context(), value, c.Method()+" "+c.Path())
+		},
+	}))
 	app.Use(requestid.New(requestid.Config{Generator: utils.UUIDv4}))
 	if !cfg.IsProduction() || os.Getenv("ACCESS_LOG") == "1" {
 		app.Use(logger.New())

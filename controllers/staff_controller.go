@@ -283,7 +283,7 @@ func (q *staffController) V1ResendInvitation(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err = q.staffService.ResendInvitation(ctx, currentStoreID(c), staffID, func(name string) string {
+	if err = q.staffService.ResendInvitation(ctx, currentStoreID(c), staffID, helper.T(c, "Your invitation to Lestari"), func(name string) string {
 		return helper.T(c, "Hi {name}, you have been invited to Lestari. Sign in with this email address and the password your manager gave you.", "name", name)
 	}); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrResendInvitation")

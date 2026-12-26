@@ -79,6 +79,10 @@ lestari routes    # list every endpoint
 | `DB_READ_URL` | same as write | optional read replica |
 | `DB_MAX_CONNECTIONS` | pgx default | per pool of the server; `lestari migration` opens 2 and shows as `lestari-cli` in `pg_stat_activity` |
 | `LOG_LEVEL` | `info` | `error` logs only errors (JSON on stdout) |
+| `ERROR_REPORT_EMAIL` | – | address that gets an email for every error of the server, with file, line and stack trace. Needs the KIRIM.EMAIL account below |
+| `KIRIMEMAIL_USERNAME`, `KIRIMEMAIL_TOKEN`, `KIRIMEMAIL_DOMAIN` | – | the account at [KIRIM.EMAIL](https://smtp-docs.kirim.email) that sends the emails: username, API token and a domain verified there. Without them, messages go to the log |
+| `KIRIMEMAIL_FROM`, `KIRIMEMAIL_FROM_NAME` | `noreply@<domain>`, `Lestari` | the sender; the address must belong to the domain |
+| `KIRIMEMAIL_BASE_URL` | `https://smtp-app.kirim.email` | only to test against another server |
 | `API_PREFIX` | `/api/v1` | |
 | `CORS_ORIGINS` | *(all)* | comma-separated origins of the client, e.g. `https://backoffice.example.com` |
 | `PUBLIC_URL` | `http://localhost:8080` | used to build upload and share links |
@@ -121,7 +125,7 @@ main.go                 entry point
 cli/                    the commands, one file each: version, run, migration, seed, routes (urfave/cli)
 build/                  name, version, commit and build time of the binary (ldflags)
 config/                 environment, database pools, and the clients of outside services
-externals/              those clients: LogSender, which stands in for an SMS/WhatsApp/e-mail provider
+externals/              those clients: KirimEmailClient, and LogSender for development
 router/handler.go       composition root: pools → repositories → services (Service)
 router/http.go          Fiber app, middleware chain, controllers mounted per resource (+ integration tests)
 controllers/            HTTP handlers, one file per entity; open the transaction, call services, write the envelope
@@ -229,8 +233,13 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
   - `GET /sync` returns every product the first time and later, with `?since=<synced_at>`, only those changed or
     deleted. Categories, taxes, discounts, fees, payment methods, cash drawers and settings always come whole.
 - **Updates are partial.** `PUT` writes only the attributes present in the body; send `null` to clear one.
-- **Messages.** OTPs and invitations go through the `services.Sender` interface. `externals.LogSender` only writes them to
-  the log. For an SMS/WhatsApp/e-mail provider, add its client to `externals/` and create it in `config/sender.go`.
+- **Messages.** Codes and invitations go through the `services.Sender` interface, which `config/sender.go` creates:
+  `externals.KirimEmailClient` (KIRIM.EMAIL) with the `KIRIMEMAIL_…` variables, otherwise `externals.LogSender`, which only
+  writes them to the log. KIRIM.EMAIL sends email only, so a phone number cannot be verified with it.
+- **Errors.** `helper.Capture` logs an error and, with `ERROR_REPORT_EMAIL`, emails it with file, line and stack trace. So do
+  panics and every request that ends with status 500. What users cause (a duplicate, a malformed id, a request given up) is
+  not emailed. The same error is emailed once per 15 minutes with how often it happened, and at most 20 emails go out per
+  hour. Sending happens in the background and never slows a request down.
 - **Background jobs** (stock recalculation, data reset) run in-process and are
   recorded in the `jobs` table.
 
