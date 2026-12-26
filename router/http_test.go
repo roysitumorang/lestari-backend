@@ -63,7 +63,7 @@ func TestRoutesCoverContract(t *testing.T) {
 	if err = sc.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if n < 180 {
+	if n < 165 {
 		t.Fatalf("contract looks truncated: %d endpoints", n)
 	}
 }
@@ -293,7 +293,7 @@ func TestIntegrationEveryGET(t *testing.T) {
 	if len(skipped) > 0 {
 		t.Errorf("endpoints not exercised (seed has no matching row): %v", skipped)
 	}
-	if tested < 100 {
+	if tested < 90 {
 		t.Errorf("only %d GET endpoints tested", tested)
 	}
 }
@@ -312,7 +312,7 @@ func TestIntegrationRoundTrips(t *testing.T) {
 
 	// every editable resource: GET one row and PUT it back unchanged
 	for _, base := range []string{"/products", "/categories", "/discounts", "/taxes", "/fees", "/cash-drawers",
-		"/purchases", "/finance-entries", "/branches", "/staff", "/payment-methods"} {
+		"/finance-entries", "/branches", "/staff", "/payment-methods"} {
 		query := ""
 		if base == "/finance-entries" {
 			query = "?type=income" // the newest expense belongs to a shift and is not editable here
@@ -602,8 +602,8 @@ func TestIntegrationProductsAndStock(t *testing.T) {
 	}
 	h.json("GET", "/products/check-sku", nil, 422)
 	h.json("POST", "/products", map[string]any{"name": "Same SKU", "selling_price": 1, "sku": sku}, 409)
-	// stock cannot be changed through the product, and an unchanged update keeps updated_at
-	up := data(h.json("PUT", "/products/"+pid, map[string]any{"stock": 99, "name": "Stock probe"}, 200))
+	// an unchanged update keeps updated_at
+	up := data(h.json("PUT", "/products/"+pid, map[string]any{"stock": 10, "stock_shown": 10, "name": "Stock probe"}, 200))
 	if up["stock"].(float64) != 10 || up["updated_at"] != p["updated_at"] {
 		t.Errorf("update: stock %v updated_at %v (was %v)", up["stock"], up["updated_at"], p["updated_at"])
 	}
@@ -811,7 +811,7 @@ func TestIntegrationStockTransfers(t *testing.T) {
 	}
 }
 
-func TestIntegrationSalesAndPurchases(t *testing.T) {
+func TestIntegrationSales(t *testing.T) {
 	h := setup(t)
 	today := time.Now().Format("2006-01-02")
 	data := func(m map[string]any) map[string]any { d, _ := m["data"].(map[string]any); return d }
@@ -821,33 +821,12 @@ func TestIntegrationSalesAndPurchases(t *testing.T) {
 	p := data(h.json("POST", "/products", map[string]any{"name": "Trade probe", "selling_price": 10000, "purchase_price": 4000, "stock": 10}, 201))
 	pid := p["id"].(string)
 
-	// a purchase receives stock and averages the cost
-	h.json("POST", "/purchases", map[string]any{"purchase_date": today, "items": []any{}}, 422)
-	pu := data(h.json("POST", "/purchases", map[string]any{"purchase_date": today,
-		"items": []any{map[string]any{"product_id": pid, "quantity": 5, "unit_cost": 5000}}}, 201))
-	puID := pu["id"].(string)
-	if num(pu, "grand_total") != 25000 || !strings.HasPrefix(pu["receipt_number"].(string), "PO/") || len(pu["items"].([]any)) != 1 {
-		t.Fatalf("purchase: %v", pu)
+	// goods bought: the owner edits the stock and the prices
+	edited := data(h.json("PUT", "/products/"+pid, map[string]any{"stock": 11, "stock_shown": 10, "purchase_price": 4500}, 200))
+	if num(edited, "stock") != 11 || num(edited, "purchase_price") != 4500 {
+		t.Fatalf("edited stock: %v", edited)
 	}
-	prod := data(h.json("GET", "/products/"+pid, nil, 200))
-	if num(prod, "stock") != 15 || num(prod, "purchase_price") != 4333.33 {
-		t.Errorf("after purchase: stock %v cost %v", prod["stock"], prod["purchase_price"])
-	}
-	// an update that changes nothing keeps updated_at; new items replace the stock of the old ones
-	same := data(h.json("PUT", "/purchases/"+puID, map[string]any{"note": nil, "purchase_date": today}, 200))
-	if same["updated_at"] != pu["updated_at"] {
-		t.Errorf("unchanged purchase was written: %v → %v", pu["updated_at"], same["updated_at"])
-	}
-	changed := data(h.json("PUT", "/purchases/"+puID, map[string]any{"note": "probe", "items": []any{map[string]any{"product_id": pid, "quantity": 2, "unit_cost": 5000}}}, 200))
-	if num(changed, "grand_total") != 10000 || changed["note"] != "probe" || stock(pid) != 12 {
-		t.Errorf("edited purchase: total %v note %v stock %v", changed["grand_total"], changed["note"], stock(pid))
-	}
-	// sending goods back takes stock out, for no more than was bought
-	h.json("POST", "/purchases/"+puID+"/returns", map[string]any{"items": []any{map[string]any{"product_id": pid, "quantity": 3}}}, 422)
-	ret := data(h.json("POST", "/purchases/"+puID+"/returns", map[string]any{"items": []any{map[string]any{"product_id": pid, "quantity": 1}}}, 201))
-	if num(ret, "refund_amount") != 5000 || !strings.HasPrefix(ret["return_number"].(string), "RB/") || stock(pid) != 11 {
-		t.Errorf("purchase return: %v, stock %v", ret, stock(pid))
-	}
+	h.json("POST", "/purchases", map[string]any{}, 404)
 	// a cash sale takes stock and gives change; it cannot sell more than there is
 	item := func(q float64) []any { return []any{map[string]any{"product_id": pid, "quantity": q}} }
 	h.json("POST", "/sales", map[string]any{"items": item(99)}, 422)
@@ -944,7 +923,7 @@ func TestIntegrationSalesAndPurchases(t *testing.T) {
 		t.Errorf("daily sales: %v", daily)
 	}
 	pl := data(h.json("GET", "/reports/profit-loss?start_date="+today+"&end_date="+today, nil, 200))
-	if s, _ := pl["summary"].(map[string]any); s == nil || num(s, "purchase_total") < 10000 || len(pl["rows"].([]any)) != 1 {
+	if s, _ := pl["summary"].(map[string]any); s == nil || len(pl["rows"].([]any)) != 1 {
 		t.Errorf("profit and loss: %v", pl)
 	}
 	flow := data(h.json("GET", "/reports/cash-flow?start_date="+today+"&end_date="+today+"&type=expense&per_page=5", nil, 200))

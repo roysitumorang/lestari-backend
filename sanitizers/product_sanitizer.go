@@ -74,9 +74,8 @@ func ValidateProductRow(row map[string]any, create bool) (*models.ProductRequest
 	response.DiscountValue = b.number(v, response, "discount_value", new(float64(0)), nil)
 	response.WholesalePrices = b.document(v, response, "wholesale_prices")
 	response.TrackStock = b.boolean(v, response, "track_stock")
-	if create {
-		response.Stock = b.number(v, response, "stock", nil, nil)
-	}
+	response.Stock = b.number(v, response, "stock", nil, nil)
+	response.StockShown = b.number(v, response, "stock_shown", nil, nil)
 	response.IsAvailable = b.boolean(v, response, "is_available")
 	response.MinimumStock = b.number(v, response, "minimum_stock", new(float64(0)), nil)
 	response.ShelfLocation = b.text(v, response, "shelf_location")
@@ -160,6 +159,7 @@ func (b body) productVariants(v *helper.Validation, n nuller) []*models.ProductV
 		variant.SellingPrice = row.number(errs, variant, "selling_price", new(float64(0)), nil)
 		variant.PurchasePrice = row.number(errs, variant, "purchase_price", new(float64(0)), nil)
 		variant.Stock = row.number(errs, variant, "stock", nil, nil)
+		variant.StockShown = row.number(errs, variant, "stock_shown", nil, nil)
 		variant.MinimumStock = row.number(errs, variant, "minimum_stock", new(float64(0)), nil)
 		variant.IsAvailable = row.boolean(errs, variant, "is_available")
 		switch {

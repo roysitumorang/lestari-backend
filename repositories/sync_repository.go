@@ -107,7 +107,7 @@ func (q *syncRepository) FindDiscounts(ctx context.Context, storeID uuid.UUID) (
 
 func (q *syncRepository) FindFees(ctx context.Context, branchID uuid.UUID) ([]*models.SyncFee, error) {
 	ctxt := "SyncRepository-FindFees"
-	return queryRows[models.SyncFee](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.amount_type, t.amount FROM fees t WHERE t.branch_id = $1 AND t.applies_to IN ('sale', 'both') ORDER BY t.name", branchID)
+	return queryRows[models.SyncFee](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.amount_type, t.amount FROM fees t WHERE t.branch_id = $1 ORDER BY t.name", branchID)
 }
 
 func (q *syncRepository) FindPaymentMethods(ctx context.Context, branchID uuid.UUID) ([]*models.SyncPaymentMethod, error) {

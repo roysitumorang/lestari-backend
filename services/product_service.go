@@ -159,7 +159,7 @@ func (q *productService) UpdateProduct(
 		if err = q.setBarcode(ctx, tx, request.Inherit(parent)); err != nil {
 			return nil, err
 		}
-		return q.productRepository.UpdateProduct(ctx, tx, request)
+		return q.update(ctx, tx, request)
 	}
 	if err := q.checkReferences(ctx, tx, request); err != nil {
 		return nil, err
@@ -170,7 +170,7 @@ func (q *productService) UpdateProduct(
 	if err := q.setBarcode(ctx, tx, request); err != nil {
 		return nil, err
 	}
-	response, err := q.productRepository.UpdateProduct(ctx, tx, request)
+	response, err := q.update(ctx, tx, request)
 	if err != nil {
 		return nil, err
 	}

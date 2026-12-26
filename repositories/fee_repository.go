@@ -64,7 +64,6 @@ const feeColumns = `t.id
 	, t.name
 	, t.amount_type
 	, t.amount::float8
-	, t.applies_to
 	, t.created_at
 	, t.updated_at`
 
@@ -76,7 +75,6 @@ var feeSortings = map[string]string{
 	"name":        "t.name",
 	"amount_type": "t.amount_type",
 	"amount":      "t.amount",
-	"applies_to":  "t.applies_to",
 }
 
 func scanFee(row pgx.Row) (*models.Fee, error) {
@@ -87,7 +85,6 @@ func scanFee(row pgx.Row) (*models.Fee, error) {
 		&response.Name,
 		&response.AmountType,
 		&response.Amount,
-		&response.AppliesTo,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 	)
@@ -194,10 +191,9 @@ func (q *feeRepository) CreateFee(
 		, name
 		, amount_type
 		, amount
-		, applies_to
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7)
+	) VALUES ($1, $2, $3, $4, $5, $6)
 	RETURNING id`)
 	var id uuid.UUID
 	err := tx.QueryRow(
@@ -207,7 +203,6 @@ func (q *feeRepository) CreateFee(
 		request.Name,
 		request.AmountType,
 		request.Amount,
-		request.AppliesTo,
 		request.CreatedAt,
 		request.UpdatedAt,
 	).Scan(&id)
@@ -235,7 +230,6 @@ func (q *feeRepository) UpdateFee(
 	_, _ = sb.WriteString(`SELECT t.name
 		, t.amount_type
 		, t.amount::float8
-		, t.applies_to
 	FROM fees t
 	WHERE t.id = $1
 		AND t.branch_id = $2
@@ -250,7 +244,6 @@ func (q *feeRepository) UpdateFee(
 		&current.Name,
 		&current.AmountType,
 		&current.Amount,
-		&current.AppliesTo,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrFeeNotFound
@@ -283,13 +276,6 @@ func (q *feeRepository) UpdateFee(
 			_, _ = sb.WriteString(",")
 		}
 		_, _ = fmt.Fprintf(sb, " amount = $%d", n)
-	}
-	if current.AppliesTo != request.AppliesTo {
-		params = append(params, request.AppliesTo)
-		if n = len(params); n > 1 {
-			_, _ = sb.WriteString(",")
-		}
-		_, _ = fmt.Fprintf(sb, " applies_to = $%d", n)
 	}
 	if len(params) > 0 {
 		params = append(params, request.UpdatedAt)
@@ -342,10 +328,6 @@ func (q *feeRepository) buildCondition(request *models.FeeFilter, sb *strings.Bu
 	if len(request.BranchIDs) > 0 {
 		params = append(params, request.BranchIDs)
 		conds = append(conds, helper.Sprintf("t.branch_id = ANY($%d)", len(params)))
-	}
-	if request.AppliesTo != nil {
-		params = append(params, *request.AppliesTo)
-		conds = append(conds, helper.Sprintf("t.applies_to = $%d", len(params)))
 	}
 	if request.Keyword != "" {
 		params = append(params, "%"+request.Keyword+"%")

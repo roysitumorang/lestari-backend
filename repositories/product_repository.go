@@ -675,7 +675,7 @@ func (q *productRepository) LockForVariants(ctx context.Context, tx pgx.Tx, prod
 	if _, err = execute(ctx, tx, ctxt, "SELECT 1 FROM products t WHERE t.id = $1 FOR UPDATE", productID); err != nil {
 		return
 	}
-	// a purchase or a sale being saved ends first
+	// a sale being saved ends first
 	if _, err = execute(ctx, tx, ctxt, "SELECT 1 FROM branch_products t WHERE t.product_id = $1 ORDER BY t.id FOR UPDATE", productID); err != nil {
 		return
 	}
@@ -737,7 +737,6 @@ func (q *productRepository) FindUsedVariants(ctx context.Context, tx pgx.Tx, pro
 	WHERE t.id = ANY($1)
 		AND (
 			EXISTS(SELECT 1 FROM sale_items i WHERE i.product_id = t.id)
-			OR EXISTS(SELECT 1 FROM purchase_items i WHERE i.product_id = t.id)
 			OR EXISTS(SELECT 1 FROM stock_transfer_items i WHERE i.product_id = t.id)
 			OR EXISTS(SELECT 1 FROM stock_opname_items i WHERE i.product_id = t.id)
 			OR EXISTS(SELECT 1 FROM stock_movements i WHERE i.product_id = t.id AND i.reference <> $2)

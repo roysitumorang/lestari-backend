@@ -14,7 +14,7 @@ func TestCashierMay(t *testing.T) {
 	}
 	for _, route := range []string{
 		"GET /reports/profit-loss", "GET /products", "POST /products", "DELETE /sales/019b5a00-0000-7000-8000-000000000001", "GET /sales/export", "GET /sales/019b5a00-0000-7000-8000-000000000001/delivery-note", "GET /dashboard", "GET /staff", "PUT /settings/store",
-		"GET /settings/store", "POST /purchases", "GET /finance-entries", "POST /settings/reset-data", "GET /salesx", "GET /", "POST /stock-opnames/019b5a00-0000-7000-8000-000000000001/approve",
+		"GET /settings/store", "PUT /products/019b5a00-0000-7000-8000-000000000001", "GET /finance-entries", "POST /settings/reset-data", "GET /salesx", "GET /", "POST /stock-opnames/019b5a00-0000-7000-8000-000000000001/approve",
 	} {
 		method, path := split(route)
 		if CashierMay(method, path) {

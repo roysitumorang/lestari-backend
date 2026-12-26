@@ -436,33 +436,6 @@ definitions:
         example: 3
         type: integer
     type: object
-  models.DailyPurchasesRow:
-    properties:
-      date:
-        example: "2026-11-08"
-        type: string
-      grand_total:
-        example: 1925000
-        type: number
-      item_quantity:
-        example: 60
-        type: number
-      purchase_count:
-        example: 3
-        type: integer
-    type: object
-  models.DailyPurchasesSummary:
-    properties:
-      grand_total:
-        example: 1925000
-        type: number
-      item_quantity:
-        example: 60
-        type: number
-      purchase_count:
-        example: 3
-        type: integer
-    type: object
   models.DailySalesRow:
     properties:
       date:
@@ -744,13 +717,6 @@ definitions:
         - amount
         example: amount
         type: string
-      applies_to:
-        enum:
-        - sale
-        - purchase
-        - both
-        example: sale
-        type: string
       created_at:
         example: "2026-11-08T10:32:00+07:00"
         type: string
@@ -775,13 +741,6 @@ definitions:
         - percent
         - amount
         example: amount
-        type: string
-      applies_to:
-        enum:
-        - sale
-        - purchase
-        - both
-        example: sale
         type: string
       name:
         example: Packaging
@@ -1304,6 +1263,13 @@ definitions:
         example: P000001
         type: string
       stock:
+        description: the stock; a change is recorded in the stock history. Ignored
+          for a product with variants
+        example: 24
+        type: number
+      stock_shown:
+        description: 'the stock shown when it was edited: sales made since then keep
+          counting'
         example: 24
         type: number
       tax_id:
@@ -1400,7 +1366,12 @@ definitions:
         example: P000001-LARGE
         type: string
       stock:
-        description: the opening stock of a new variant; ignored for one that exists
+        description: the stock of the variant; a change is recorded in its stock history
+        example: 8
+        type: number
+      stock_shown:
+        description: 'the stock shown when it was edited: sales made since then keep
+          counting'
         example: 8
         type: number
     type: object
@@ -1526,177 +1497,6 @@ definitions:
       other_income:
         example: 0
         type: number
-      purchase_total:
-        example: 1925000
-        type: number
-    type: object
-  models.Purchase:
-    properties:
-      created_at:
-        example: "2026-11-08T10:32:00+07:00"
-        type: string
-      discount_total:
-        example: 0
-        type: number
-      fee_total:
-        example: 25000
-        type: number
-      grand_total:
-        example: 1925000
-        type: number
-      id:
-        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d80
-        type: string
-      invoice_number:
-        example: INV-88213
-        type: string
-      items:
-        items:
-          $ref: '#/definitions/models.PurchaseItem'
-        type: array
-      note:
-        example: monthly restock
-        type: string
-      payment_method:
-        enum:
-        - cash
-        - debit
-        - credit_card
-        - qris
-        - e_wallet
-        - bank_transfer
-        - other
-        example: bank_transfer
-        type: string
-      purchase_date:
-        example: "2026-11-08"
-        type: string
-      receipt_number:
-        example: PO/20261108/0003
-        type: string
-      staff_name:
-        example: Abigael Lestari
-        type: string
-      subtotal:
-        example: 1900000
-        type: number
-      tax_total:
-        example: 0
-        type: number
-      updated_at:
-        example: "2026-11-08T10:32:00+07:00"
-        type: string
-    type: object
-  models.PurchaseItem:
-    properties:
-      discount_amount:
-        example: 0
-        type: number
-      product_id:
-        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e
-        type: string
-      product_name:
-        example: Gula Aren 1 kg
-        type: string
-      quantity:
-        example: 20
-        type: number
-      subtotal:
-        example: 1900000
-        type: number
-      unit:
-        example: kg
-        type: string
-      unit_cost:
-        example: 95000
-        type: number
-    type: object
-  models.PurchaseItemRequest:
-    properties:
-      discount_amount:
-        example: 0
-        minimum: 0
-        type: number
-      product_id:
-        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e
-        type: string
-      quantity:
-        example: 20
-        minimum: 0
-        type: number
-      unit:
-        example: kg
-        type: string
-      unit_cost:
-        example: 95000
-        minimum: 0
-        type: number
-    type: object
-  models.PurchaseRequest:
-    properties:
-      discount_total:
-        example: 0
-        minimum: 0
-        type: number
-      fee_total:
-        example: 25000
-        minimum: 0
-        type: number
-      invoice_number:
-        example: INV-88213
-        type: string
-      items:
-        items:
-          $ref: '#/definitions/models.PurchaseItemRequest'
-        type: array
-      note:
-        example: monthly restock
-        type: string
-      payment_method:
-        enum:
-        - cash
-        - debit
-        - credit_card
-        - qris
-        - e_wallet
-        - bank_transfer
-        - other
-        example: bank_transfer
-        type: string
-      purchase_date:
-        example: "2026-11-08"
-        type: string
-      tax_total:
-        example: 0
-        minimum: 0
-        type: number
-    type: object
-  models.PurchaseTransactionsRow:
-    properties:
-      grand_total:
-        example: 1925000
-        type: number
-      id:
-        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a
-        type: string
-      purchase_date:
-        example: "2026-11-08"
-        type: string
-      receipt_number:
-        example: PO/20261108/0003
-        type: string
-      staff_name:
-        example: Abigael Lestari
-        type: string
-    type: object
-  models.PurchaseTransactionsSummary:
-    properties:
-      grand_total:
-        example: 1925000
-        type: number
-      purchase_count:
-        example: 3
-        type: integer
     type: object
   models.ReceiptSetting:
     properties:
@@ -1898,12 +1698,6 @@ definitions:
         items:
           $ref: '#/definitions/models.ReturnItem'
         type: array
-      purchase_id:
-        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d80
-        type: string
-      purchase_number:
-        example: PO/20261108/0003
-        type: string
       reason:
         example: wrong size
         type: string
@@ -1967,7 +1761,7 @@ definitions:
         example: cash
         type: string
       shift_id:
-        description: the open shift whose drawer paid the refund; only for a sale
+        description: the open shift whose drawer paid the refund
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f
         type: string
     type: object
@@ -2621,7 +2415,6 @@ definitions:
         - adjustment
         - opname
         - sale
-        - purchase
         - return
         - transfer_in
         - transfer_out
@@ -3002,14 +2795,6 @@ definitions:
         type: string
       province_id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a
-        type: string
-      stock_valuation_method:
-        enum:
-        - default
-        - fifo
-        - lifo
-        - average
-        example: average
         type: string
       timezone:
         enum:
@@ -5613,20 +5398,11 @@ paths:
         in: query
         name: q
         type: string
-      - description: only rows with this applies to
-        enum:
-        - sale
-        - purchase
-        - both
-        in: query
-        name: applies_to
-        type: string
       - description: sort field
         enum:
         - name
         - amount_type
         - amount
-        - applies_to
         - created_at
         - updated_at
         in: query
@@ -7819,516 +7595,6 @@ paths:
       summary: Download price labels
       tags:
       - Products
-  /purchase-returns:
-    get:
-      description: Goods sent back from purchases, newest first.
-      parameters:
-      - description: search in return number, purchase number
-        in: query
-        name: q
-        type: string
-      - description: returns on or after this date (YYYY-MM-DD)
-        in: query
-        name: start_date
-        type: string
-      - description: returns on or before this date (YYYY-MM-DD)
-        in: query
-        name: end_date
-        type: string
-      - description: sort field
-        enum:
-        - created_at
-        - return_number
-        - refund_method
-        - refund_amount
-        - cashier_name
-        - item_count
-        in: query
-        name: sort
-        type: string
-      - default: asc
-        description: sort direction
-        enum:
-        - asc
-        - desc
-        in: query
-        name: order
-        type: string
-      - default: 1
-        description: page, from 1
-        in: query
-        name: page
-        type: integer
-      - default: 25
-        description: rows per page
-        in: query
-        maximum: 1000
-        name: per_page
-        type: integer
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  allOf:
-                  - $ref: '#/definitions/helper.Pagination'
-                  - properties:
-                      rows:
-                        items:
-                          $ref: '#/definitions/models.Return'
-                        type: array
-                    type: object
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: List purchase returns
-      tags:
-      - Purchases
-  /purchase-returns/{id}:
-    get:
-      parameters:
-      - description: return id (UUID)
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/models.Return'
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "404":
-          description: Not Found
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Show a purchase return
-      tags:
-      - Purchases
-  /purchase-returns/export:
-    get:
-      description: The rows of the list (same filters and sorting, up to 50,000) as
-        a file.
-      parameters:
-      - default: xlsx
-        description: file format
-        enum:
-        - xlsx
-        - csv
-        - pdf
-        in: query
-        name: format
-        type: string
-      - description: search in return number, purchase number
-        in: query
-        name: q
-        type: string
-      - description: returns on or after this date (YYYY-MM-DD)
-        in: query
-        name: start_date
-        type: string
-      - description: returns on or before this date (YYYY-MM-DD)
-        in: query
-        name: end_date
-        type: string
-      produces:
-      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-      - text/csv
-      - application/pdf
-      responses:
-        "200":
-          description: OK
-          schema:
-            type: file
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Export purchase returns
-      tags:
-      - Purchases
-  /purchases:
-    get:
-      description: Purchases of the active branch, newest first.
-      parameters:
-      - description: search in number, invoice number
-        in: query
-        name: q
-        type: string
-      - description: purchases on or after this date (YYYY-MM-DD)
-        in: query
-        name: start_date
-        type: string
-      - description: purchases on or before this date (YYYY-MM-DD)
-        in: query
-        name: end_date
-        type: string
-      - description: sort field
-        enum:
-        - purchase_date
-        - receipt_number
-        - invoice_number
-        - subtotal
-        - grand_total
-        - staff_name
-        - created_at
-        in: query
-        name: sort
-        type: string
-      - default: asc
-        description: sort direction
-        enum:
-        - asc
-        - desc
-        in: query
-        name: order
-        type: string
-      - default: 1
-        description: page, from 1
-        in: query
-        name: page
-        type: integer
-      - default: 25
-        description: rows per page
-        in: query
-        maximum: 1000
-        name: per_page
-        type: integer
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  allOf:
-                  - $ref: '#/definitions/helper.Pagination'
-                  - properties:
-                      rows:
-                        items:
-                          $ref: '#/definitions/models.Purchase'
-                        type: array
-                    type: object
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: List purchases
-      tags:
-      - Purchases
-    post:
-      description: The number (PO/YYYYMMDD/NNNN) is generated. The stock of every
-        item comes in at its cost after discount and the purchase price of the product
-        becomes the weighted average.
-      parameters:
-      - description: purchase
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/models.PurchaseRequest'
-      responses:
-        "201":
-          description: Created
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/models.Purchase'
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "422":
-          description: Unprocessable Entity
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Record a purchase
-      tags:
-      - Purchases
-  /purchases/{id}:
-    delete:
-      description: The stock of its items is taken back.
-      parameters:
-      - description: purchase id (UUID)
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "204":
-          description: No Content
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "404":
-          description: Not Found
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Delete a purchase
-      tags:
-      - Purchases
-    get:
-      parameters:
-      - description: purchase id (UUID)
-        in: path
-        name: id
-        required: true
-        type: string
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/models.Purchase'
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "404":
-          description: Not Found
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Show a purchase
-      tags:
-      - Purchases
-    put:
-      description: 'Only the attributes sent are changed, and only those that differ
-        are written. Sending items replaces every line: the stock of the old lines
-        is taken back and the new lines are received. The totals follow.'
-      parameters:
-      - description: purchase id (UUID)
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: attributes to change
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/models.PurchaseRequest'
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/models.Purchase'
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "404":
-          description: Not Found
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "422":
-          description: Unprocessable Entity
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Update a purchase
-      tags:
-      - Purchases
-  /purchases/{id}/returns:
-    post:
-      description: Every item must be on the purchase, for no more than what was bought
-        and not yet returned; its stock goes out and the refund is worked out from
-        what was paid for it. The number (RB/YYYYMMDD/NNNN) is generated.
-      parameters:
-      - description: purchase id (UUID)
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: items to return
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/models.ReturnRequest'
-      responses:
-        "201":
-          description: Created
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/models.Return'
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "404":
-          description: Not Found
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "422":
-          description: Unprocessable Entity
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Return items of a purchase
-      tags:
-      - Purchases
-  /purchases/export:
-    get:
-      description: The rows of the list (same filters and sorting, up to 50,000) as
-        a file.
-      parameters:
-      - default: xlsx
-        description: file format
-        enum:
-        - xlsx
-        - csv
-        - pdf
-        in: query
-        name: format
-        type: string
-      - description: search in number, invoice number
-        in: query
-        name: q
-        type: string
-      - description: purchases on or after this date (YYYY-MM-DD)
-        in: query
-        name: start_date
-        type: string
-      - description: purchases on or before this date (YYYY-MM-DD)
-        in: query
-        name: end_date
-        type: string
-      produces:
-      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-      - text/csv
-      - application/pdf
-      responses:
-        "200":
-          description: OK
-          schema:
-            type: file
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Export purchases
-      tags:
-      - Purchases
   /regions/cities:
     get:
       parameters:
@@ -8622,8 +7888,8 @@ paths:
       - Reports
   /reports/cash-flow:
     get:
-      description: 'Every movement of money in the period: sales, purchases, debt
-        payments, cash entries and refunds.'
+      description: 'Every movement of money in the period: sales, cash entries and
+        refunds.'
       parameters:
       - description: first day of the period (YYYY-MM-DD); today by default
         in: query
@@ -8755,120 +8021,6 @@ paths:
                   $ref: '#/definitions/helper.ErrorData'
               type: object
       summary: 'Export: cash flow'
-      tags:
-      - Reports
-  /reports/daily-purchases:
-    get:
-      description: The purchases of every day with a purchase in the period.
-      parameters:
-      - description: first day of the period (YYYY-MM-DD); today by default
-        in: query
-        name: start_date
-        type: string
-      - description: last day of the period (YYYY-MM-DD); today by default
-        in: query
-        name: end_date
-        type: string
-      - description: search text
-        in: query
-        name: q
-        type: string
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  allOf:
-                  - $ref: '#/definitions/helper.Pagination'
-                  - properties:
-                      rows:
-                        items:
-                          $ref: '#/definitions/models.DailyPurchasesRow'
-                        type: array
-                      summary:
-                        $ref: '#/definitions/models.DailyPurchasesSummary'
-                      totals:
-                        $ref: '#/definitions/models.DailyPurchasesSummary'
-                    type: object
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "422":
-          description: Unprocessable Entity
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Purchases per day
-      tags:
-      - Reports
-  /reports/daily-purchases/export:
-    get:
-      description: Every row of the report (same filters) as a file; a totals row
-        closes it.
-      parameters:
-      - default: xlsx
-        description: file format
-        enum:
-        - xlsx
-        - csv
-        - pdf
-        in: query
-        name: format
-        type: string
-      - description: first day of the period (YYYY-MM-DD); today by default
-        in: query
-        name: start_date
-        type: string
-      - description: last day of the period (YYYY-MM-DD); today by default
-        in: query
-        name: end_date
-        type: string
-      - description: search text
-        in: query
-        name: q
-        type: string
-      produces:
-      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-      - text/csv
-      - application/pdf
-      responses:
-        "200":
-          description: OK
-          schema:
-            type: file
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "422":
-          description: Unprocessable Entity
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: 'Export: purchases per day'
       tags:
       - Reports
   /reports/daily-sales:
@@ -9290,136 +8442,6 @@ paths:
                   $ref: '#/definitions/helper.ErrorData'
               type: object
       summary: 'Export: profit and loss per day'
-      tags:
-      - Reports
-  /reports/purchase-transactions:
-    get:
-      description: Every purchase of the period.
-      parameters:
-      - description: first day of the period (YYYY-MM-DD); today by default
-        in: query
-        name: start_date
-        type: string
-      - description: last day of the period (YYYY-MM-DD); today by default
-        in: query
-        name: end_date
-        type: string
-      - description: only recorded by this staff member (UUID)
-        in: query
-        name: staff_id
-        type: string
-      - description: search text
-        in: query
-        name: q
-        type: string
-      - default: 1
-        description: page, from 1
-        in: query
-        name: page
-        type: integer
-      - default: 50
-        description: rows per page
-        in: query
-        maximum: 1000
-        name: per_page
-        type: integer
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  allOf:
-                  - $ref: '#/definitions/helper.Pagination'
-                  - properties:
-                      rows:
-                        items:
-                          $ref: '#/definitions/models.PurchaseTransactionsRow'
-                        type: array
-                      summary:
-                        $ref: '#/definitions/models.PurchaseTransactionsSummary'
-                    type: object
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "422":
-          description: Unprocessable Entity
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Purchase transactions
-      tags:
-      - Reports
-  /reports/purchase-transactions/export:
-    get:
-      description: Every row of the report (same filters) as a file.
-      parameters:
-      - default: xlsx
-        description: file format
-        enum:
-        - xlsx
-        - csv
-        - pdf
-        in: query
-        name: format
-        type: string
-      - description: first day of the period (YYYY-MM-DD); today by default
-        in: query
-        name: start_date
-        type: string
-      - description: last day of the period (YYYY-MM-DD); today by default
-        in: query
-        name: end_date
-        type: string
-      - description: only recorded by this staff member (UUID)
-        in: query
-        name: staff_id
-        type: string
-      - description: search text
-        in: query
-        name: q
-        type: string
-      produces:
-      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-      - text/csv
-      - application/pdf
-      responses:
-        "200":
-          description: OK
-          schema:
-            type: file
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "422":
-          description: Unprocessable Entity
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: 'Export: purchase transactions'
       tags:
       - Reports
   /reports/sales-by-category:
@@ -11308,8 +10330,8 @@ paths:
     post:
       description: Deletes the chosen kinds of data of the active branch in a background
         job, after the owner confirms with the code of POST /settings/reset-data/otp.
-        Dated data (sales, purchases, shifts) can be limited to a year or a month.
-        This cannot be undone.
+        Dated data (sales, shifts) can be limited to a year or a month. This cannot
+        be undone.
       parameters:
       - description: what to delete
         in: body

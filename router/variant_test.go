@@ -70,19 +70,30 @@ func TestIntegrationVariants(t *testing.T) {
 	h.json("POST", "/sales/"+sale["id"].(string)+"/returns", map[string]any{"items": []any{map[string]any{"product_id": l, "quantity": 1}}}, 201)
 	stocks(12, 6)
 
-	// purchases, adjustments and opnames take a variant, not the parent
-	today := time.Now().Format(time.DateOnly)
-	h.json("POST", "/purchases", map[string]any{"purchase_date": today, "items": []any{map[string]any{"product_id": m, "quantity": 12, "unit_cost": 34000}}}, 201)
+	// goods bought are typed over the stock of a variant; that of the parent is their sum
+	h.json("PUT", "/products/"+pid, map[string]any{"stock": 999, "variants": []any{
+		map[string]any{"id": m, "stock": 24, "stock_shown": 12, "purchase_price": 32000},
+		map[string]any{"id": l, "stock": 6, "stock_shown": 6},
+	}}, 200)
 	stocks(24, 6)
 	if v := variantsOf(show())["M"]; number(v, "purchase_price") != 32000 {
-		t.Errorf("average cost: %v", v)
+		t.Errorf("cost: %v", v)
 	}
-	h.json("POST", "/purchases", map[string]any{"purchase_date": today, "items": []any{map[string]any{"product_id": pid, "quantity": 1, "unit_cost": 1}}}, 422)
+	history := func(id string) []any {
+		return dataOf(h.json("GET", "/inventory/stocks/"+id+"/movements", nil, 200))["rows"].([]any)
+	}
+	if last := history(m)[0].(map[string]any); last["reference"] != "Product edit" || number(last, "quantity_change") != 12 || number(last, "unit_cost") != 32000 {
+		t.Errorf("history of the edit: %v", last)
+	}
+	if n := len(history(l)); n != 3 {
+		t.Errorf("an unchanged stock was recorded: %d movements", n)
+	}
+	// opnames take a variant, not the parent
 	h.json("POST", "/stock-opnames", map[string]any{"items": []any{map[string]any{"product_id": pid, "physical_stock": 1}}}, 422)
 
 	// the parent passes its name on; variants change by id, and one without sales can go
 	h.json("PUT", "/products/"+pid, map[string]any{"name": "Tee " + code, "variants": []any{
-		map[string]any{"id": m, "selling_price": 51000, "stock": 1000},
+		map[string]any{"id": m, "selling_price": 51000},
 		map[string]any{"id": l, "name": "L"},
 		map[string]any{"name": "S", "selling_price": 45000, "stock": 1},
 	}}, 200)

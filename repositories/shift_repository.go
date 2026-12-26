@@ -64,7 +64,7 @@ const (
 	LEFT JOIN users u ON u.id = t.cashier_id
 	CROSS JOIN LATERAL (
 		SELECT COALESCE((SELECT SUM(s.grand_total) FROM sales s WHERE s.shift_id = t.id AND s.payment_method = 'cash'), 0) AS sales
-			, COALESCE((SELECT SUM(r.refund_amount) FROM returns r WHERE r.shift_id = t.id AND r.kind = 'sale' AND r.refund_method = 'cash'), 0) AS refunds
+			, COALESCE((SELECT SUM(r.refund_amount) FROM returns r WHERE r.shift_id = t.id AND r.refund_method = 'cash'), 0) AS refunds
 			, COALESCE((SELECT SUM(f.amount) FROM finance_entries f WHERE f.shift_id = t.id), 0) AS expenses
 	) c `
 )

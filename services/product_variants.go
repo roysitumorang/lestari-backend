@@ -174,10 +174,11 @@ func (q *productService) saveVariants(ctx context.Context, tx pgx.Tx, parent *mo
 			return err
 		}
 		item.Apply(variant).UpdatedAt = at
+		variant.Actor = actor
 		if err = q.setBarcode(ctx, tx, variant); err != nil {
 			return err
 		}
-		if _, err = q.productRepository.UpdateProduct(ctx, tx, variant); err != nil {
+		if _, err = q.update(ctx, tx, variant); err != nil {
 			return err
 		}
 	}

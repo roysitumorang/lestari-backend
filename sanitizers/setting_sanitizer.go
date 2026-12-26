@@ -92,7 +92,6 @@ func ValidateSetting(c fiber.Ctx, key string) (map[string]any, error) {
 		keep(q, "city_id", q.b.id(q.v, q.nulls, "city_id"))
 		q.number("latitude", new(float64(-90)), new(float64(90)))
 		q.number("longitude", new(float64(-180)), new(float64(180)))
-		q.choice("stock_valuation_method", "default", "fifo", "lifo", "average")
 		q.choice("currency", "IDR", "MYR", "SGD", "USD", "AUD", "EUR")
 		q.choice("timezone", "Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura")
 		q.flags("allow_negative_stock")

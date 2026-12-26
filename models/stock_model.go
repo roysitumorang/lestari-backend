@@ -2,6 +2,7 @@ package models
 
 import (
 	"errors"
+	"math"
 	"time"
 	"uuid"
 )
@@ -128,7 +129,7 @@ type StockMovement struct {
 	ProductID      uuid.UUID `json:"-"`
 	Actor          Actor     `json:"-"`
 	CreatedAt      time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	Type           string    `json:"type" example:"adjustment" enums:"adjustment,opname,sale,purchase,return,transfer_in,transfer_out"`
+	Type           string    `json:"type" example:"adjustment" enums:"adjustment,opname,sale,return,transfer_in,transfer_out"`
 	Reference      string    `json:"reference" example:"Manual adjustment"`
 	QuantityChange float64   `json:"quantity_change" example:"-2"`
 	StockAfter     float64   `json:"stock_after" example:"22"`
@@ -162,6 +163,30 @@ type StockChange struct {
 	// At is when it happened; ReceivedAt when the server learned of it, for sales made offline (At when empty).
 	At,
 	ReceivedAt time.Time
+}
+
+// StockEdit is a stock typed over in the product form. Shown is what the form showed: sales that arrived since then keep
+// counting, because the difference is applied. Without Shown the stock becomes To.
+type StockEdit struct {
+	To    float64
+	Shown *float64
+}
+
+// NewStockEdit is nil when no stock was sent.
+func NewStockEdit(to, shown *float64) *StockEdit {
+	if to == nil {
+		return nil
+	}
+	return &StockEdit{To: *to, Shown: shown}
+}
+
+// Change is what to add to the current stock.
+func (q *StockEdit) Change(current float64) float64 {
+	if q.Shown != nil {
+		current = *q.Shown
+	}
+	// quantities have three decimals
+	return math.Round((q.To-current)*1000) / 1000
 }
 
 // StockAdjustmentRequest is the body of POST /inventory/stocks/{product_id}/adjustments.

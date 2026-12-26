@@ -21,10 +21,8 @@ func init() {
 					, branch_id UUID NOT NULL REFERENCES branches (id) ON UPDATE CASCADE ON DELETE CASCADE
 					-- the shift whose drawer paid the refund
 					, shift_id UUID REFERENCES shifts (id) ON UPDATE CASCADE ON DELETE SET NULL
-					, kind text NOT NULL CHECK (kind IN ('sale', 'purchase'))
 					, return_number text NOT NULL
 					, sale_id UUID REFERENCES sales (id) ON UPDATE CASCADE ON DELETE SET NULL
-					, purchase_id UUID REFERENCES purchases (id) ON UPDATE CASCADE ON DELETE SET NULL
 					, refund_method text
 					, refund_amount numeric(18,2) NOT NULL DEFAULT 0
 					, reason text

@@ -161,10 +161,6 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.SettingService,
 		q.ActivityService,
 	).Mount(v1)
-	controllers.NewPurchaseController(
-		q.AuthService,
-		q.PurchaseService,
-	).Mount(v1.Group("/purchases"))
 	controllers.NewReturnController(
 		q.AuthService,
 		q.ReturnService,

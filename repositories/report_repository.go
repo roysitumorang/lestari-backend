@@ -17,8 +17,6 @@ type ReportRepository interface {
 	FindSalesTransactions(ctx context.Context, f *models.ReportFilter) ([]*models.ReportSale, *models.SalesTransactionsSummary, int64, error)
 	FindSalesByProduct(ctx context.Context, f *models.ReportFilter) ([]*models.SalesByProductRow, *models.SalesByProductSummary, int64, error)
 	FindSalesByCategory(ctx context.Context, f *models.ReportFilter) ([]*models.SalesByCategoryRow, *models.SalesByCategorySummary, int64, error)
-	FindDailyPurchases(ctx context.Context, f *models.ReportFilter) ([]*models.DailyPurchasesRow, *models.DailyPurchasesSummary, int64, error)
-	FindPurchaseTransactions(ctx context.Context, f *models.ReportFilter) ([]*models.PurchaseTransactionsRow, *models.PurchaseTransactionsSummary, int64, error)
 	FindCapital(ctx context.Context, f *models.ReportFilter) ([]*models.CapitalRow, *models.CapitalSummary, int64, error)
 	FindSaleFees(ctx context.Context, f *models.ReportFilter) ([]*models.FeeRow, *models.FeeSummary, int64, error)
 	FindTaxes(ctx context.Context, f *models.ReportFilter) ([]*models.TaxReportRow, *models.TaxReportSummary, int64, error)
@@ -81,7 +79,6 @@ func (q *reportRepository) FindProfitLoss(ctx context.Context, f *models.ReportF
 		, COALESCE(SUM(mdr_fees), 0) AS mdr_fees
 		, COALESCE(SUM(other_expenses), 0) AS other_expenses
 		, COALESCE(SUM(net_profit), 0) AS net_profit
-		, (SELECT COALESCE(SUM(p.grand_total), 0) FROM purchases p WHERE p.branch_id = $1 AND p.purchase_date BETWEEN $2::date AND $3::date) AS purchase_total
 	FROM (%s) t`, base), f.BranchID, f.StartDate, f.EndDate)
 }
 
@@ -98,17 +95,13 @@ func (q *reportRepository) FindCashFlow(ctx context.Context, f *models.ReportFil
 			FROM sales s
 			WHERE s.branch_id = $1 AND s.created_at::date BETWEEN $2::date AND $3::date AND s.paid_amount > 0
 			UNION ALL
-			SELECT p.purchase_date::timestamptz, 'expense', 'purchase', COALESCE(p.payment_method, 'cash'), 'Purchase ' || p.receipt_number, p.grand_total
-			FROM purchases p
-			WHERE p.branch_id = $1 AND p.purchase_date BETWEEN $2::date AND $3::date AND p.grand_total > 0
-			UNION ALL
 			SELECT f.entry_date::timestamptz, f.type, 'cash_entry', f.category, COALESCE(f.description, f.category), f.amount
 			FROM finance_entries f
 			WHERE f.branch_id = $1 AND f.entry_date BETWEEN $2::date AND $3::date
 			UNION ALL
 			SELECT r.created_at, 'expense', 'refund', COALESCE(r.refund_method, 'cash'), 'Refund ' || r.return_number, r.refund_amount
 			FROM returns r
-			WHERE r.branch_id = $1 AND r.kind = 'sale' AND r.created_at::date BETWEEN $2::date AND $3::date AND r.refund_amount > 0
+			WHERE r.branch_id = $1 AND r.created_at::date BETWEEN $2::date AND $3::date AND r.refund_amount > 0
 		) x
 		WHERE ($4 = '' OR x.type = $4)
 			AND ($5 = '' OR x.description ILIKE '%' || $5 || '%' OR x.category ILIKE '%' || $5 || '%')`
@@ -202,40 +195,6 @@ func (q *reportRepository) FindSalesByCategory(ctx context.Context, f *models.Re
 		, COALESCE(SUM(net_sales), 0) AS net_sales
 		, COALESCE(SUM(profit), 0) AS profit
 	FROM (%s) t`, base), f.BranchID, f.StartDate, f.EndDate, f.Keyword)
-}
-
-func (q *reportRepository) FindDailyPurchases(ctx context.Context, f *models.ReportFilter) ([]*models.DailyPurchasesRow, *models.DailyPurchasesSummary, int64, error) {
-	ctxt := "ReportRepository-FindDailyPurchases"
-	base := `SELECT p.purchase_date::text AS date
-			, COUNT(1) AS purchase_count
-			, COALESCE(SUM((SELECT SUM(i.quantity) FROM purchase_items i WHERE i.purchase_id = p.id)), 0) AS item_quantity
-			, SUM(p.grand_total) AS grand_total
-		FROM purchases p
-		WHERE p.branch_id = $1
-			AND p.purchase_date BETWEEN $2::date AND $3::date
-			AND ($4 = '' OR p.receipt_number ILIKE '%' || $4 || '%')
-		GROUP BY 1`
-	return findReport[models.DailyPurchasesRow, models.DailyPurchasesSummary](ctx, q.dbRead, ctxt, f, false, base, "1", sprintf(`SELECT COALESCE(SUM(purchase_count), 0)::bigint AS purchase_count
-		, COALESCE(SUM(item_quantity), 0) AS item_quantity
-		, COALESCE(SUM(grand_total), 0) AS grand_total
-	FROM (%s) t`, base), f.BranchID, f.StartDate, f.EndDate, f.Keyword)
-}
-
-func (q *reportRepository) FindPurchaseTransactions(ctx context.Context, f *models.ReportFilter) ([]*models.PurchaseTransactionsRow, *models.PurchaseTransactionsSummary, int64, error) {
-	ctxt := "ReportRepository-FindPurchaseTransactions"
-	base := `SELECT p.id
-			, p.purchase_date::text AS purchase_date
-			, p.receipt_number
-			, p.staff_name
-			, p.grand_total
-		FROM purchases p
-		WHERE p.branch_id = $1
-			AND p.purchase_date BETWEEN $2::date AND $3::date
-			AND ($4::uuid IS NULL OR p.staff_id = $4::uuid)
-			AND ($5 = '' OR p.receipt_number ILIKE '%' || $5 || '%')`
-	return findReport[models.PurchaseTransactionsRow, models.PurchaseTransactionsSummary](ctx, q.dbRead, ctxt, f, true, base, "p.purchase_date DESC, p.id DESC", sprintf(`SELECT COUNT(1) AS purchase_count
-		, COALESCE(SUM(grand_total), 0) AS grand_total
-	FROM (%s) t`, base), f.BranchID, f.StartDate, f.EndDate, f.StaffID, f.Keyword)
 }
 
 func (q *reportRepository) FindCapital(ctx context.Context, f *models.ReportFilter) ([]*models.CapitalRow, *models.CapitalSummary, int64, error) {

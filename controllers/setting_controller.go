@@ -320,7 +320,7 @@ func (q *settingController) V1ResetCode(c fiber.Ctx) error {
 // V1ResetData godoc
 //
 //	@Summary		Reset data
-//	@Description	Deletes the chosen kinds of data of the active branch in a background job, after the owner confirms with the code of POST /settings/reset-data/otp. Dated data (sales, purchases, shifts) can be limited to a year or a month. This cannot be undone.
+//	@Description	Deletes the chosen kinds of data of the active branch in a background job, after the owner confirms with the code of POST /settings/reset-data/otp. Dated data (sales, shifts) can be limited to a year or a month. This cannot be undone.
 //	@Tags			Settings
 //	@Param			request	body		models.ResetDataRequest	true	"what to delete"
 //	@Success		200		{object}	helper.Response{data=models.JobResponse}

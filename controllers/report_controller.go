@@ -20,10 +20,6 @@ func (q *reportController) mountReports(private fiber.Router) {
 	private.Get("/sales-by-product/export", q.V1SalesByProductExport)
 	private.Get("/sales-by-category", q.V1SalesByCategory)
 	private.Get("/sales-by-category/export", q.V1SalesByCategoryExport)
-	private.Get("/daily-purchases", q.V1DailyPurchases)
-	private.Get("/daily-purchases/export", q.V1DailyPurchasesExport)
-	private.Get("/purchase-transactions", q.V1PurchaseTransactions)
-	private.Get("/purchase-transactions/export", q.V1PurchaseTransactionsExport)
 	private.Get("/capital", q.V1Capital)
 	private.Get("/capital/export", q.V1CapitalExport)
 	private.Get("/fees/sales", q.V1SaleFees)
@@ -100,18 +96,6 @@ var (
 		{Key: "gross_sales", Label: "Gross", Format: "money"},
 		{Key: "net_sales", Label: "Net", Format: "money"},
 		{Key: "profit", Label: "Profit", Format: "money"},
-	}
-	dailyPurchasesColumns = []export.Column{
-		{Key: "date", Label: "Date", Format: "date"},
-		{Key: "purchase_count", Label: "Purchases", Format: "number"},
-		{Key: "item_quantity", Label: "Items", Format: "number"},
-		{Key: "grand_total", Label: "Total", Format: "money"},
-	}
-	purchaseTransactionsColumns = []export.Column{
-		{Key: "purchase_date", Label: "Date", Format: "date"},
-		{Key: "receipt_number", Label: "Number"},
-		{Key: "staff_name", Label: "Recorded by"},
-		{Key: "grand_total", Label: "Total", Format: "money"},
 	}
 	capitalColumns = []export.Column{
 		{Key: "product_name", Label: "Product"},
@@ -200,7 +184,7 @@ func (q *reportController) V1ProfitLossExport(c fiber.Ctx) error {
 // V1CashFlow godoc
 //
 //	@Summary		Cash flow
-//	@Description	Every movement of money in the period: sales, purchases, debt payments, cash entries and refunds.
+//	@Description	Every movement of money in the period: sales, cash entries and refunds.
 //	@Tags			Reports
 //	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
 //	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
@@ -379,78 +363,6 @@ func (q *reportController) V1SalesByCategory(c fiber.Ctx) error {
 //	@Router			/reports/sales-by-category/export [get]
 func (q *reportController) V1SalesByCategoryExport(c fiber.Ctx) error {
 	return reportExport(c, "ReportController-V1SalesByCategoryExport", true, true, "sales-by-category", "Sales by Category", salesByCategoryColumns, q.reportService.FindSalesByCategory)
-}
-
-// V1DailyPurchases godoc
-//
-//	@Summary		Purchases per day
-//	@Description	The purchases of every day with a purchase in the period.
-//	@Tags			Reports
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Param			q			query		string	false	"search text"
-//	@Success		200			{object}	helper.Response{data=helper.Pagination{rows=[]models.DailyPurchasesRow,summary=models.DailyPurchasesSummary,totals=models.DailyPurchasesSummary}}
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/daily-purchases [get]
-func (q *reportController) V1DailyPurchases(c fiber.Ctx) error {
-	return reportList(c, "ReportController-V1DailyPurchases", true, false, true, q.reportService.FindDailyPurchases)
-}
-
-// V1DailyPurchasesExport godoc
-//
-//	@Summary		Export: purchases per day
-//	@Description	Every row of the report (same filters) as a file; a totals row closes it.
-//	@Tags			Reports
-//	@Produce		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf
-//	@Param			format		query		string	false	"file format"	Enums(xlsx, csv, pdf)	default(xlsx)
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Param			q			query		string	false	"search text"
-//	@Success		200			{file}		binary
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/daily-purchases/export [get]
-func (q *reportController) V1DailyPurchasesExport(c fiber.Ctx) error {
-	return reportExport(c, "ReportController-V1DailyPurchasesExport", true, true, "daily-purchases", "Daily Purchases", dailyPurchasesColumns, q.reportService.FindDailyPurchases)
-}
-
-// V1PurchaseTransactions godoc
-//
-//	@Summary		Purchase transactions
-//	@Description	Every purchase of the period.
-//	@Tags			Reports
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Param			staff_id	query		string	false	"only recorded by this staff member (UUID)"
-//	@Param			q			query		string	false	"search text"
-//	@Param			page		query		int		false	"page, from 1"	default(1)
-//	@Param			per_page	query		int		false	"rows per page"	default(50)	maximum(1000)
-//	@Success		200			{object}	helper.Response{data=helper.Pagination{rows=[]models.PurchaseTransactionsRow,summary=models.PurchaseTransactionsSummary}}
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/purchase-transactions [get]
-func (q *reportController) V1PurchaseTransactions(c fiber.Ctx) error {
-	return reportList(c, "ReportController-V1PurchaseTransactions", true, true, false, q.reportService.FindPurchaseTransactions)
-}
-
-// V1PurchaseTransactionsExport godoc
-//
-//	@Summary		Export: purchase transactions
-//	@Description	Every row of the report (same filters) as a file.
-//	@Tags			Reports
-//	@Produce		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/pdf
-//	@Param			format		query		string	false	"file format"	Enums(xlsx, csv, pdf)	default(xlsx)
-//	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
-//	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
-//	@Param			staff_id	query		string	false	"only recorded by this staff member (UUID)"
-//	@Param			q			query		string	false	"search text"
-//	@Success		200			{file}		binary
-//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422			{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/reports/purchase-transactions/export [get]
-func (q *reportController) V1PurchaseTransactionsExport(c fiber.Ctx) error {
-	return reportExport(c, "ReportController-V1PurchaseTransactionsExport", true, false, "purchase-transactions", "Purchase Transactions", purchaseTransactionsColumns, q.reportService.FindPurchaseTransactions)
 }
 
 // V1Capital godoc

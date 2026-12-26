@@ -50,12 +50,8 @@ var resetStatements = map[string][]string{
 	"images":   {"UPDATE products SET image_url = NULL, updated_at = $4 WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1) AND image_url IS NOT NULL"},
 	"products": {"UPDATE products SET deleted_at = $4, updated_at = $4 WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1) AND deleted_at IS NULL AND created_at <= $4"},
 	"sales": {
-		"DELETE FROM returns WHERE branch_id = $1 AND kind = 'sale' AND created_at::date BETWEEN $2::date AND $3::date AND created_at <= $4",
+		"DELETE FROM returns WHERE branch_id = $1 AND created_at::date BETWEEN $2::date AND $3::date AND created_at <= $4",
 		"DELETE FROM sales WHERE branch_id = $1 AND created_at::date BETWEEN $2::date AND $3::date AND created_at <= $4",
-	},
-	"purchases": {
-		"DELETE FROM returns WHERE branch_id = $1 AND kind = 'purchase' AND created_at::date BETWEEN $2::date AND $3::date AND created_at <= $4",
-		"DELETE FROM purchases WHERE branch_id = $1 AND purchase_date BETWEEN $2::date AND $3::date AND created_at <= $4",
 	},
 	"staff":      {"UPDATE users SET deleted_at = $4 WHERE branch_id = $1 AND role <> 'owner' AND deleted_at IS NULL AND created_at <= $4"},
 	"taxes":      {"DELETE FROM taxes WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1) AND created_at <= $4"},

@@ -24,7 +24,7 @@ var (
 func NewSetting(key string) any {
 	switch key {
 	case SettingStore:
-		return &StoreSetting{CountryCode: "ID", Currency: "IDR", Timezone: "Asia/Jakarta", StockValuationMethod: "average"}
+		return &StoreSetting{CountryCode: "ID", Currency: "IDR", Timezone: "Asia/Jakarta"}
 	case SettingDefaultTax:
 		return &DefaultTaxSetting{}
 	case SettingServiceCharge:
@@ -41,24 +41,23 @@ func NewSetting(key string) any {
 
 // StoreSetting is the profile of the branch as documents show it.
 type StoreSetting struct {
-	LogoURL              *string    `json:"logo_url" example:"/uploads/logo.png"`
-	CoverURL             *string    `json:"cover_url" example:"/uploads/cover.jpg"`
-	Name                 string     `json:"name" example:"Apotik Lestari"`
-	OwnerName            *string    `json:"owner_name" example:"Abigael Lestari"`
-	Phone                *string    `json:"phone" example:"+6281234567890"`
-	Motto                *string    `json:"motto" example:"Sehat bersama Lestari"`
-	BusinessType         *string    `json:"business_type" example:"Pharmacy & beauty"`
-	BusinessTypeOther    *string    `json:"business_type_other" example:""`
-	Address              *string    `json:"address" example:"Jl. Sisingamangaraja No. 12, Balige"`
-	CountryCode          string     `json:"country_code" example:"ID" enums:"ID,MY,SG,TL"`
-	ProvinceID           *uuid.UUID `json:"province_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	CityID               *uuid.UUID `json:"city_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
-	PostalCode           *string    `json:"postal_code" example:"22312"`
-	Latitude             *float64   `json:"latitude" example:"2.3333" minimum:"-90" maximum:"90"`
-	Longitude            *float64   `json:"longitude" example:"99.0667" minimum:"-180" maximum:"180"`
-	StockValuationMethod string     `json:"stock_valuation_method" example:"average" enums:"default,fifo,lifo,average"`
-	Currency             string     `json:"currency" example:"IDR" enums:"IDR,MYR,SGD,USD,AUD,EUR"`
-	Timezone             string     `json:"timezone" example:"Asia/Jakarta" enums:"Asia/Jakarta,Asia/Makassar,Asia/Jayapura"`
+	LogoURL           *string    `json:"logo_url" example:"/uploads/logo.png"`
+	CoverURL          *string    `json:"cover_url" example:"/uploads/cover.jpg"`
+	Name              string     `json:"name" example:"Apotik Lestari"`
+	OwnerName         *string    `json:"owner_name" example:"Abigael Lestari"`
+	Phone             *string    `json:"phone" example:"+6281234567890"`
+	Motto             *string    `json:"motto" example:"Sehat bersama Lestari"`
+	BusinessType      *string    `json:"business_type" example:"Pharmacy & beauty"`
+	BusinessTypeOther *string    `json:"business_type_other" example:""`
+	Address           *string    `json:"address" example:"Jl. Sisingamangaraja No. 12, Balige"`
+	CountryCode       string     `json:"country_code" example:"ID" enums:"ID,MY,SG,TL"`
+	ProvinceID        *uuid.UUID `json:"province_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	CityID            *uuid.UUID `json:"city_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
+	PostalCode        *string    `json:"postal_code" example:"22312"`
+	Latitude          *float64   `json:"latitude" example:"2.3333" minimum:"-90" maximum:"90"`
+	Longitude         *float64   `json:"longitude" example:"99.0667" minimum:"-180" maximum:"180"`
+	Currency          string     `json:"currency" example:"IDR" enums:"IDR,MYR,SGD,USD,AUD,EUR"`
+	Timezone          string     `json:"timezone" example:"Asia/Jakarta" enums:"Asia/Jakarta,Asia/Makassar,Asia/Jayapura"`
 	// true: a sale may take stock below zero
 	AllowNegativeStock bool `json:"allow_negative_stock" example:"false"`
 }
@@ -137,7 +136,7 @@ type ResetDataRequest struct {
 }
 
 // ResetDataTypes are the kinds of data a reset can delete.
-var ResetDataTypes = []string{"images", "products", "sales", "purchases", "staff", "taxes", "discounts", "categories",
+var ResetDataTypes = []string{"images", "products", "sales", "staff", "taxes", "discounts", "categories",
 	"fees", "shifts", "held_transactions"}
 
 // DataReset is a validated reset of one branch. StartDate and EndDate (YYYY-MM-DD) bound the dated data.

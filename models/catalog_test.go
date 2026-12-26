@@ -10,7 +10,7 @@ import (
 // statusCodes are values the API stores and documents and messages print through the dictionary.
 var statusCodes = []string{
 	"pending", "completed", "cancelled", "failed",
-	"accepted", "rejected", "approved", "sale", "purchase",
+	"accepted", "rejected", "approved", "sale",
 }
 
 // TestCodesTranslated checks that the codes printed on documents have a Bahasa Indonesia entry.

@@ -14,8 +14,6 @@ type ReportService interface {
 	FindSalesTransactions(ctx context.Context, f *models.ReportFilter) ([]*models.ReportSale, *models.SalesTransactionsSummary, int64, error)
 	FindSalesByProduct(ctx context.Context, f *models.ReportFilter) ([]*models.SalesByProductRow, *models.SalesByProductSummary, int64, error)
 	FindSalesByCategory(ctx context.Context, f *models.ReportFilter) ([]*models.SalesByCategoryRow, *models.SalesByCategorySummary, int64, error)
-	FindDailyPurchases(ctx context.Context, f *models.ReportFilter) ([]*models.DailyPurchasesRow, *models.DailyPurchasesSummary, int64, error)
-	FindPurchaseTransactions(ctx context.Context, f *models.ReportFilter) ([]*models.PurchaseTransactionsRow, *models.PurchaseTransactionsSummary, int64, error)
 	FindCapital(ctx context.Context, f *models.ReportFilter) ([]*models.CapitalRow, *models.CapitalSummary, int64, error)
 	FindSaleFees(ctx context.Context, f *models.ReportFilter) ([]*models.FeeRow, *models.FeeSummary, int64, error)
 	FindTaxes(ctx context.Context, f *models.ReportFilter) ([]*models.TaxReportRow, *models.TaxReportSummary, int64, error)
@@ -64,16 +62,6 @@ func (q *reportService) FindSalesByProduct(ctx context.Context, f *models.Report
 
 func (q *reportService) FindSalesByCategory(ctx context.Context, f *models.ReportFilter) ([]*models.SalesByCategoryRow, *models.SalesByCategorySummary, int64, error) {
 	response, summary, total, err := q.reportRepository.FindSalesByCategory(ctx, f)
-	return response, summary, total, err
-}
-
-func (q *reportService) FindDailyPurchases(ctx context.Context, f *models.ReportFilter) ([]*models.DailyPurchasesRow, *models.DailyPurchasesSummary, int64, error) {
-	response, summary, total, err := q.reportRepository.FindDailyPurchases(ctx, f)
-	return response, summary, total, err
-}
-
-func (q *reportService) FindPurchaseTransactions(ctx context.Context, f *models.ReportFilter) ([]*models.PurchaseTransactionsRow, *models.PurchaseTransactionsSummary, int64, error) {
-	response, summary, total, err := q.reportRepository.FindPurchaseTransactions(ctx, f)
 	return response, summary, total, err
 }
 

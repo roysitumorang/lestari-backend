@@ -59,11 +59,10 @@ func feeError(err error) error {
 //	@Description	Fees of the active branch.
 //	@Tags			Fees
 //	@Param			q			query		string	false	"search in name"
-//	@Param			applies_to	query		string	false	"only rows with this applies to"	Enums(sale, purchase, both)
-//	@Param			sort		query		string	false	"sort field"						Enums(name, amount_type, amount, applies_to, created_at, updated_at)
-//	@Param			order		query		string	false	"sort direction"					Enums(asc, desc)	default(asc)
-//	@Param			page		query		int		false	"page, from 1"						default(1)
-//	@Param			per_page	query		int		false	"rows per page"						default(25)	maximum(1000)
+//	@Param			sort		query		string	false	"sort field"		Enums(name, amount_type, amount, created_at, updated_at)
+//	@Param			order		query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
+//	@Param			page		query		int		false	"page, from 1"		default(1)
+//	@Param			per_page	query		int		false	"rows per page"		default(25)	maximum(1000)
 //	@Success		200			{object}	helper.Response{data=helper.Pagination{rows=[]models.Fee}}
 //	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/fees [get]

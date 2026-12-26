@@ -534,7 +534,7 @@ func (q *productController) importRow(c fiber.Ctx, row map[string]any, update bo
 			}
 			return false, err
 		}
-		product.UpdatedAt = now
+		product.UpdatedAt, product.Actor = now, currentActor(c)
 	}
 	if key := helper.Str(row, "parent_sku"); key != "" && !update {
 		parent, err := q.productService.FindProduct(ctx, nil, models.NewProductFilter().WithBranchIDs(currentBranchID(c)).WithSKU(key))
@@ -551,6 +551,15 @@ func (q *productController) importRow(c fiber.Ctx, row map[string]any, update bo
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrValidateProductRow")
 		return false, err
+	}
+	if update {
+		// the stock in a file may be old: the stock import changes it
+		request.Stock = nil
+		for _, variant := range request.Variants {
+			if variant.ID != nil {
+				variant.Stock = nil
+			}
+		}
 	}
 	request.Apply(product)
 	if !update {

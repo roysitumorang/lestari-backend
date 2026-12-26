@@ -71,7 +71,9 @@ type Product struct {
 	ParentID        *uuid.UUID               `json:"parent_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
 	VariantName     *string                  `json:"variant_name" example:"Large"`
 	// name, and the variant after it
-	DisplayName     string            `json:"display_name" example:"Kopi Susu Gula Aren / Large"`
+	DisplayName string `json:"display_name" example:"Kopi Susu Gula Aren / Large"`
+	// StockEdit is the stock an update sets.
+	StockEdit       *StockEdit        `json:"-"`
 	HasVariants     bool              `json:"has_variants" example:"false"`
 	ImageURL        *string           `json:"image_url" example:"/uploads/kopi-susu.jpg"`
 	Name            string            `json:"name" example:"Kopi Susu Gula Aren"`
@@ -127,8 +129,10 @@ type ProductVariantRequest struct {
 	Barcode       *string    `json:"barcode" example:"8991234567891"`
 	SellingPrice  *float64   `json:"selling_price" example:"22000" minimum:"0"`
 	PurchasePrice *float64   `json:"purchase_price" example:"11500" minimum:"0"`
-	// the opening stock of a new variant; ignored for one that exists
-	Stock        *float64 `json:"stock" example:"8"`
+	// the stock of the variant; a change is recorded in its stock history
+	Stock *float64 `json:"stock" example:"8"`
+	// the stock shown when it was edited: sales made since then keep counting
+	StockShown   *float64 `json:"stock_shown" example:"8"`
 	MinimumStock *float64 `json:"minimum_stock" example:"2" minimum:"0"`
 	IsAvailable  *bool    `json:"is_available" example:"true"`
 }
@@ -150,7 +154,9 @@ func (q *ProductVariantRequest) Apply(variant *Product) *Product {
 	if q.PurchasePrice != nil {
 		variant.PurchasePrice = *q.PurchasePrice
 	}
-	if q.Stock != nil {
+	if variant.ID != uuid.Nil() {
+		variant.StockEdit = NewStockEdit(q.Stock, q.StockShown)
+	} else if q.Stock != nil {
 		variant.Stock = *q.Stock
 	}
 	if q.MinimumStock != nil || q.IsNull("minimum_stock") {
@@ -196,13 +202,16 @@ type ProductRequest struct {
 	DiscountValue   *float64        `json:"discount_value" example:"10" minimum:"0"`
 	WholesalePrices json.RawMessage `json:"wholesale_prices" swaggertype:"array,object"`
 	TrackStock      *bool           `json:"track_stock" example:"true"`
-	Stock           *float64        `json:"stock" example:"24"`
-	MinimumStock    *float64        `json:"minimum_stock" example:"5" minimum:"0"`
-	IsAvailable     *bool           `json:"is_available" example:"true"`
-	ShelfLocation   *string         `json:"shelf_location" example:"A-3"`
-	WeightGrams     *float64        `json:"weight_grams" example:"250" minimum:"0"`
-	TrackIMEI       *bool           `json:"track_imei" example:"true"`
-	Units           json.RawMessage `json:"units" swaggertype:"array,object"`
+	// the stock; a change is recorded in the stock history. Ignored for a product with variants
+	Stock *float64 `json:"stock" example:"24"`
+	// the stock shown when it was edited: sales made since then keep counting
+	StockShown    *float64        `json:"stock_shown" example:"24"`
+	MinimumStock  *float64        `json:"minimum_stock" example:"5" minimum:"0"`
+	IsAvailable   *bool           `json:"is_available" example:"true"`
+	ShelfLocation *string         `json:"shelf_location" example:"A-3"`
+	WeightGrams   *float64        `json:"weight_grams" example:"250" minimum:"0"`
+	TrackIMEI     *bool           `json:"track_imei" example:"true"`
+	Units         json.RawMessage `json:"units" swaggertype:"array,object"`
 	// the variants of a parent, all of them: one that is left out is removed
 	Variants    []*ProductVariantRequest `json:"variants"`
 	Ingredients json.RawMessage          `json:"ingredients" swaggertype:"array,object"`
@@ -256,7 +265,9 @@ func (q *ProductRequest) Apply(product *Product) *Product {
 	if q.TrackStock != nil {
 		product.TrackStock = *q.TrackStock
 	}
-	if q.Stock != nil {
+	if product.ID != uuid.Nil() {
+		product.StockEdit = NewStockEdit(q.Stock, q.StockShown)
+	} else if q.Stock != nil {
 		product.Stock = *q.Stock
 	}
 	if q.MinimumStock != nil || q.IsNull("minimum_stock") {

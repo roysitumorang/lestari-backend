@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/goccy/go-json"
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/roysitumorang/lestari-backend/helper"
@@ -69,10 +68,9 @@ func ValidateSale(c fiber.Ctx, now time.Time) (*models.SaleRequest, time.Time, e
 	return response, now, v.Err()
 }
 
-// FindReturns reads the list query of sales returns and purchase returns.
-func FindReturns(c fiber.Ctx, kind string) *models.ReturnFilter {
+// FindReturns reads the list query of sales returns.
+func FindReturns(c fiber.Ctx) *models.ReturnFilter {
 	response := &models.ReturnFilter{
-		Kind:     kind,
 		Keyword:  strings.TrimSpace(c.Query("q")),
 		Sortings: sortings(c, models.MapReturnSortings),
 	}
@@ -91,49 +89,6 @@ func ValidateReturn(c fiber.Ctx) (*models.ReturnRequest, error) {
 		response.RefundMethod = models.RefundMethodCash
 	}
 	return response, nil
-}
-
-// FindPurchases reads the list query of purchases.
-func FindPurchases(c fiber.Ctx) *models.PurchaseFilter {
-	response := &models.PurchaseFilter{
-		Keyword:  strings.TrimSpace(c.Query("q")),
-		Sortings: sortings(c, models.MapPurchaseSortings),
-	}
-	response.StartDate, response.EndDate = dateFilter(c)
-	response.Limit, response.Page = paging(c)
-	return response
-}
-
-// ValidatePurchase reads the body of a purchase. A new purchase needs a date and items; an update changes what was sent.
-func ValidatePurchase(c fiber.Ctx, create bool) (*models.PurchaseWrite, error) {
-	b, err := parseBody(c)
-	if err != nil {
-		return nil, err
-	}
-	response := &models.PurchaseWrite{}
-	v := &helper.Validation{}
-	response.PurchaseDate = b.date(v, response, "purchase_date")
-	response.InvoiceNumber = b.text(v, response, "invoice_number")
-	response.PaymentMethod = b.text(v, response, "payment_method", models.SalePaymentMethods...)
-	response.DiscountTotal = b.number(v, response, "discount_total", zero, nil)
-	response.TaxTotal = b.number(v, response, "tax_total", zero, nil)
-	response.FeeTotal = b.number(v, response, "fee_total", zero, nil)
-	response.Note = b.text(v, response, "note")
-	if raw, sent := b["items"]; sent && raw != nil {
-		response.HasItems = true
-		encoded, err := json.Marshal(raw)
-		if err == nil {
-			err = json.Unmarshal(encoded, &response.Items)
-		}
-		if err != nil {
-			v.Add("items", "Row {row} needs a product, a quantity above 0 and a unit cost.", "row", 1)
-		}
-	}
-	if create {
-		required(v, "purchase_date", response.PurchaseDate == nil)
-		required(v, "items", !response.HasItems)
-	}
-	return response, v.Err()
 }
 
 // FindReport reads the parameters of a report: the period when the report has one (today by default), the

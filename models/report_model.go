@@ -30,7 +30,6 @@ type ProfitLossSummary struct {
 	MDRFees         float64 `json:"mdr_fees" example:"1050"`
 	OtherExpenses   float64 `json:"other_expenses" example:"20000"`
 	NetProfit       float64 `json:"net_profit" example:"30950"`
-	PurchaseTotal   float64 `json:"purchase_total" example:"1925000"`
 }
 
 // CashFlowRow is a row of the cash flow report.
@@ -115,36 +114,6 @@ type SalesByCategorySummary struct {
 	GrossSales   float64 `json:"gross_sales" example:"2160000"`
 	NetSales     float64 `json:"net_sales" example:"2100000"`
 	Profit       float64 `json:"profit" example:"980000"`
-}
-
-// DailyPurchasesRow is a row of the daily purchases report.
-type DailyPurchasesRow struct {
-	Date          string  `json:"date" example:"2026-11-08"`
-	PurchaseCount int64   `json:"purchase_count" example:"3"`
-	ItemQuantity  float64 `json:"item_quantity" example:"60"`
-	GrandTotal    float64 `json:"grand_total" example:"1925000"`
-}
-
-// DailyPurchasesSummary sums the daily purchases report up.
-type DailyPurchasesSummary struct {
-	PurchaseCount int64   `json:"purchase_count" example:"3"`
-	ItemQuantity  float64 `json:"item_quantity" example:"60"`
-	GrandTotal    float64 `json:"grand_total" example:"1925000"`
-}
-
-// PurchaseTransactionsRow is a row of the purchase transactions report.
-type PurchaseTransactionsRow struct {
-	ID            uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	PurchaseDate  string    `json:"purchase_date" example:"2026-11-08"`
-	ReceiptNumber string    `json:"receipt_number" example:"PO/20261108/0003"`
-	StaffName     string    `json:"staff_name" example:"Abigael Lestari"`
-	GrandTotal    float64   `json:"grand_total" example:"1925000"`
-}
-
-// PurchaseTransactionsSummary sums the purchase transactions report up.
-type PurchaseTransactionsSummary struct {
-	PurchaseCount int64   `json:"purchase_count" example:"3"`
-	GrandTotal    float64 `json:"grand_total" example:"1925000"`
 }
 
 // CapitalRow is a row of the inventory capital report.

@@ -14,9 +14,8 @@ import (
 
 type ReturnService interface {
 	FindReturns(ctx context.Context, request *models.ReturnFilter) ([]*models.Return, int64, error)
-	FindReturn(ctx context.Context, tx pgx.Tx, branchID, returnID uuid.UUID, kind string) (*models.Return, error)
-	// CreateReturn records goods coming back from a customer (the stock goes up) or going back to where they
-	// were bought (the stock goes down).
+	FindReturn(ctx context.Context, tx pgx.Tx, branchID, returnID uuid.UUID) (*models.Return, error)
+	// CreateReturn records goods coming back from a customer: the stock goes up.
 	CreateReturn(ctx context.Context, tx pgx.Tx, request *models.ReturnCreate) (*models.Return, error)
 }
 
@@ -43,17 +42,13 @@ func (q *returnService) FindReturns(ctx context.Context, request *models.ReturnF
 	return response, total, err
 }
 
-func (q *returnService) FindReturn(ctx context.Context, tx pgx.Tx, branchID, returnID uuid.UUID, kind string) (*models.Return, error) {
-	response, err := q.returnRepository.FindReturn(ctx, tx, branchID, returnID, kind)
+func (q *returnService) FindReturn(ctx context.Context, tx pgx.Tx, branchID, returnID uuid.UUID) (*models.Return, error) {
+	response, err := q.returnRepository.FindReturn(ctx, tx, branchID, returnID)
 	return response, err
 }
 
 func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *models.ReturnCreate) (*models.Return, error) {
 	ctxt := "ReturnService-CreateReturn"
-	purchase := request.Kind == models.ReturnKindPurchase
-	if purchase {
-		request.ShiftID = nil
-	}
 	// a phone sends its refunds after the shift, which may be closed by then
 	if request.ShiftID != nil && request.ReceivedAt.IsZero() {
 		if err := repositories.LockShiftForRecord(ctx, tx, request.BranchID, *request.ShiftID); err != nil {
@@ -61,10 +56,10 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 			return nil, shiftOfRecord(err)
 		}
 	}
-	if _, err := q.returnRepository.FindDocumentNumber(ctx, tx, request.BranchID, request.DocumentID, request.Kind); err != nil {
+	if _, err := q.returnRepository.FindReceiptNumber(ctx, tx, request.BranchID, request.SaleID); err != nil {
 		return nil, err
 	}
-	returnNumber, err := q.returnRepository.NextReturnNumber(ctx, tx, request.BranchID, request.Kind, request.At)
+	returnNumber, err := q.returnRepository.NextReturnNumber(ctx, tx, request.BranchID, request.At)
 	if err != nil {
 		return nil, err
 	}
@@ -77,21 +72,17 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 		added int
 	)
 	for i, item := range request.Items {
-		if item == nil || purchase && item.ProductID == uuid.Nil() && item.Quantity == 0 {
+		if item == nil {
 			continue
 		}
-		line, err := q.returnRepository.FindDocumentLine(ctx, tx, request.DocumentID, item.ProductID, request.Kind)
+		line, err := q.returnRepository.FindSaleLine(ctx, tx, request.SaleID, item.ProductID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
 		}
 		if err != nil || item.Quantity <= 0 {
-			message := "Row {row}: the product is not on this sale or the quantity is invalid."
-			if purchase {
-				message = "Row {row}: the product is not on this purchase or the quantity is invalid."
-			}
-			return nil, helper.Invalid("items", message, "row", i+1)
+			return nil, helper.Invalid("items", "Row {row}: the product is not on this sale or the quantity is invalid.", "row", i+1)
 		}
-		returned, err := q.returnRepository.FindReturnedQuantity(ctx, tx, request.DocumentID, item.ProductID, returnID)
+		returned, err := q.returnRepository.FindReturnedQuantity(ctx, tx, request.SaleID, item.ProductID, returnID)
 		if err != nil {
 			return nil, err
 		}
@@ -118,13 +109,7 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 			At:         request.At,
 			ReceivedAt: request.ReceivedAt,
 		}
-		if purchase {
-			change.Change, change.UnitCost, change.Note = -item.Quantity, &line.UnitPrice, "Purchase returned"
-			_, err = q.stockRepository.ChangeStock(ctx, tx, change)
-			if errors.Is(err, models.ErrProductNotFound) {
-				err = helper.Invalid("product_id", "Product {id} not found.", "id", item.ProductID.String())
-			}
-		} else if product, findErr := q.saleRepository.LockSaleProduct(ctx, tx, request.BranchID, item.ProductID); findErr == nil {
+		if product, findErr := q.saleRepository.LockSaleProduct(ctx, tx, request.BranchID, item.ProductID); findErr == nil {
 			err = moveProductStock(ctx, tx, q.stockRepository, product, change)
 		} else if !errors.Is(findErr, models.ErrProductNotFound) {
 			err = findErr
@@ -141,6 +126,6 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 	if err = q.returnRepository.SetRefundAmount(ctx, tx, returnID, total); err != nil {
 		return nil, err
 	}
-	response, err := q.returnRepository.FindReturn(ctx, tx, request.BranchID, returnID, request.Kind)
+	response, err := q.returnRepository.FindReturn(ctx, tx, request.BranchID, returnID)
 	return response, err
 }

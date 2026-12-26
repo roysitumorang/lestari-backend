@@ -235,8 +235,7 @@ func (q *saleRepository) FindSaleFee(ctx context.Context, tx pgx.Tx, branchID, f
 		, t.amount
 	FROM fees t
 	WHERE t.id = $1
-		AND t.branch_id = $2
-		AND t.applies_to IN ('sale', 'both')`, feeID, branchID)
+		AND t.branch_id = $2`, feeID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrFeeNotFound
 	}

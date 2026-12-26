@@ -61,7 +61,6 @@ type Service struct {
 	StaffService         services.StaffService
 	DataResetService     services.DataResetService
 	SaleService          services.SaleService
-	PurchaseService      services.PurchaseService
 	ReturnService        services.ReturnService
 	ShiftService         services.ShiftService
 	ReportService        services.ReportService
@@ -187,7 +186,6 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool, kafka *config.
 	branchRepository := repositories.NewBranchRepository(dbRead, dbWrite)
 	staffRepository := repositories.NewStaffRepository(dbRead, dbWrite)
 	saleRepository := repositories.NewSaleRepository(dbRead, dbWrite)
-	purchaseRepository := repositories.NewPurchaseRepository(dbRead, dbWrite)
 	returnRepository := repositories.NewReturnRepository(dbRead, dbWrite)
 	shiftRepository := repositories.NewShiftRepository(dbRead, dbWrite)
 	reportRepository := repositories.NewReportRepository(dbRead, dbWrite)
@@ -220,7 +218,6 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool, kafka *config.
 	staffService := services.NewStaffService(staffRepository, jobService, sender)
 	dataResetService := services.NewDataResetService(storeRepository, notificationRepository, jobService)
 	saleService := services.NewSaleService(saleRepository, stockRepository, settingService)
-	purchaseService := services.NewPurchaseService(purchaseRepository, stockRepository)
 	returnService := services.NewReturnService(returnRepository, saleRepository, stockRepository)
 	shiftService := services.NewShiftService(shiftRepository)
 	reportService := services.NewReportService(reportRepository)
@@ -262,7 +259,6 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool, kafka *config.
 		StaffService:         staffService,
 		DataResetService:     dataResetService,
 		SaleService:          saleService,
-		PurchaseService:      purchaseService,
 		ReturnService:        returnService,
 		ShiftService:         shiftService,
 		ReportService:        reportService,

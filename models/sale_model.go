@@ -7,10 +7,9 @@ import (
 )
 
 const (
-	StockMovementTypeSale     = "sale"
-	StockMovementTypeVoid     = "void"
-	StockMovementTypeReturn   = "return"
-	StockMovementTypePurchase = "purchase"
+	StockMovementTypeSale   = "sale"
+	StockMovementTypeVoid   = "void"
+	StockMovementTypeReturn = "return"
 )
 
 var (
@@ -20,7 +19,7 @@ var (
 	// ErrSyncConflict is returned when the id of a record sent by a phone is used elsewhere.
 	ErrSyncConflict = errors.New("record id already in use")
 
-	// SalePaymentMethods are the ways a sale or a purchase is paid.
+	// SalePaymentMethods are the ways a sale is paid.
 	SalePaymentMethods = []string{"cash", "debit", "credit_card", "qris", "e_wallet", "bank_transfer", "other"}
 
 	// MapSaleSortings lists the fields a client may sort sales by (?sort=).

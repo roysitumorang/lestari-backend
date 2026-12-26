@@ -23,7 +23,6 @@ func init() {
 					, name text NOT NULL
 					, amount_type text NOT NULL DEFAULT 'amount'
 					, amount numeric(18,2) NOT NULL
-					, applies_to text NOT NULL DEFAULT 'sale'
 					, created_at timestamptz NOT NULL DEFAULT now()
 					, updated_at timestamptz NOT NULL DEFAULT now()
 				)`,

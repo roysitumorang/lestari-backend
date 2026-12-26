@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	stockReferenceAdjustment = "Manual adjustment"
-	stockReferenceImport     = "Stock import"
+	stockReferenceAdjustment  = "Manual adjustment"
+	stockReferenceImport      = "Stock import"
+	stockReferenceProductEdit = "Product edit"
 )
 
 type StockService interface {

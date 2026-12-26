@@ -150,17 +150,15 @@ seeds/                  demo store, created through the HTTP API
 
 Every entity has the same five files — `models/x_model.go`, `sanitizers/x_sanitizer.go`,
 `repositories/x_repository.go`, `services/x_service.go`, `controllers/x_controller.go` — and every endpoint is an
-explicit handler documented with a Swagger example (192 operations). The conventions they share:
+explicit handler documented with a Swagger example (178 operations). The conventions they share:
 
 - **Controllers** read the request through a sanitizer, take `time.Now()`, open the transaction when one is needed,
   call services and log every error with `helper.Log` before returning it.
-- **Services** hold the business rules: pricing a sale (variant, wholesale and customer-type prices, promotions,
-  points, service charge, tax, fees, rounding), purchases with weighted-average cost and payables, debts and their
-  payments, returns.
+- **Services** hold the business rules: pricing a sale (variant and wholesale prices, discounts, service charge,
+  tax, fees, rounding), editing stock, shifts and returns.
 - **Repositories** hold the SQL. An update compares every attribute with the stored row, writes only what changed
   and touches `updated_at` only then; nothing is written when nothing changed.
-- Stock changes only in `StockRepository.ChangeStock` and customer points only in `PointRepository.ChangePoints`,
-  each writing its history line; a product with ingredients moves the stock of its ingredients.
+- Stock changes only in `StockRepository.ChangeStock`, which writes its history line; a product with ingredients moves the stock of its ingredients.
 - JSON attribute names are lower-case `snake_case` everywhere.
 
 The reports are defined once each (row, summary, SQL, export columns) and share one runner
@@ -213,16 +211,18 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
   are shared by the store; `branch_products` holds what belongs to a branch: its selling prices (also of units and
   variants), cost, product discount, stock, minimum stock and shelf. The view `product_details` reads both together.
   Every branch has a row for every product, and a new branch starts with all of them at head-office prices and without
-  stock. Sales, purchases, shifts and cash belong to a branch. The owner picks the branch with `X-Branch-Id`; cashiers
+  stock. Sales, shifts and cash belong to a branch. The owner picks the branch with `X-Branch-Id`; cashiers
   work in their own. `BRANCHES_ENABLED=0` only closes the endpoints about several branches.
-- **Stock ledger.** Every stock change (opening stock, sale, purchase, adjustment, opname, transfer, return,
-  void) goes through one function and writes `stock_movements`; `POST /inventory/stocks/recalculate`
+- **Stock ledger.** Every stock change (opening stock, sale, product edit, adjustment, opname, transfer, return) goes through one function and writes `stock_movements`; `POST /inventory/stocks/recalculate`
   rebuilds stock from that ledger. Sales refuse to oversell unless the store setting `allow_negative_stock` is on.
-- **Costing.** Purchases and stock received with a cost update the product cost by weighted average; sales record
+- **Costing.** There are no purchase documents: the owner edits stock, `purchase_price` and `selling_price` of a
+  product or variant. The cost applies to all of its stock; `POST /inventory/stocks/{id}/adjustments` with mode `add` and a
+  `unit_cost` averages it by weight instead. A client sends the `stock` typed and the `stock_shown` before, and the server
+  adds the difference, so sales made in between keep counting. Sales record
   the unit cost at the moment of sale, so profit reports stay correct when costs change. Products with a recipe
   (`ingredients`) deduct and cost their raw materials instead.
 - **Pricing on a sale.** Variant price → wholesale tier → product discount → discount on the whole sale → service
-  charge → tax (inclusive or exclusive) → fees → rounding. Sales and purchases are always paid in full.
+  charge → tax (inclusive or exclusive) → fees → rounding. Sales are always paid in full.
 - **Cash of a shift.** The cashier counts the notes and coins when opening and closing (`opening_denominations`,
   `closing_denominations`: rupiah from 100,000 down to 100); they must add up to the amount. Expected cash = opening cash +
   cash sales - cash refunds - expenses. A count that differs needs `difference_reason`. Expenses (amount and description)
@@ -319,7 +319,7 @@ make lint                         # go vet + staticcheck (all checks) + golangci
 The integration suite (`TEST_DATABASE_URL`, with branches switched on) migrates a database, seeds the demo store through the API, then:
 calls every GET endpoint (lists, details, reports, PDF/XLSX/CSV downloads) with real ids, writes every settings page
 and every editable record back unchanged, and runs the main workflows (wholesale pricing, oversell refusal, stock
-adjustment and opname, purchases and returns, transfer with confirmation, separate prices and stock per branch,
+adjustment and opname, stock edits beside sales, returns, transfer with confirmation, separate prices and stock per branch,
 offline sync sent twice, every endpoint as a cashier, uploads, error envelopes, UUID v7 ids and malformed-id handling, base64 passwords, and messages,
 notifications and files in Bahasa Indonesia via `Accept-Language` or the display setting).
 

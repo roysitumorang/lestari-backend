@@ -78,3 +78,29 @@ func (q *productService) setBarcode(ctx context.Context, tx pgx.Tx, request *mod
 	request.Barcode = &barcode
 	return nil
 }
+
+// update writes the changed attributes of a product, then its stock when that was edited. The row is locked by then, so
+// a sale saved at the same time is counted.
+func (q *productService) update(ctx context.Context, tx pgx.Tx, request *models.Product) (*models.Product, error) {
+	response, err := q.productRepository.UpdateProduct(ctx, tx, request)
+	if err != nil || request.StockEdit == nil || response.HasVariants || !response.TrackStock {
+		return response, err
+	}
+	change := request.StockEdit.Change(response.Stock)
+	if change == 0 {
+		return response, nil
+	}
+	if _, err = q.stockRepository.ChangeStock(ctx, tx, &models.StockChange{
+		BranchID:  response.BranchID,
+		ProductID: response.ID,
+		Change:    change,
+		Type:      models.StockMovementTypeAdjustment,
+		Reference: stockReferenceProductEdit,
+		UnitCost:  &response.PurchasePrice,
+		Actor:     request.Actor,
+		At:        request.UpdatedAt,
+	}); err != nil {
+		return nil, err
+	}
+	return q.productRepository.FindProduct(ctx, tx, models.NewProductFilter().WithBranchIDs(response.BranchID).WithProductIDs(response.ID))
+}

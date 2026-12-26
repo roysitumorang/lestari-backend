@@ -275,7 +275,7 @@ func TestIntegrationBranchPrices(t *testing.T) {
 	}
 	item := func(q float64) []any { return []any{map[string]any{"product_id": p["id"], "quantity": q}} }
 	in(target, "POST", "/sales", map[string]any{"items": item(1)}, 422) // no stock there yet
-	in(target, "POST", "/purchases", map[string]any{"purchase_date": time.Now().Format("2006-01-02"), "items": []any{map[string]any{"product_id": p["id"], "quantity": 4, "unit_cost": 8000}}}, 201)
+	in(target, "PUT", path, map[string]any{"stock": 4, "purchase_price": 8000}, 200)
 	sale := dataOf(in(target, "POST", "/sales", map[string]any{"items": item(1)}, 201))
 	if number(sale, "grand_total") != 12500 || number(sale, "profit") != 4500 {
 		t.Errorf("sale in the branch: total %v profit %v", sale["grand_total"], sale["profit"])

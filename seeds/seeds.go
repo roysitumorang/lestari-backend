@@ -1,5 +1,5 @@
 // Package seeds creates a demo store with realistic data by calling the HTTP API,
-// so the demo also exercises the real business rules (pricing, stock, purchases).
+// so the demo also exercises the real business rules (pricing, stock, shifts).
 package seeds
 
 import (
@@ -180,11 +180,13 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 
 	c.do("POST", "/staff", map[string]any{"name": "Vina Pazary", "email": "kasir@lestari.id", "password": b64("kasir12345"), "role": "cashier", "phone": "+6281299990001"})
 
-	// ---------- purchases ----------
-	c.do("POST", "/purchases", map[string]any{"purchase_date": now.AddDate(0, 0, -20).Format("2006-01-02"), "invoice_number": "KF-88231", "payment_method": "bank_transfer", "note": "PT Kimia Farma Trading",
-		"items": []any{map[string]any{"product_id": productIDs[0], "quantity": 50, "unit_cost": 3400}, map[string]any{"product_id": productIDs[2], "quantity": 30, "unit_cost": 5500}}})
-	c.do("POST", "/purchases", map[string]any{"purchase_date": now.AddDate(0, 0, -8).Format("2006-01-02"), "invoice_number": "MS-1029", "payment_method": "cash",
-		"items": []any{map[string]any{"product_id": productIDs[5], "quantity": 40, "unit_cost": 30500}, map[string]any{"product_id": productIDs[9], "quantity": 20, "unit_cost": 20500}}})
+	// ---------- goods bought: the owner edits the stock and the prices of a product ----------
+	for i, bought := range map[int][2]float64{0: {50, 3400}, 2: {30, 5500}, 5: {40, 30500}, 9: {20, 20500}} {
+		if p := c.do("GET", "/products/"+productIDs[i], nil); p != nil {
+			stock, _ := p["stock"].(float64)
+			c.do("PUT", "/products/"+productIDs[i], map[string]any{"stock": stock + bought[0], "stock_shown": stock, "purchase_price": bought[1]})
+		}
+	}
 
 	// ---------- sales over the last 30 days ----------
 	var drawer string
@@ -248,20 +250,6 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 	// a customer returns one of the items
 	big := c.do("POST", "/sales", map[string]any{"payment_method": "cash", "items": []any{map[string]any{"product_id": productIDs[11], "quantity": 48}, map[string]any{"product_id": productIDs[9], "quantity": 5}}})
 	c.do("POST", fmt.Sprintf("/sales/%s/returns", id(big)), map[string]any{"items": []any{map[string]any{"product_id": productIDs[9], "quantity": 1}}, "reason": "Damaged box"})
-
-	// a purchase return
-	if pu := c.do("GET", "/purchases?per_page=1", nil); pu != nil {
-		if arr, ok := pu["rows"].([]any); ok && len(arr) > 0 {
-			first := arr[0].(map[string]any)
-			if full := c.do("GET", fmt.Sprintf("/purchases/%v", first["id"]), nil); full != nil {
-				if items, ok := full["items"].([]any); ok && len(items) > 0 {
-					it := items[0].(map[string]any)
-					c.do("POST", fmt.Sprintf("/purchases/%v/returns", first["id"]), map[string]any{"refund_method": "cash", "reason": "Expired batch",
-						"items": []any{map[string]any{"product_id": it["product_id"], "quantity": 2}}})
-				}
-			}
-		}
-	}
 
 	// ---------- cash in / out ----------
 	for i, e := range []struct {
