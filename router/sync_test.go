@@ -59,8 +59,7 @@ func TestIntegrationSync(t *testing.T) {
 	stamp := func(minutes int) string {
 		return now.Add(time.Duration(minutes) * time.Minute).Format(time.RFC3339Nano)
 	}
-	p := dataOf(h.json("POST", "/products", map[string]any{"name": "Sync probe", "selling_price": 10000, "purchase_price": 6000, "stock": 5,
-		"variants": []any{map[string]any{"name": "Large", "selling_price": 12000, "purchase_price": 7000}}}, 201))
+	p := dataOf(h.json("POST", "/products", map[string]any{"name": "Sync probe", "selling_price": 10000, "purchase_price": 6000, "stock": 5}, 201))
 	pid := p["id"].(string)
 	stock := func() float64 {
 		t.Helper()

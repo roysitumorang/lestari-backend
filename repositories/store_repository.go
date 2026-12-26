@@ -156,7 +156,6 @@ func (q *storeRepository) SeedBranch(ctx context.Context, tx pgx.Tx, branchID uu
 		, discount_value
 		, wholesale_prices
 		, units
-		, variants
 		, minimum_stock
 		, is_available
 		, created_at
@@ -171,7 +170,6 @@ func (q *storeRepository) SeedBranch(ctx context.Context, tx pgx.Tx, branchID uu
 		, hq.discount_value
 		, hq.wholesale_prices
 		, hq.units
-		, hq.variants
 		, hq.minimum_stock
 		, hq.is_available
 		, $2

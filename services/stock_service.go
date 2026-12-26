@@ -168,7 +168,8 @@ func (q *stockService) ImportStock(
 		tx,
 		models.NewProductFilter().
 			WithBranchIDs(request.BranchID).
-			WithSKU(request.SKU),
+			WithSKU(request.SKU).
+			WithSellable(true),
 	)
 	if err != nil {
 		return err

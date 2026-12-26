@@ -52,10 +52,46 @@ type ProductRepository interface {
 	// SKUExists tells whether another product of the store of the branch (other than exceptProductID) has this SKU.
 	SKUExists(
 		ctx context.Context,
+		tx pgx.Tx,
 		branchID uuid.UUID,
 		sku string,
 		exceptProductID *uuid.UUID,
 	) (bool, error)
+	// LockForVariants locks a product and its stock in every branch before it becomes a parent. It tells whether a
+	// branch still has stock of it, and names a product whose recipe uses it.
+	LockForVariants(
+		ctx context.Context,
+		tx pgx.Tx,
+		productID uuid.UUID,
+	) (hasStock bool, usedIn string, err error)
+	// SetHasVariants makes the products parents when they have variants, and ordinary products when they don't.
+	SetHasVariants(
+		ctx context.Context,
+		tx pgx.Tx,
+		updatedAt time.Time,
+		productIDs ...uuid.UUID,
+	) error
+	// UpdateInherited gives the variants of a parent what they take from it: the shared attributes, and those of the
+	// branch.
+	UpdateInherited(
+		ctx context.Context,
+		tx pgx.Tx,
+		parentID,
+		branchID uuid.UUID,
+		updatedAt time.Time,
+	) error
+	// FindUsedVariants names the variants of productIDs that records or stock movements refer to.
+	FindUsedVariants(
+		ctx context.Context,
+		tx pgx.Tx,
+		productIDs ...uuid.UUID,
+	) ([]string, error)
+	// FindParents names the products of productIDs that have variants.
+	FindParents(
+		ctx context.Context,
+		tx pgx.Tx,
+		productIDs ...uuid.UUID,
+	) ([]string, error)
 }
 
 type productRepository struct {
@@ -73,11 +109,23 @@ func NewProductRepository(
 	}
 }
 
+// The price, cost and stock of a parent come from its variants: the lowest ones and the sum.
+const (
+	productVariants      = "FROM product_details v WHERE v.parent_id = t.id AND v.branch_id = t.branch_id AND v.deleted_at IS NULL"
+	productSellingPrice  = "(CASE WHEN t.has_variants THEN (SELECT COALESCE(MIN(v.selling_price), 0) " + productVariants + ") ELSE t.selling_price END)"
+	productPurchasePrice = "(CASE WHEN t.has_variants THEN (SELECT COALESCE(MIN(v.purchase_price), 0) " + productVariants + ") ELSE t.purchase_price END)"
+	productStock         = "(CASE WHEN t.has_variants THEN (SELECT COALESCE(SUM(v.stock), 0) " + productVariants + ") ELSE t.stock END)"
+)
+
 // productColumns is the SELECT list of product_details (alias t), in the order scanProduct reads it.
 const productColumns = `t.id
 	, t.store_id
 	, t.branch_id
 	, t.branch_product_id
+	, t.parent_id
+	, t.variant_name
+	, t.display_name
+	, t.has_variants
 	, t.image_url
 	, t.name
 	, t.item_type
@@ -86,8 +134,8 @@ const productColumns = `t.id
 	, t.category_id
 	, (SELECT r.name FROM categories r WHERE r.id = t.category_id)
 	, t.unit
-	, t.selling_price::float8
-	, t.purchase_price::float8
+	, ` + productSellingPrice + `::float8
+	, ` + productPurchasePrice + `::float8
 	, t.price_type
 	, t.tax_id
 	, (SELECT r.name FROM taxes r WHERE r.id = t.tax_id)
@@ -95,13 +143,27 @@ const productColumns = `t.id
 	, t.discount_value::float8
 	, t.wholesale_prices
 	, t.track_stock
-	, t.stock::float8
+	, ` + productStock + `::float8
 	, t.minimum_stock::float8
+	, t.is_available
 	, t.shelf_location
 	, t.weight_grams::float8
 	, t.track_imei
 	, t.units
-	, t.variants
+	, COALESCE((
+		SELECT JSON_AGG(JSON_BUILD_OBJECT(
+			'id', v.id
+			, 'name', v.variant_name
+			, 'sku', v.sku
+			, 'barcode', v.barcode
+			, 'selling_price', v.selling_price
+			, 'purchase_price', v.purchase_price
+			, 'stock', v.stock
+			, 'minimum_stock', v.minimum_stock
+			, 'is_available', v.is_available
+		) ORDER BY v.id)
+		` + productVariants + `
+	), '[]')
 	, t.ingredients
 	, t.description
 	, t.created_at
@@ -119,21 +181,20 @@ var productSortings = map[string]string{
 	"barcode":          "t.barcode",
 	"category_id":      "t.category_id",
 	"unit":             "t.unit",
-	"selling_price":    "t.selling_price",
-	"purchase_price":   "t.purchase_price",
+	"selling_price":    productSellingPrice,
+	"purchase_price":   productPurchasePrice,
 	"price_type":       "t.price_type",
 	"tax_id":           "t.tax_id",
 	"discount_type":    "t.discount_type",
 	"discount_value":   "t.discount_value",
 	"wholesale_prices": "t.wholesale_prices",
 	"track_stock":      "t.track_stock",
-	"stock":            "t.stock",
+	"stock":            productStock,
 	"minimum_stock":    "t.minimum_stock",
 	"shelf_location":   "t.shelf_location",
 	"weight_grams":     "t.weight_grams",
 	"track_imei":       "t.track_imei",
 	"units":            "t.units",
-	"variants":         "t.variants",
 	"ingredients":      "t.ingredients",
 	"description":      "t.description",
 	"category.name":    "(SELECT r.name FROM categories r WHERE r.id = t.category_id)",
@@ -149,6 +210,10 @@ func scanProduct(row pgx.Row) (*models.Product, error) {
 		&response.StoreID,
 		&response.BranchID,
 		&response.BranchProductID,
+		&response.ParentID,
+		&response.VariantName,
+		&response.DisplayName,
+		&response.HasVariants,
 		&response.ImageURL,
 		&response.Name,
 		&response.ItemType,
@@ -168,6 +233,7 @@ func scanProduct(row pgx.Row) (*models.Product, error) {
 		&response.TrackStock,
 		&response.Stock,
 		&response.MinimumStock,
+		&response.IsAvailable,
 		&response.ShelfLocation,
 		&response.WeightGrams,
 		&response.TrackIMEI,
@@ -297,7 +363,9 @@ func (q *productRepository) CreateProduct(
 		, description
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16)
+		, parent_id
+		, variant_name
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18)
 	RETURNING id`)
 	id, err := queryValue[uuid.UUID](ctx, tx, ctxt, sb.String(),
 		request.StoreID,
@@ -316,6 +384,8 @@ func (q *productRepository) CreateProduct(
 		request.Description,
 		request.CreatedAt,
 		request.UpdatedAt,
+		request.ParentID,
+		request.VariantName,
 	)
 	if err != nil {
 		return nil, writeError(err, models.ErrProductConflict)
@@ -331,7 +401,7 @@ func (q *productRepository) CreateProduct(
 		, discount_value
 		, wholesale_prices
 		, units
-		, variants
+		, is_available
 		, stock
 		, minimum_stock
 		, shelf_location
@@ -347,7 +417,7 @@ func (q *productRepository) CreateProduct(
 		, $8
 		, $9::jsonb
 		, $10::jsonb
-		, $11::jsonb
+		, $11
 		, CASE WHEN b.id = $2 THEN $12 ELSE 0 END
 		, $13
 		, CASE WHEN b.id = $2 THEN $14 END
@@ -366,7 +436,7 @@ func (q *productRepository) CreateProduct(
 		request.DiscountValue,
 		request.WholesalePrices,
 		request.Units,
-		request.Variants,
+		request.IsAvailable,
 		request.Stock,
 		request.MinimumStock,
 		request.ShelfLocation,
@@ -407,6 +477,7 @@ func (q *productRepository) UpdateProduct(
 	var shared, branch changes
 	shared.set(!equalPtr(current.ImageURL, request.ImageURL), "image_url", request.ImageURL)
 	shared.set(current.Name != request.Name, "name", request.Name)
+	shared.set(!equalPtr(current.VariantName, request.VariantName), "variant_name", request.VariantName)
 	shared.set(current.ItemType != request.ItemType, "item_type", request.ItemType)
 	shared.set(current.SKU != request.SKU, "sku", request.SKU)
 	shared.set(!equalPtr(current.Barcode, request.Barcode), "barcode", request.Barcode)
@@ -418,14 +489,16 @@ func (q *productRepository) UpdateProduct(
 	shared.set(current.TrackIMEI != request.TrackIMEI, "track_imei", request.TrackIMEI)
 	shared.set(!equalJSON(current.Ingredients, request.Ingredients), "ingredients", request.Ingredients, "::jsonb")
 	shared.set(!equalPtr(current.Description, request.Description), "description", request.Description)
-	branch.set(current.SellingPrice != request.SellingPrice, "selling_price", request.SellingPrice)
-	branch.set(current.PurchasePrice != request.PurchasePrice, "purchase_price", request.PurchasePrice)
+	if !current.HasVariants {
+		branch.set(current.SellingPrice != request.SellingPrice, "selling_price", request.SellingPrice)
+		branch.set(current.PurchasePrice != request.PurchasePrice, "purchase_price", request.PurchasePrice)
+	}
 	branch.set(current.PriceType != request.PriceType, "price_type", request.PriceType)
 	branch.set(!equalPtr(current.DiscountType, request.DiscountType), "discount_type", request.DiscountType)
 	branch.set(!equalPtr(current.DiscountValue, request.DiscountValue), "discount_value", request.DiscountValue)
 	branch.set(!equalJSON(current.WholesalePrices, request.WholesalePrices), "wholesale_prices", request.WholesalePrices, "::jsonb")
 	branch.set(!equalJSON(current.Units, request.Units), "units", request.Units, "::jsonb")
-	branch.set(!equalJSON(current.Variants, request.Variants), "variants", request.Variants, "::jsonb")
+	branch.set(current.IsAvailable != request.IsAvailable, "is_available", request.IsAvailable)
 	branch.set(!equalPtr(current.MinimumStock, request.MinimumStock), "minimum_stock", request.MinimumStock)
 	branch.set(!equalPtr(current.ShelfLocation, request.ShelfLocation), "shelf_location", request.ShelfLocation)
 	if err = shared.apply(ctx, tx, ctxt, "products", current.ID, request.UpdatedAt); err != nil {
@@ -437,7 +510,7 @@ func (q *productRepository) UpdateProduct(
 	return q.FindProduct(ctx, tx, models.NewProductFilter().WithBranchIDs(request.BranchID).WithProductIDs(request.ID))
 }
 
-// DeleteProducts marks as deleted, for every branch of the store, (deleted_at, the caller's time.Now()) the products of the filter and returns how many went.
+// DeleteProducts marks as deleted, for every branch of the store, (deleted_at, the caller's time.Now()) the products of the filter with their variants, and returns how many of the filter went.
 func (q *productRepository) DeleteProducts(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -451,13 +524,20 @@ func (q *productRepository) DeleteProducts(
 		return 0, errors.New("product: refusing to delete without a condition")
 	}
 	sb.Reset()
-	_, _ = sb.WriteString(`UPDATE products t SET
-		deleted_at = $3
-		, updated_at = $3
-	WHERE t.id = ANY($1)
-		AND t.store_id IN (SELECT b.store_id FROM branches b WHERE b.id = ANY($2))
-		AND t.deleted_at IS NULL`)
-	tag, err := tx.Exec(ctx, sb.String(), request.ProductIDs, request.BranchIDs, deletedAt)
+	_, _ = sb.WriteString(`WITH deleted AS (
+		UPDATE products t SET
+			deleted_at = $3
+			, updated_at = $3
+		WHERE (t.id = ANY($1) OR t.parent_id = ANY($1))
+			AND t.store_id IN (SELECT b.store_id FROM branches b WHERE b.id = ANY($2))
+			AND t.deleted_at IS NULL
+		RETURNING t.id
+	)
+	SELECT COUNT(1)
+	FROM deleted t
+	WHERE t.id = ANY($1)`)
+	var deleted int64
+	err := tx.QueryRow(ctx, sb.String(), request.ProductIDs, request.BranchIDs, deletedAt).Scan(&deleted)
 	if IsForeignKeyViolation(err) {
 		return 0, models.ErrProductInUse
 	}
@@ -465,14 +545,24 @@ func (q *productRepository) DeleteProducts(
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 		return 0, helper.Unexpected(err)
 	}
-	return tag.RowsAffected(), nil
+	return deleted, nil
 }
 
 func (q *productRepository) buildCondition(request *models.ProductFilter, sb *strings.Builder) (condition string, params []any) {
 	conds := []string{"t.deleted_at IS NULL"}
 	if len(request.ProductIDs) > 0 {
 		params = append(params, request.ProductIDs)
-		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))
+		if request.Sellable {
+			// a parent stands for its variants
+			conds = append(conds, helper.Sprintf("(t.id = ANY($%d) OR t.parent_id = ANY($%d))", len(params), len(params)))
+		} else {
+			conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))
+		}
+	}
+	if request.Sellable {
+		conds = append(conds, "NOT t.has_variants")
+	} else if len(request.ProductIDs) == 0 && request.SKU == "" {
+		conds = append(conds, "t.parent_id IS NULL")
 	}
 	if len(request.BranchIDs) > 0 {
 		params = append(params, request.BranchIDs)
@@ -488,7 +578,11 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 	}
 	if request.StockStatus != "" {
 		params = append(params, request.StockStatus)
-		conds = append(conds, helper.Sprintf("(CASE $%d WHEN 'in_stock' THEN t.stock > 0 WHEN 'low' THEN t.minimum_stock IS NOT NULL AND t.stock <= t.minimum_stock AND t.stock > 0 WHEN 'out' THEN t.stock <= 0 ELSE true END)", len(params)))
+		// a parent matches when one of its variants does
+		status := func(alias string) string {
+			return strings.ReplaceAll(helper.Sprintf("(CASE $%d WHEN 'in_stock' THEN x.stock > 0 WHEN 'low' THEN x.minimum_stock IS NOT NULL AND x.stock <= x.minimum_stock AND x.stock > 0 WHEN 'out' THEN x.stock <= 0 ELSE true END)", len(params)), "x.", alias+".")
+		}
+		conds = append(conds, helper.Sprintf("(CASE WHEN t.has_variants THEN EXISTS(SELECT 1 %s AND %s) ELSE %s END)", productVariants, status("v"), status("t")))
 	}
 	if request.SKU != "" {
 		params = append(params, request.SKU)
@@ -497,7 +591,7 @@ func (q *productRepository) buildCondition(request *models.ProductFilter, sb *st
 	if request.Keyword != "" {
 		params = append(params, "%"+request.Keyword+"%")
 		n := len(params)
-		conds = append(conds, helper.Sprintf("((t.name)::text ILIKE $%d OR (t.sku)::text ILIKE $%d OR (t.barcode)::text ILIKE $%d)", n, n, n))
+		conds = append(conds, helper.Sprintf("(t.display_name ILIKE $%d OR t.sku ILIKE $%d OR t.barcode ILIKE $%d OR t.has_variants AND EXISTS(SELECT 1 %s AND (v.display_name ILIKE $%d OR v.sku ILIKE $%d OR v.barcode ILIKE $%d)))", n, n, n, productVariants, n, n, n))
 	}
 	if len(conds) > 0 {
 		sb.Reset()
@@ -537,6 +631,7 @@ func (q *productRepository) NextSKU(
 
 func (q *productRepository) SKUExists(
 	ctx context.Context,
+	tx pgx.Tx,
 	branchID uuid.UUID,
 	sku string,
 	exceptProductID *uuid.UUID,
@@ -558,9 +653,93 @@ func (q *productRepository) SKUExists(
 	}
 	_, _ = sb.WriteString(")")
 	var exists bool
-	if err := q.dbRead.QueryRow(ctx, sb.String(), params...).Scan(&exists); err != nil {
+	var db Querier = q.dbRead
+	if tx != nil {
+		db = tx
+	}
+	if err := db.QueryRow(ctx, sb.String(), params...).Scan(&exists); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return false, helper.Unexpected(err)
 	}
 	return exists, nil
+}
+
+func (q *productRepository) LockForVariants(ctx context.Context, tx pgx.Tx, productID uuid.UUID) (hasStock bool, usedIn string, err error) {
+	ctxt := "ProductRepository-LockForVariants"
+	if _, err = execute(ctx, tx, ctxt, "SELECT 1 FROM products t WHERE t.id = $1 FOR UPDATE", productID); err != nil {
+		return
+	}
+	// a purchase or a sale being saved ends first
+	if _, err = execute(ctx, tx, ctxt, "SELECT 1 FROM branch_products t WHERE t.product_id = $1 ORDER BY t.id FOR UPDATE", productID); err != nil {
+		return
+	}
+	if hasStock, err = queryValue[bool](ctx, tx, ctxt, "SELECT EXISTS(SELECT 1 FROM branch_products t WHERE t.product_id = $1 AND t.stock <> 0)", productID); err != nil {
+		return
+	}
+	usedIn, err = queryValue[string](ctx, tx, ctxt, `SELECT COALESCE((
+		SELECT t.name
+		FROM products t
+		JOIN products p ON p.store_id = t.store_id
+		WHERE p.id = $1
+			AND t.deleted_at IS NULL
+			AND t.ingredients @> JSONB_BUILD_ARRAY(JSONB_BUILD_OBJECT('product_id', p.id))
+		LIMIT 1
+	), '')`, productID)
+	return
+}
+
+func (q *productRepository) SetHasVariants(ctx context.Context, tx pgx.Tx, updatedAt time.Time, productIDs ...uuid.UUID) error {
+	ctxt := "ProductRepository-SetHasVariants"
+	_, err := execute(ctx, tx, ctxt, `UPDATE products t SET
+		has_variants = NOT t.has_variants
+		, updated_at = $2
+	WHERE t.id = ANY($1)
+		AND t.has_variants <> EXISTS(SELECT 1 FROM products v WHERE v.parent_id = t.id AND v.deleted_at IS NULL)`, productIDs, updatedAt)
+	return err
+}
+
+func (q *productRepository) UpdateInherited(ctx context.Context, tx pgx.Tx, parentID, branchID uuid.UUID, updatedAt time.Time) error {
+	ctxt := "ProductRepository-UpdateInherited"
+	if _, err := execute(ctx, tx, ctxt, `UPDATE products t SET
+		(name, item_type, category_id, unit, tax_id, track_stock, weight_grams, track_imei, ingredients, description, image_url, updated_at)
+			= (p.name, p.item_type, p.category_id, p.unit, p.tax_id, p.track_stock, p.weight_grams, p.track_imei, p.ingredients, p.description, p.image_url, $2)
+	FROM products p
+	WHERE p.id = $1
+		AND t.parent_id = p.id
+		AND t.deleted_at IS NULL
+		AND (t.name, t.item_type, t.category_id, t.unit, t.tax_id, t.track_stock, t.weight_grams, t.track_imei, t.ingredients, t.description, t.image_url)
+			IS DISTINCT FROM (p.name, p.item_type, p.category_id, p.unit, p.tax_id, p.track_stock, p.weight_grams, p.track_imei, p.ingredients, p.description, p.image_url)`, parentID, updatedAt); err != nil {
+		return err
+	}
+	_, err := execute(ctx, tx, ctxt, `UPDATE branch_products t SET
+		(price_type, wholesale_prices, discount_type, discount_value, shelf_location, updated_at)
+			= (p.price_type, p.wholesale_prices, p.discount_type, p.discount_value, p.shelf_location, $3)
+	FROM branch_products p
+	WHERE p.product_id = $1
+		AND p.branch_id = $2
+		AND t.branch_id = p.branch_id
+		AND t.product_id IN (SELECT v.id FROM products v WHERE v.parent_id = $1 AND v.deleted_at IS NULL)
+		AND (t.price_type, t.wholesale_prices, t.discount_type, t.discount_value, t.shelf_location)
+			IS DISTINCT FROM (p.price_type, p.wholesale_prices, p.discount_type, p.discount_value, p.shelf_location)`, parentID, branchID, updatedAt)
+	return err
+}
+
+func (q *productRepository) FindUsedVariants(ctx context.Context, tx pgx.Tx, productIDs ...uuid.UUID) ([]string, error) {
+	ctxt := "ProductRepository-FindUsedVariants"
+	return queryValue[[]string](ctx, tx, ctxt, `SELECT COALESCE(ARRAY_AGG(t.variant_name ORDER BY t.id), '{}')
+	FROM products t
+	WHERE t.id = ANY($1)
+		AND (
+			EXISTS(SELECT 1 FROM sale_items i WHERE i.product_id = t.id)
+			OR EXISTS(SELECT 1 FROM purchase_items i WHERE i.product_id = t.id)
+			OR EXISTS(SELECT 1 FROM stock_transfer_items i WHERE i.product_id = t.id)
+			OR EXISTS(SELECT 1 FROM stock_opname_items i WHERE i.product_id = t.id)
+			OR EXISTS(SELECT 1 FROM stock_movements i WHERE i.product_id = t.id AND i.reference <> $2)
+			OR EXISTS(SELECT 1 FROM products i WHERE i.store_id = t.store_id AND i.deleted_at IS NULL AND i.ingredients @> JSONB_BUILD_ARRAY(JSONB_BUILD_OBJECT('product_id', t.id)))
+		)`, productIDs, models.StockReferenceOpening)
+}
+
+func (q *productRepository) FindParents(ctx context.Context, tx pgx.Tx, productIDs ...uuid.UUID) ([]string, error) {
+	ctxt := "ProductRepository-FindParents"
+	return queryValue[[]string](ctx, tx, ctxt, "SELECT COALESCE(ARRAY_AGG(t.name ORDER BY t.name), '{}') FROM products t WHERE t.id = ANY($1) AND t.has_variants AND t.deleted_at IS NULL", productIDs)
 }

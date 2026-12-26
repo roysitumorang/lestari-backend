@@ -52,6 +52,9 @@ func (q *syncRepository) FindProducts(ctx context.Context, branchID uuid.UUID, s
 	ctxt := "SyncRepository-FindProducts"
 	// the write pool: a phone downloads right after it uploaded, and must see the stock its sales left
 	return queryRows[models.SyncProduct](ctx, q.dbWrite, ctxt, `SELECT t.id
+		, t.parent_id
+		, t.variant_name
+		, t.has_variants
 		, t.name
 		, t.item_type
 		, t.sku
@@ -64,10 +67,6 @@ func (q *syncRepository) FindProducts(ctx context.Context, branchID uuid.UUID, s
 		, t.discount_type
 		, t.discount_value
 		, t.wholesale_prices
-		, COALESCE((
-			SELECT JSONB_AGG(v.item - 'purchase_price' ORDER BY v.position)
-			FROM JSONB_ARRAY_ELEMENTS(CASE JSONB_TYPEOF(t.variants) WHEN 'array' THEN t.variants ELSE '[]' END) WITH ORDINALITY v (item, position)
-		), '[]') AS variants
 		, t.track_stock
 		, t.stock
 		, t.minimum_stock

@@ -1142,6 +1142,13 @@ definitions:
       discount_value:
         example: 10
         type: number
+      display_name:
+        description: name, and the variant after it
+        example: Kopi Susu Gula Aren / Large
+        type: string
+      has_variants:
+        example: false
+        type: boolean
       id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a
         type: string
@@ -1152,6 +1159,9 @@ definitions:
         items:
           type: object
         type: array
+      is_available:
+        example: true
+        type: boolean
       item_type:
         enum:
         - product
@@ -1163,6 +1173,9 @@ definitions:
         type: number
       name:
         example: Kopi Susu Gula Aren
+        type: string
+      parent_id:
+        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b
         type: string
       price_type:
         enum:
@@ -1206,9 +1219,12 @@ definitions:
       updated_at:
         example: "2026-11-08T10:32:00+07:00"
         type: string
+      variant_name:
+        example: Large
+        type: string
       variants:
         items:
-          type: object
+          $ref: '#/definitions/models.ProductVariant'
         type: array
       weight_grams:
         example: 250
@@ -1246,6 +1262,9 @@ definitions:
         items:
           type: object
         type: array
+      is_available:
+        example: true
+        type: boolean
       item_type:
         enum:
         - product
@@ -1258,6 +1277,11 @@ definitions:
         type: number
       name:
         example: Kopi Susu Gula Aren
+        type: string
+      parent_id:
+        description: makes the product a variant of another one; it cannot be changed
+          later
+        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b
         type: string
       price_type:
         enum:
@@ -1298,9 +1322,14 @@ definitions:
         items:
           type: object
         type: array
+      variant_name:
+        example: Large
+        type: string
       variants:
+        description: 'the variants of a parent, all of them: one that is left out
+          is removed'
         items:
-          type: object
+          $ref: '#/definitions/models.ProductVariantRequest'
         type: array
       weight_grams:
         example: 250
@@ -1310,6 +1339,70 @@ definitions:
         items:
           type: object
         type: array
+    type: object
+  models.ProductVariant:
+    properties:
+      barcode:
+        example: "8991234567891"
+        type: string
+      id:
+        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c
+        type: string
+      is_available:
+        example: true
+        type: boolean
+      minimum_stock:
+        example: 2
+        type: number
+      name:
+        example: Large
+        type: string
+      purchase_price:
+        example: 11500
+        type: number
+      selling_price:
+        example: 22000
+        type: number
+      sku:
+        example: P000001-LARGE
+        type: string
+      stock:
+        example: 8
+        type: number
+    type: object
+  models.ProductVariantRequest:
+    properties:
+      barcode:
+        example: "8991234567891"
+        type: string
+      id:
+        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c
+        type: string
+      is_available:
+        example: true
+        type: boolean
+      minimum_stock:
+        example: 2
+        minimum: 0
+        type: number
+      name:
+        example: Large
+        type: string
+      purchase_price:
+        example: 11500
+        minimum: 0
+        type: number
+      selling_price:
+        example: 22000
+        minimum: 0
+        type: number
+      sku:
+        example: P000001-LARGE
+        type: string
+      stock:
+        description: the opening stock of a new variant; ignored for one that exists
+        example: 8
+        type: number
     type: object
   models.Profile:
     properties:
@@ -2034,13 +2127,10 @@ definitions:
         example: 2
         type: number
       unit_price:
-        description: overrides the price worked out from the product (variant and
-          wholesale prices)
+        description: overrides the price worked out from the product (its wholesale
+          prices)
         example: 18000
         type: number
-      variant_name:
-        example: Large
-        type: string
     type: object
   models.SaleRequest:
     properties:
@@ -3074,6 +3164,11 @@ definitions:
       discount_value:
         example: 10
         type: number
+      has_variants:
+        description: 'a parent is not sold: the cashier chooses one of its variants.
+          Its own price and stock mean nothing'
+        example: false
+        type: boolean
       id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a
         type: string
@@ -3094,6 +3189,11 @@ definitions:
         type: number
       name:
         example: Kopi Susu Gula Aren
+        type: string
+      parent_id:
+        description: a variant has the id of its parent and the name of the parent
+          in name
+        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b
         type: string
       price_type:
         enum:
@@ -3122,11 +3222,9 @@ definitions:
       updated_at:
         example: "2026-11-08T10:32:00+07:00"
         type: string
-      variants:
-        description: names and selling prices only
-        items:
-          type: object
-        type: array
+      variant_name:
+        example: Large
+        type: string
       wholesale_prices:
         description: '[{"min_quantity": 12, "price": 17000}]'
         items:
@@ -6996,6 +7094,11 @@ paths:
         in: query
         name: stock_status
         type: string
+      - description: 'true lists what is sold and has stock: products without variants,
+          and each variant of the others'
+        in: query
+        name: sellable
+        type: boolean
       - description: sort field
         enum:
         - image_url
@@ -7206,9 +7309,13 @@ paths:
       tags:
       - Products
     put:
-      description: Only the attributes present in the body are changed. When no value
+      description: 'Only the attributes present in the body are changed. When no value
         differs from the stored one nothing is written and updated_at stays as it
-        was.
+        was. With variants, or with the parent_id of another product, it creates variants:
+        products with their own SKU, barcode, price, cost and stock. variants, when
+        sent, is the whole list: an entry with an id changes that variant, one without
+        adds a variant, and a variant left out is removed unless sales or stock records
+        use it (send is_available false instead).'
       parameters:
       - description: product id (UUID)
         in: path
@@ -7511,6 +7618,11 @@ paths:
         in: query
         name: stock_status
         type: string
+      - description: 'true lists what is sold and has stock: products without variants,
+          and each variant of the others'
+        in: query
+        name: sellable
+        type: boolean
       - description: sort field
         enum:
         - image_url
@@ -9424,7 +9536,8 @@ paths:
       - Reports
   /reports/sales-by-product:
     get:
-      description: What every product sold in the period.
+      description: 'What every product sold in the period: a row per variant, or per
+        product with group_by=product.'
       parameters:
       - description: first day of the period (YYYY-MM-DD); today by default
         in: query
@@ -9437,6 +9550,12 @@ paths:
       - description: only this category (UUID)
         in: query
         name: category_id
+        type: string
+      - description: product adds the variants of a product up
+        enum:
+        - product
+        in: query
+        name: group_by
         type: string
       - description: search text
         in: query
@@ -9557,6 +9676,12 @@ paths:
       - description: only this category (UUID)
         in: query
         name: category_id
+        type: string
+      - description: product adds the variants of a product up
+        enum:
+        - product
+        in: query
+        name: group_by
         type: string
       - description: search text
         in: query

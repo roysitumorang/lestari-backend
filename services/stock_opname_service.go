@@ -104,7 +104,11 @@ func (q *stockOpnameService) CreateStockOpname(
 		if err != nil {
 			return nil, err
 		}
-		item.ProductName = product.Name
+		if product.HasVariants {
+			v.Add("items", "Row {row}: choose a variant of {product}.", "row", item.Row, "product", product.Name)
+			continue
+		}
+		item.ProductName = product.DisplayName
 		item.SystemStock = product.Stock
 		item.UnitCost = product.PurchasePrice
 	}

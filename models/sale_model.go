@@ -77,10 +77,9 @@ type SaleFee struct {
 
 // SaleItemRequest is one line of the body of POST /sales.
 type SaleItemRequest struct {
-	ProductID   uuid.UUID `json:"product_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e"`
-	VariantName string    `json:"variant_name" example:"Large"`
-	Quantity    float64   `json:"quantity" example:"2"`
-	// overrides the price worked out from the product (variant and wholesale prices)
+	ProductID uuid.UUID `json:"product_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6e"`
+	Quantity  float64   `json:"quantity" example:"2"`
+	// overrides the price worked out from the product (its wholesale prices)
 	UnitPrice *float64 `json:"unit_price" example:"18000"`
 	// overrides the discount of the product
 	DiscountAmount *float64 `json:"discount_amount" example:"0"`
@@ -162,9 +161,19 @@ type SaleProduct struct {
 	DiscountValue   *float64
 	WholesalePrices []*WholesalePrice
 	Ingredients     []*Ingredient
-	Variants        []*Variant
+	VariantName     *string
+	HasVariants     bool
+	IsAvailable     bool
 	TrackStock      bool
 	Stock           float64
+}
+
+// DisplayName is the name, and the variant after it.
+func (q *SaleProduct) DisplayName() string {
+	if q.VariantName == nil {
+		return q.Name
+	}
+	return q.Name + " / " + *q.VariantName
 }
 
 // WholesalePrice is the price from a minimum quantity on.
@@ -177,13 +186,6 @@ type WholesalePrice struct {
 type Ingredient struct {
 	ProductID uuid.UUID `json:"product_id"`
 	Quantity  float64   `json:"quantity"`
-}
-
-// Variant is a named variation of a product with prices of its own.
-type Variant struct {
-	Name          string   `json:"name"`
-	SellingPrice  *float64 `json:"selling_price"`
-	PurchasePrice *float64 `json:"purchase_price"`
 }
 
 // SaleTax is the tax applied to a sale.

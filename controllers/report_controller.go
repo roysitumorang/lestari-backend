@@ -310,11 +310,12 @@ func (q *reportController) V1SalesTransactionsExport(c fiber.Ctx) error {
 // V1SalesByProduct godoc
 //
 //	@Summary		Sales by product
-//	@Description	What every product sold in the period.
+//	@Description	What every product sold in the period: a row per variant, or per product with group_by=product.
 //	@Tags			Reports
 //	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
 //	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
 //	@Param			category_id	query		string	false	"only this category (UUID)"
+//	@Param			group_by	query		string	false	"product adds the variants of a product up"	Enums(product)
 //	@Param			q			query		string	false	"search text"
 //	@Param			page		query		int		false	"page, from 1"	default(1)
 //	@Param			per_page	query		int		false	"rows per page"	default(50)	maximum(1000)
@@ -336,6 +337,7 @@ func (q *reportController) V1SalesByProduct(c fiber.Ctx) error {
 //	@Param			start_date	query		string	false	"first day of the period (YYYY-MM-DD); today by default"
 //	@Param			end_date	query		string	false	"last day of the period (YYYY-MM-DD); today by default"
 //	@Param			category_id	query		string	false	"only this category (UUID)"
+//	@Param			group_by	query		string	false	"product adds the variants of a product up"	Enums(product)
 //	@Param			q			query		string	false	"search text"
 //	@Success		200			{file}		binary
 //	@Failure		401			{object}	helper.Response{data=helper.ErrorData}

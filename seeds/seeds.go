@@ -171,6 +171,11 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 		productIDs = append(productIDs, pid)
 		left[pid] = p.stock - p.min // keep some stock on the shelf
 	}
+	c.do("POST", "/products", map[string]any{"name": "Elastic knee support", "category_id": cats["Medical devices"], "unit": "pcs", "variants": []any{
+		map[string]any{"name": "M", "selling_price": 55000, "purchase_price": 36000, "stock": 12, "minimum_stock": 3, "barcode": "8990000002001"},
+		map[string]any{"name": "L", "selling_price": 58000, "purchase_price": 38000, "stock": 8, "minimum_stock": 3, "barcode": "8990000002002"},
+		map[string]any{"name": "XL", "selling_price": 62000, "purchase_price": 41000, "stock": 2, "minimum_stock": 3, "barcode": "8990000002003"},
+	}})
 	c.do("POST", "/products", map[string]any{"name": "Blood pressure check", "item_type": "service", "selling_price": 10000, "category_id": cats["Medical devices"]})
 
 	c.do("POST", "/staff", map[string]any{"name": "Vina Pazary", "email": "kasir@lestari.id", "password": b64("kasir12345"), "role": "cashier", "phone": "+6281299990001"})

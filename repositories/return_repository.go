@@ -190,19 +190,18 @@ func (q *returnRepository) SetRefundAmount(ctx context.Context, tx pgx.Tx, retur
 
 func (q *returnRepository) FindDocumentLine(ctx context.Context, tx pgx.Tx, documentID, productID uuid.UUID, kind string) (*models.SoldQuantity, error) {
 	ctxt := "ReturnRepository-FindDocumentLine"
-	table, column := "sale_items", "sale_id"
+	table, column, name := "sale_items", "sale_id", "CONCAT_WS(' / ', t.product_name, t.variant_name)"
 	if kind == models.ReturnKindPurchase {
-		table, column = "purchase_items", "purchase_id"
+		table, column, name = "purchase_items", "purchase_id", "t.product_name"
 	}
 	return queryRow[models.SoldQuantity](ctx, tx, ctxt, sprintf(`SELECT t.product_id
-		, t.product_name
+		, MAX(%s) AS product_name
 		, SUM(t.quantity) AS quantity
 		, COALESCE(ROUND(SUM(t.subtotal) / NULLIF(SUM(t.quantity), 0), 2), 0) AS unit_price
 	FROM %s t
 	WHERE t.%s = $1
 		AND t.product_id = $2
-	GROUP BY t.product_id, t.product_name
-	LIMIT 1`, table, column), documentID, productID)
+	GROUP BY t.product_id`, name, table, column), documentID, productID)
 }
 
 func (q *returnRepository) FindReturnedQuantity(ctx context.Context, tx pgx.Tx, documentID, productID, exceptReturnID uuid.UUID) (float64, error) {

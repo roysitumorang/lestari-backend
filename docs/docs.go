@@ -6045,6 +6045,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "boolean",
+                        "description": "true lists what is sold and has stock: products without variants, and each variant of the others",
+                        "name": "sellable",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
                             "image_url",
                             "name",
@@ -6592,6 +6598,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "boolean",
+                        "description": "true lists what is sold and has stock: products without variants, and each variant of the others",
+                        "name": "sellable",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
                             "image_url",
                             "name",
@@ -6963,7 +6975,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was.",
+                "description": "Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was. With variants, or with the parent_id of another product, it creates variants: products with their own SKU, barcode, price, cost and stock. variants, when sent, is the whole list: an entry with an id changes that variant, one without adds a variant, and a variant left out is removed unless sales or stock records use it (send is_available false instead).",
                 "tags": [
                     "Products"
                 ],
@@ -10172,7 +10184,7 @@ const docTemplate = `{
         },
         "/reports/sales-by-product": {
             "get": {
-                "description": "What every product sold in the period.",
+                "description": "What every product sold in the period: a row per variant, or per product with group_by=product.",
                 "tags": [
                     "Reports"
                 ],
@@ -10194,6 +10206,15 @@ const docTemplate = `{
                         "type": "string",
                         "description": "only this category (UUID)",
                         "name": "category_id",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "product"
+                        ],
+                        "type": "string",
+                        "description": "product adds the variants of a product up",
+                        "name": "group_by",
                         "in": "query"
                     },
                     {
@@ -10335,6 +10356,15 @@ const docTemplate = `{
                         "type": "string",
                         "description": "only this category (UUID)",
                         "name": "category_id",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "product"
+                        ],
+                        "type": "string",
+                        "description": "product adds the variants of a product up",
+                        "name": "group_by",
                         "in": "query"
                     },
                     {
@@ -19034,6 +19064,15 @@ const docTemplate = `{
                     "type": "number",
                     "example": 10
                 },
+                "display_name": {
+                    "description": "name, and the variant after it",
+                    "type": "string",
+                    "example": "Kopi Susu Gula Aren / Large"
+                },
+                "has_variants": {
+                    "type": "boolean",
+                    "example": false
+                },
                 "id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
@@ -19047,6 +19086,10 @@ const docTemplate = `{
                     "items": {
                         "type": "object"
                     }
+                },
+                "is_available": {
+                    "type": "boolean",
+                    "example": true
                 },
                 "item_type": {
                     "type": "string",
@@ -19063,6 +19106,10 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "Kopi Susu Gula Aren"
+                },
+                "parent_id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"
                 },
                 "price_type": {
                     "type": "string",
@@ -19121,10 +19168,14 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
                 },
+                "variant_name": {
+                    "type": "string",
+                    "example": "Large"
+                },
                 "variants": {
                     "type": "array",
                     "items": {
-                        "type": "object"
+                        "$ref": "#/definitions/models.ProductVariant"
                     }
                 },
                 "weight_grams": {
@@ -19177,6 +19228,10 @@ const docTemplate = `{
                         "type": "object"
                     }
                 },
+                "is_available": {
+                    "type": "boolean",
+                    "example": true
+                },
                 "item_type": {
                     "type": "string",
                     "enum": [
@@ -19193,6 +19248,11 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "Kopi Susu Gula Aren"
+                },
+                "parent_id": {
+                    "description": "makes the product a variant of another one; it cannot be changed later",
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"
                 },
                 "price_type": {
                     "type": "string",
@@ -19246,10 +19306,15 @@ const docTemplate = `{
                         "type": "object"
                     }
                 },
+                "variant_name": {
+                    "type": "string",
+                    "example": "Large"
+                },
                 "variants": {
+                    "description": "the variants of a parent, all of them: one that is left out is removed",
                     "type": "array",
                     "items": {
-                        "type": "object"
+                        "$ref": "#/definitions/models.ProductVariantRequest"
                     }
                 },
                 "weight_grams": {
@@ -19262,6 +19327,92 @@ const docTemplate = `{
                     "items": {
                         "type": "object"
                     }
+                }
+            }
+        },
+        "models.ProductVariant": {
+            "type": "object",
+            "properties": {
+                "barcode": {
+                    "type": "string",
+                    "example": "8991234567891"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
+                },
+                "is_available": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "minimum_stock": {
+                    "type": "number",
+                    "example": 2
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Large"
+                },
+                "purchase_price": {
+                    "type": "number",
+                    "example": 11500
+                },
+                "selling_price": {
+                    "type": "number",
+                    "example": 22000
+                },
+                "sku": {
+                    "type": "string",
+                    "example": "P000001-LARGE"
+                },
+                "stock": {
+                    "type": "number",
+                    "example": 8
+                }
+            }
+        },
+        "models.ProductVariantRequest": {
+            "type": "object",
+            "properties": {
+                "barcode": {
+                    "type": "string",
+                    "example": "8991234567891"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"
+                },
+                "is_available": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "minimum_stock": {
+                    "type": "number",
+                    "minimum": 0,
+                    "example": 2
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Large"
+                },
+                "purchase_price": {
+                    "type": "number",
+                    "minimum": 0,
+                    "example": 11500
+                },
+                "selling_price": {
+                    "type": "number",
+                    "minimum": 0,
+                    "example": 22000
+                },
+                "sku": {
+                    "type": "string",
+                    "example": "P000001-LARGE"
+                },
+                "stock": {
+                    "description": "the opening stock of a new variant; ignored for one that exists",
+                    "type": "number",
+                    "example": 8
                 }
             }
         },
@@ -20251,13 +20402,9 @@ const docTemplate = `{
                     "example": 2
                 },
                 "unit_price": {
-                    "description": "overrides the price worked out from the product (variant and wholesale prices)",
+                    "description": "overrides the price worked out from the product (its wholesale prices)",
                     "type": "number",
                     "example": 18000
-                },
-                "variant_name": {
-                    "type": "string",
-                    "example": "Large"
                 }
             }
         },
@@ -21665,6 +21812,11 @@ const docTemplate = `{
                     "type": "number",
                     "example": 10
                 },
+                "has_variants": {
+                    "description": "a parent is not sold: the cashier chooses one of its variants. Its own price and stock mean nothing",
+                    "type": "boolean",
+                    "example": false
+                },
                 "id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
@@ -21692,6 +21844,11 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "Kopi Susu Gula Aren"
+                },
+                "parent_id": {
+                    "description": "a variant has the id of its parent and the name of the parent in name",
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"
                 },
                 "price_type": {
                     "type": "string",
@@ -21729,12 +21886,9 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
                 },
-                "variants": {
-                    "description": "names and selling prices only",
-                    "type": "array",
-                    "items": {
-                        "type": "object"
-                    }
+                "variant_name": {
+                    "type": "string",
+                    "example": "Large"
                 },
                 "wholesale_prices": {
                     "description": "[{\"min_quantity\": 12, \"price\": 17000}]",

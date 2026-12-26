@@ -64,7 +64,7 @@ const categoryColumns = `t.id
 	, t.name
 	, t.color
 	, t.sort_order::bigint
-	, (SELECT count(*) FROM products p WHERE p.category_id = t.id AND p.deleted_at IS NULL)::bigint
+	, (SELECT count(*) FROM products p WHERE p.category_id = t.id AND p.parent_id IS NULL AND p.deleted_at IS NULL)::bigint
 	, t.description
 	, t.created_at
 	, t.updated_at`
@@ -77,7 +77,7 @@ var categorySortings = map[string]string{
 	"name":          "t.name",
 	"color":         "t.color",
 	"sort_order":    "t.sort_order",
-	"product_count": "(SELECT count(*) FROM products p WHERE p.category_id = t.id AND p.deleted_at IS NULL)",
+	"product_count": "(SELECT count(*) FROM products p WHERE p.category_id = t.id AND p.parent_id IS NULL AND p.deleted_at IS NULL)",
 	"description":   "t.description",
 }
 

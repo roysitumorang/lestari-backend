@@ -6,6 +6,9 @@ import (
 	"uuid"
 )
 
+// StockReferenceOpening is the reference of the first movement of a new product.
+const StockReferenceOpening = "Opening stock"
+
 const (
 	StockAdjustmentModeSet      = "set"
 	StockAdjustmentModeAdd      = "add"

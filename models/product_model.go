@@ -15,6 +15,9 @@ var (
 	// ErrProductInUse is returned when other records still reference the product.
 	ErrProductInUse = errors.New("product is still used by other records")
 
+	// ErrProductHasVariants is returned when a parent is used where only what is sold can be: choose a variant.
+	ErrProductHasVariants = errors.New("product has variants")
+
 	// MapProductSortings lists the fields a client may sort by (?sort=).
 	MapProductSortings = map[string]struct{}{
 		"id":               {},
@@ -41,7 +44,6 @@ var (
 		"weight_grams":     {},
 		"track_imei":       {},
 		"units":            {},
-		"variants":         {},
 		"ingredients":      {},
 		"description":      {},
 		"category.name":    {},
@@ -50,8 +52,11 @@ var (
 )
 
 // Product is a product of the store as one branch sells it: the name, SKU, barcode, category, unit and tax are
-// shared by every branch; the prices (units and variants carry prices too), discount, stock and shelf belong to
-// the branch.
+// shared by every branch; the prices (units carry prices too), discount, stock and shelf belong to the branch.
+//
+// A product with variants is a parent: it is not sold itself, its price is the lowest and its stock the sum of its
+// variants. A variant is a product of its own with a parent_id. It has its own name, SKU, barcode, prices, stock,
+// minimum stock and availability, and takes the rest from its parent.
 type Product struct {
 	ID       uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
 	StoreID  uuid.UUID `json:"-"`
@@ -59,41 +64,122 @@ type Product struct {
 	// BranchProductID is the row that holds what belongs to the branch.
 	BranchProductID uuid.UUID `json:"-"`
 	// Actor is who is saving; it is set by the controller and never stored on the row.
-	Actor           Actor           `json:"-"`
-	ImageURL        *string         `json:"image_url" example:"/uploads/kopi-susu.jpg"`
-	Name            string          `json:"name" example:"Kopi Susu Gula Aren"`
-	ItemType        string          `json:"item_type" example:"product" enums:"product,service"`
-	SKU             string          `json:"sku" example:"P000001"`
-	Barcode         *string         `json:"barcode" example:"8991234567890"`
-	CategoryID      *uuid.UUID      `json:"category_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	Category        *Reference      `json:"category"`
-	Unit            *string         `json:"unit" example:"cup"`
-	SellingPrice    float64         `json:"selling_price" example:"18000"`
-	PurchasePrice   float64         `json:"purchase_price" example:"9500"`
-	PriceType       string          `json:"price_type" example:"single" enums:"single,wholesale"`
-	TaxID           *uuid.UUID      `json:"tax_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	Tax             *Reference      `json:"tax"`
-	DiscountType    *string         `json:"discount_type" example:"percent" enums:"percent,amount"`
-	DiscountValue   *float64        `json:"discount_value" example:"10"`
-	WholesalePrices json.RawMessage `json:"wholesale_prices" swaggertype:"array,object"`
-	TrackStock      bool            `json:"track_stock" example:"true"`
-	Stock           float64         `json:"stock" example:"24"`
-	MinimumStock    *float64        `json:"minimum_stock" example:"5"`
-	ShelfLocation   *string         `json:"shelf_location" example:"A-3"`
-	WeightGrams     *float64        `json:"weight_grams" example:"250"`
-	TrackIMEI       bool            `json:"track_imei" example:"true"`
-	Units           json.RawMessage `json:"units" swaggertype:"array,object"`
-	Variants        json.RawMessage `json:"variants" swaggertype:"array,object"`
-	Ingredients     json.RawMessage `json:"ingredients" swaggertype:"array,object"`
-	Description     *string         `json:"description" example:"Iced milk coffee with palm sugar"`
-	CreatedAt       time.Time       `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
-	UpdatedAt       time.Time       `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
+	Actor Actor `json:"-"`
+	// VariantRequests are the variants to save with a parent; nil leaves them as they are.
+	VariantRequests []*ProductVariantRequest `json:"-"`
+	ParentID        *uuid.UUID               `json:"parent_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
+	VariantName     *string                  `json:"variant_name" example:"Large"`
+	// name, and the variant after it
+	DisplayName     string            `json:"display_name" example:"Kopi Susu Gula Aren / Large"`
+	HasVariants     bool              `json:"has_variants" example:"false"`
+	ImageURL        *string           `json:"image_url" example:"/uploads/kopi-susu.jpg"`
+	Name            string            `json:"name" example:"Kopi Susu Gula Aren"`
+	ItemType        string            `json:"item_type" example:"product" enums:"product,service"`
+	SKU             string            `json:"sku" example:"P000001"`
+	Barcode         *string           `json:"barcode" example:"8991234567890"`
+	CategoryID      *uuid.UUID        `json:"category_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	Category        *Reference        `json:"category"`
+	Unit            *string           `json:"unit" example:"cup"`
+	SellingPrice    float64           `json:"selling_price" example:"18000"`
+	PurchasePrice   float64           `json:"purchase_price" example:"9500"`
+	PriceType       string            `json:"price_type" example:"single" enums:"single,wholesale"`
+	TaxID           *uuid.UUID        `json:"tax_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	Tax             *Reference        `json:"tax"`
+	DiscountType    *string           `json:"discount_type" example:"percent" enums:"percent,amount"`
+	DiscountValue   *float64          `json:"discount_value" example:"10"`
+	WholesalePrices json.RawMessage   `json:"wholesale_prices" swaggertype:"array,object"`
+	TrackStock      bool              `json:"track_stock" example:"true"`
+	Stock           float64           `json:"stock" example:"24"`
+	MinimumStock    *float64          `json:"minimum_stock" example:"5"`
+	IsAvailable     bool              `json:"is_available" example:"true"`
+	ShelfLocation   *string           `json:"shelf_location" example:"A-3"`
+	WeightGrams     *float64          `json:"weight_grams" example:"250"`
+	TrackIMEI       bool              `json:"track_imei" example:"true"`
+	Units           json.RawMessage   `json:"units" swaggertype:"array,object"`
+	Variants        []*ProductVariant `json:"variants"`
+	Ingredients     json.RawMessage   `json:"ingredients" swaggertype:"array,object"`
+	Description     *string           `json:"description" example:"Iced milk coffee with palm sugar"`
+	CreatedAt       time.Time         `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
+	UpdatedAt       time.Time         `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
+}
+
+// ProductVariant is a variant as its parent lists it.
+type ProductVariant struct {
+	ID            uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"`
+	Name          string    `json:"name" example:"Large"`
+	SKU           string    `json:"sku" example:"P000001-LARGE"`
+	Barcode       *string   `json:"barcode" example:"8991234567891"`
+	SellingPrice  float64   `json:"selling_price" example:"22000"`
+	PurchasePrice float64   `json:"purchase_price" example:"11500"`
+	Stock         float64   `json:"stock" example:"8"`
+	MinimumStock  *float64  `json:"minimum_stock" example:"2"`
+	IsAvailable   bool      `json:"is_available" example:"true"`
+}
+
+// ProductVariantRequest is a variant in the body of its parent. With an id it changes that variant, only the attributes
+// present; without one it adds a variant.
+type ProductVariantRequest struct {
+	Nulls         `json:"-"`
+	ID            *uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c"`
+	Name          *string    `json:"name" example:"Large"`
+	SKU           *string    `json:"sku" example:"P000001-LARGE"`
+	Barcode       *string    `json:"barcode" example:"8991234567891"`
+	SellingPrice  *float64   `json:"selling_price" example:"22000" minimum:"0"`
+	PurchasePrice *float64   `json:"purchase_price" example:"11500" minimum:"0"`
+	// the opening stock of a new variant; ignored for one that exists
+	Stock        *float64 `json:"stock" example:"8"`
+	MinimumStock *float64 `json:"minimum_stock" example:"2" minimum:"0"`
+	IsAvailable  *bool    `json:"is_available" example:"true"`
+}
+
+// Apply copies the attributes present in the request onto the variant.
+func (q *ProductVariantRequest) Apply(variant *Product) *Product {
+	if q.Name != nil {
+		variant.VariantName = q.Name
+	}
+	if q.SKU != nil {
+		variant.SKU = *q.SKU
+	}
+	if q.Barcode != nil || q.IsNull("barcode") {
+		variant.Barcode = q.Barcode
+	}
+	if q.SellingPrice != nil {
+		variant.SellingPrice = *q.SellingPrice
+	}
+	if q.PurchasePrice != nil {
+		variant.PurchasePrice = *q.PurchasePrice
+	}
+	if q.Stock != nil {
+		variant.Stock = *q.Stock
+	}
+	if q.MinimumStock != nil || q.IsNull("minimum_stock") {
+		variant.MinimumStock = q.MinimumStock
+	}
+	if q.IsAvailable != nil {
+		variant.IsAvailable = *q.IsAvailable
+	}
+	return variant
+}
+
+// Inherit copies what a variant takes from its parent.
+func (q *Product) Inherit(parent *Product) *Product {
+	q.ParentID, q.StoreID, q.BranchID = &parent.ID, parent.StoreID, parent.BranchID
+	q.ImageURL, q.Name, q.ItemType, q.CategoryID, q.Unit = parent.ImageURL, parent.Name, parent.ItemType, parent.CategoryID, parent.Unit
+	q.TaxID, q.TrackStock, q.TrackIMEI, q.WeightGrams = parent.TaxID, parent.TrackStock, parent.TrackIMEI, parent.WeightGrams
+	q.PriceType, q.WholesalePrices, q.DiscountType, q.DiscountValue = parent.PriceType, parent.WholesalePrices, parent.DiscountType, parent.DiscountValue
+	q.ShelfLocation, q.Ingredients, q.Description = parent.ShelfLocation, parent.Ingredients, parent.Description
+	// the other units have barcodes of their own: they stay with the parent
+	q.Units = json.RawMessage("[]")
+	return q
 }
 
 // ProductRequest is the body of POST /products and PUT /products/{id}. On update only the attributes present are changed;
 // an attribute sent as null clears an optional value.
 type ProductRequest struct {
-	Nulls           `json:"-"`
+	Nulls `json:"-"`
+	// makes the product a variant of another one; it cannot be changed later
+	ParentID        *uuid.UUID      `json:"parent_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
+	VariantName     *string         `json:"variant_name" example:"Large"`
 	ImageURL        *string         `json:"image_url" example:"/uploads/kopi-susu.jpg"`
 	Name            *string         `json:"name" example:"Kopi Susu Gula Aren"`
 	ItemType        *string         `json:"item_type" example:"product" enums:"product,service"`
@@ -111,13 +197,15 @@ type ProductRequest struct {
 	TrackStock      *bool           `json:"track_stock" example:"true"`
 	Stock           *float64        `json:"stock" example:"24"`
 	MinimumStock    *float64        `json:"minimum_stock" example:"5" minimum:"0"`
+	IsAvailable     *bool           `json:"is_available" example:"true"`
 	ShelfLocation   *string         `json:"shelf_location" example:"A-3"`
 	WeightGrams     *float64        `json:"weight_grams" example:"250" minimum:"0"`
 	TrackIMEI       *bool           `json:"track_imei" example:"true"`
 	Units           json.RawMessage `json:"units" swaggertype:"array,object"`
-	Variants        json.RawMessage `json:"variants" swaggertype:"array,object"`
-	Ingredients     json.RawMessage `json:"ingredients" swaggertype:"array,object"`
-	Description     *string         `json:"description" example:"Iced milk coffee with palm sugar"`
+	// the variants of a parent, all of them: one that is left out is removed
+	Variants    []*ProductVariantRequest `json:"variants"`
+	Ingredients json.RawMessage          `json:"ingredients" swaggertype:"array,object"`
+	Description *string                  `json:"description" example:"Iced milk coffee with palm sugar"`
 }
 
 // Apply copies the attributes present in the request onto the product.
@@ -186,7 +274,13 @@ func (q *ProductRequest) Apply(product *Product) *Product {
 		product.Units = q.Units
 	}
 	if q.Variants != nil {
-		product.Variants = q.Variants
+		product.VariantRequests = q.Variants
+	}
+	if q.VariantName != nil {
+		product.VariantName = q.VariantName
+	}
+	if q.IsAvailable != nil {
+		product.IsAvailable = *q.IsAvailable
 	}
 	if q.Ingredients != nil {
 		product.Ingredients = q.Ingredients
@@ -204,6 +298,9 @@ type ProductFilter struct {
 	ItemType    *string
 	CategoryID  *uuid.UUID
 	StockStatus string
+	// Sellable selects what is sold and has stock: products without variants, and the variants of the others. Without
+	// it, and without ids or a SKU, the filter selects products without variants and parents.
+	Sellable bool
 	// SKU matches the import key exactly, ignoring case.
 	SKU      string
 	Keyword  string
@@ -238,6 +335,11 @@ func (q *ProductFilter) WithCategoryID(categoryID uuid.UUID) *ProductFilter {
 
 func (q *ProductFilter) WithStockStatus(stockStatus string) *ProductFilter {
 	q.StockStatus = stockStatus
+	return q
+}
+
+func (q *ProductFilter) WithSellable(sellable bool) *ProductFilter {
+	q.Sellable = sellable
 	return q
 }
 

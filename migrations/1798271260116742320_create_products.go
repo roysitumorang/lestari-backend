@@ -20,6 +20,11 @@ func init() {
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, store_id UUID NOT NULL REFERENCES stores (id) ON UPDATE CASCADE ON DELETE CASCADE
 					, name text NOT NULL
+					-- a variant is a product of its own under a parent, whose name and other shared attributes it copies
+					, parent_id UUID REFERENCES products (id) ON UPDATE CASCADE ON DELETE CASCADE
+					, variant_name text
+					-- a parent is not sold and has no stock: its variants are and have
+					, has_variants boolean NOT NULL DEFAULT false
 					, item_type text NOT NULL DEFAULT 'product'
 					, sku text NOT NULL
 					, barcode text
@@ -36,8 +41,11 @@ func init() {
 					, deleted_at timestamptz
 					, created_at timestamptz NOT NULL DEFAULT now()
 					, updated_at timestamptz NOT NULL DEFAULT now()
+					, CONSTRAINT products_check_parent_id_variant_name CHECK ((parent_id IS NULL) = (variant_name IS NULL))
+					, CONSTRAINT products_check_parent_id_has_variants CHECK (parent_id IS NULL OR NOT has_variants)
 				)`,
 				"CREATE UNIQUE INDEX products_unique_store_id_sku_idx ON products (store_id, lower(sku)) WHERE deleted_at IS NULL",
+				"CREATE UNIQUE INDEX products_unique_parent_id_variant_name_idx ON products (parent_id, lower(variant_name)) WHERE deleted_at IS NULL",
 				"CREATE INDEX products_store_id_category_id_idx ON products (store_id, category_id)",
 			} {
 				if _, err = tx.Exec(ctx, query); err != nil {

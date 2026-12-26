@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"slices"
 	"time"
 	"uuid"
 
@@ -113,27 +114,47 @@ func (q *productService) CreateProduct(
 	tx pgx.Tx,
 	request *models.Product,
 ) (*models.Product, error) {
+	if request.ParentID != nil {
+		return q.createVariant(ctx, tx, request)
+	}
 	if err := q.checkReferences(ctx, tx, request); err != nil {
 		return nil, err
 	}
 	if err := q.validate(ctx, tx, request, true); err != nil {
 		return nil, err
 	}
+	if len(request.VariantRequests) > 0 {
+		// the stock is that of its variants
+		request.Stock = 0
+	}
 	response, err := q.productRepository.CreateProduct(ctx, tx, request)
 	if err != nil {
 		return nil, err
 	}
-	if err = q.afterCreate(ctx, tx, request, response); err != nil {
+	if len(request.VariantRequests) == 0 {
+		return response, q.afterCreate(ctx, tx, request, response)
+	}
+	if err = q.saveVariants(ctx, tx, response, request.VariantRequests, request.Actor, request.UpdatedAt); err != nil {
 		return nil, err
 	}
-	return response, err
+	return q.FindProduct(ctx, tx, models.NewProductFilter().WithBranchIDs(request.BranchID).WithProductIDs(response.ID))
 }
 
+// UpdateProduct changes a product. A parent passes its shared attributes on to its variants, and saves them too when
+// they are in the request; of a variant only its own attributes change.
 func (q *productService) UpdateProduct(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.Product,
 ) (*models.Product, error) {
+	filter := models.NewProductFilter().WithBranchIDs(request.BranchID)
+	if request.ParentID != nil {
+		parent, err := q.productRepository.FindProduct(ctx, tx, filter.WithProductIDs(*request.ParentID))
+		if err != nil {
+			return nil, err
+		}
+		return q.productRepository.UpdateProduct(ctx, tx, request.Inherit(parent))
+	}
 	if err := q.checkReferences(ctx, tx, request); err != nil {
 		return nil, err
 	}
@@ -141,16 +162,46 @@ func (q *productService) UpdateProduct(
 		return nil, err
 	}
 	response, err := q.productRepository.UpdateProduct(ctx, tx, request)
-	return response, err
+	if err != nil {
+		return nil, err
+	}
+	if response.HasVariants {
+		if err = q.productRepository.UpdateInherited(ctx, tx, response.ID, response.BranchID, request.UpdatedAt); err != nil {
+			return nil, err
+		}
+	}
+	if request.VariantRequests == nil {
+		return response, nil
+	}
+	if err = q.saveVariants(ctx, tx, response, request.VariantRequests, request.Actor, request.UpdatedAt); err != nil {
+		return nil, err
+	}
+	return q.FindProduct(ctx, tx, filter.WithProductIDs(response.ID))
 }
 
-// DeleteProducts deletes every product of the filter or none: a missing id is ErrProductNotFound.
+// DeleteProducts deletes every product of the filter with its variants, or none: a missing id is ErrProductNotFound. A
+// variant that records refer to is only deleted with its parent.
 func (q *productService) DeleteProducts(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.ProductFilter,
 	deletedAt time.Time,
 ) error {
+	var variantIDs, parentIDs []uuid.UUID
+	for _, productID := range request.ProductIDs {
+		product, err := q.productRepository.FindProduct(ctx, tx, models.NewProductFilter().WithBranchIDs(request.BranchIDs...).WithProductIDs(productID))
+		if err != nil {
+			return err
+		}
+		if product.ParentID != nil && !slices.Contains(request.ProductIDs, *product.ParentID) {
+			variantIDs, parentIDs = append(variantIDs, productID), append(parentIDs, *product.ParentID)
+		}
+	}
+	if len(variantIDs) > 0 {
+		if err := q.checkRemovable(ctx, tx, variantIDs...); err != nil {
+			return err
+		}
+	}
 	deleted, err := q.productRepository.DeleteProducts(ctx, tx, request, deletedAt)
 	if err != nil {
 		return err
@@ -158,5 +209,8 @@ func (q *productService) DeleteProducts(
 	if deleted != int64(len(request.ProductIDs)) {
 		return models.ErrProductNotFound
 	}
-	return nil
+	if len(parentIDs) == 0 {
+		return nil
+	}
+	return q.productRepository.SetHasVariants(ctx, tx, deletedAt, parentIDs...)
 }

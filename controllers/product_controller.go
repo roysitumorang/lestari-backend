@@ -68,10 +68,11 @@ func productError(err error) error {
 //	@Param			item_type		query		string	false	"only rows with this item type"	Enums(product, service)
 //	@Param			category_id		query		string	false	"only rows with this category id"
 //	@Param			stock_status	query		string	false	"in_stock, low or out"	Enums(in_stock, low, out)
-//	@Param			sort			query		string	false	"sort field"			Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, description, category.name, tax.name, created_at, updated_at)
-//	@Param			order			query		string	false	"sort direction"		Enums(asc, desc)	default(asc)
-//	@Param			page			query		int		false	"page, from 1"			default(1)
-//	@Param			per_page		query		int		false	"rows per page"			default(25)	maximum(1000)
+//	@Param			sellable		query		boolean	false	"true lists what is sold and has stock: products without variants, and each variant of the others"
+//	@Param			sort			query		string	false	"sort field"		Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, description, category.name, tax.name, created_at, updated_at)
+//	@Param			order			query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
+//	@Param			page			query		int		false	"page, from 1"		default(1)
+//	@Param			per_page		query		int		false	"rows per page"		default(25)	maximum(1000)
 //	@Success		200				{object}	helper.Response{data=helper.Pagination{rows=[]models.Product}}
 //	@Failure		401				{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/products [get]
@@ -139,6 +140,7 @@ func (q *productController) V1Create(c fiber.Ctx) error {
 	}
 	now := time.Now()
 	product := request.Apply(&models.Product{
+		ParentID:  request.ParentID,
 		StoreID:   currentStoreID(c),
 		BranchID:  currentBranchID(c),
 		Actor:     currentActor(c),
@@ -166,7 +168,7 @@ func (q *productController) V1Create(c fiber.Ctx) error {
 // V1Update godoc
 //
 //	@Summary		Update a product
-//	@Description	Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was.
+//	@Description	Only the attributes present in the body are changed. When no value differs from the stored one nothing is written and updated_at stays as it was. With variants, or with the parent_id of another product, it creates variants: products with their own SKU, barcode, price, cost and stock. variants, when sent, is the whole list: an entry with an id changes that variant, one without adds a variant, and a variant left out is removed unless sales or stock records use it (send is_available false instead).
 //	@Tags			Products
 //	@Param			id		path		string					true	"product id (UUID)"
 //	@Param			request	body		models.ProductRequest	true	"attributes to change"
@@ -207,6 +209,7 @@ func (q *productController) V1Update(c fiber.Ctx) error {
 	}
 	defer rollback(ctx, tx, ctxt)
 	request.Apply(product).UpdatedAt = time.Now()
+	product.Actor = currentActor(c)
 	response, err := q.productService.UpdateProduct(ctx, tx, product)
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrUpdateProduct")
@@ -306,11 +309,50 @@ func (q *productController) V1BulkDelete(c fiber.Ctx) error {
 	return helper.OK(c, models.DeletedResponse{Deleted: len(productIDs)})
 }
 
+// exportedProduct is a row of the export: a variant names the SKU of its parent, so the file can be imported again.
+// The stock of a parent stays empty: it is the sum of the rows below it.
+type exportedProduct struct {
+	*models.Product
+	ParentSKU string   `json:"parent_sku"`
+	Stock     *float64 `json:"stock"`
+}
+
+// withVariants puts the variants of a parent after it.
+func withVariants(products []*models.Product) []*exportedProduct {
+	response := make([]*exportedProduct, 0, len(products))
+	for _, parent := range products {
+		row := &exportedProduct{Product: parent}
+		if !parent.HasVariants {
+			row.Stock = &parent.Stock
+		}
+		response = append(response, row)
+		for _, item := range parent.Variants {
+			variant := (&models.Product{
+				ID:            item.ID,
+				VariantName:   &item.Name,
+				SKU:           item.SKU,
+				Barcode:       item.Barcode,
+				SellingPrice:  item.SellingPrice,
+				PurchasePrice: item.PurchasePrice,
+				Stock:         item.Stock,
+				MinimumStock:  item.MinimumStock,
+				IsAvailable:   item.IsAvailable,
+				CreatedAt:     parent.CreatedAt,
+			}).Inherit(parent)
+			variant.Category, variant.Tax = parent.Category, parent.Tax
+			response = append(response, &exportedProduct{Product: variant, ParentSKU: parent.SKU, Stock: &item.Stock})
+		}
+	}
+	return response
+}
+
 // productExportColumns are the columns of the export; the headers are the attribute names so the file can be imported again.
 var productExportColumns = []export.Column{
 	{Key: "id", Label: "id"},
 	{Key: "image_url", Label: "image_url"},
 	{Key: "name", Label: "name"},
+	{Key: "parent_sku", Label: "parent_sku"},
+	{Key: "variant_name", Label: "variant_name"},
 	{Key: "item_type", Label: "item_type"},
 	{Key: "sku", Label: "sku"},
 	{Key: "barcode", Label: "barcode"},
@@ -332,7 +374,7 @@ var productExportColumns = []export.Column{
 	{Key: "weight_grams", Label: "weight_grams", Format: "number"},
 	{Key: "track_imei", Label: "track_imei", Format: "boolean"},
 	{Key: "units", Label: "units"},
-	{Key: "variants", Label: "variants"},
+	{Key: "is_available", Label: "is_available", Format: "boolean"},
 	{Key: "ingredients", Label: "ingredients"},
 	{Key: "description", Label: "description"},
 	{Key: "created_at", Label: "created_at", Format: "datetime"},
@@ -349,8 +391,9 @@ var productExportColumns = []export.Column{
 //	@Param			item_type		query		string	false	"only rows with this item type"	Enums(product, service)
 //	@Param			category_id		query		string	false	"only rows with this category id"
 //	@Param			stock_status	query		string	false	"in_stock, low or out"	Enums(in_stock, low, out)
-//	@Param			sort			query		string	false	"sort field"			Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, description, category.name, tax.name, created_at, updated_at)
-//	@Param			order			query		string	false	"sort direction"		Enums(asc, desc)	default(asc)
+//	@Param			sellable		query		boolean	false	"true lists what is sold and has stock: products without variants, and each variant of the others"
+//	@Param			sort			query		string	false	"sort field"		Enums(image_url, name, item_type, sku, barcode, category_id, unit, selling_price, purchase_price, price_type, tax_id, discount_type, discount_value, wholesale_prices, track_stock, stock, minimum_stock, shelf_location, weight_grams, track_imei, units, variants, ingredients, description, category.name, tax.name, created_at, updated_at)
+//	@Param			order			query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
 //	@Success		200				{file}		binary
 //	@Failure		401				{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/products/export [get]
@@ -366,7 +409,7 @@ func (q *productController) V1Export(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrFindProducts")
 		return err
 	}
-	rows, err := exportRows(response)
+	rows, err := exportRows(withVariants(response))
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrExportRows")
 		return err
@@ -389,6 +432,8 @@ func (q *productController) V1ImportTemplate(c fiber.Ctx) error {
 	columns := []export.Column{
 		{Key: "image_url", Label: "image_url"},
 		{Key: "name", Label: "name*"},
+		{Key: "parent_sku", Label: "parent_sku"},
+		{Key: "variant_name", Label: "variant_name"},
 		{Key: "item_type", Label: "item_type"},
 		{Key: "sku", Label: "sku"},
 		{Key: "barcode", Label: "barcode"},
@@ -408,7 +453,7 @@ func (q *productController) V1ImportTemplate(c fiber.Ctx) error {
 		{Key: "weight_grams", Label: "weight_grams"},
 		{Key: "track_imei", Label: "track_imei"},
 		{Key: "units", Label: "units"},
-		{Key: "variants", Label: "variants"},
+		{Key: "is_available", Label: "is_available", Format: "boolean"},
 		{Key: "ingredients", Label: "ingredients"},
 		{Key: "description", Label: "description"},
 	}
@@ -491,12 +536,26 @@ func (q *productController) importRow(c fiber.Ctx, row map[string]any, update bo
 		}
 		product.UpdatedAt = now
 	}
+	if key := helper.Str(row, "parent_sku"); key != "" && !update {
+		parent, err := q.productService.FindProduct(ctx, nil, models.NewProductFilter().WithBranchIDs(currentBranchID(c)).WithSKU(key))
+		if err != nil {
+			helper.LogError(ctx, err, ctxt, "ErrFindProduct")
+			if errors.Is(err, models.ErrProductNotFound) {
+				err = helper.BadRequest("No {item} with {key} {value}", "item", i18n.Tr("Product"), "key", "sku", "value", key)
+			}
+			return false, err
+		}
+		row["parent_id"] = parent.ID.String()
+	}
 	request, err := sanitizers.ValidateProductRow(row, !update)
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrValidateProductRow")
 		return false, err
 	}
 	request.Apply(product)
+	if !update {
+		product.ParentID = request.ParentID
+	}
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrBeginTx")

@@ -70,6 +70,9 @@ func writeError(err error) error {
 	if errors.Is(err, models.ErrReferenceNotFound) {
 		return helper.Invalid("id", "A referenced record does not exist.")
 	}
+	if errors.Is(err, models.ErrProductHasVariants) {
+		return helper.Invalid("product_id", "This product has variants: choose one of them.")
+	}
 	return err
 }
 

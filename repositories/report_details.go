@@ -122,7 +122,7 @@ func (q *reportRepository) FindDashboardHours(ctx context.Context, f *models.Das
 func (q *reportRepository) FindTopProducts(ctx context.Context, f *models.DashboardFilter) ([]*models.DashboardProduct, error) {
 	ctxt := "ReportRepository-FindTopProducts"
 	return queryRows[models.DashboardProduct](ctx, q.dbRead, ctxt, `SELECT i.product_id
-		, MAX(i.product_name) AS name
+		, MAX(CONCAT_WS(' / ', i.product_name, i.variant_name)) AS name
 		, SUM(i.quantity) AS quantity
 		, SUM(i.subtotal) AS revenue
 	FROM sale_items i
@@ -137,12 +137,13 @@ func (q *reportRepository) FindTopProducts(ctx context.Context, f *models.Dashbo
 func (q *reportRepository) FindLowStockProducts(ctx context.Context, branchID uuid.UUID) ([]*models.LowStockProduct, error) {
 	ctxt := "ReportRepository-FindLowStockProducts"
 	return queryRows[models.LowStockProduct](ctx, q.dbRead, ctxt, `SELECT t.id AS product_id
-		, t.name
+		, t.display_name AS name
 		, t.stock
 		, t.minimum_stock
 	FROM product_details t
 	WHERE t.branch_id = $1
 		AND t.deleted_at IS NULL
+		AND NOT t.has_variants
 		AND t.track_stock
 		AND t.minimum_stock IS NOT NULL
 		AND t.stock <= t.minimum_stock

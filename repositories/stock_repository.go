@@ -98,7 +98,7 @@ func NewStockRepository(
 const stockColumns = `t.id
 	, t.branch_id
 	, t.image_url
-	, t.name
+	, t.display_name
 	, t.sku
 	, t.category_id
 	, (SELECT r.name FROM categories r WHERE r.id = t.category_id)
@@ -116,7 +116,7 @@ var stockSortings = map[string]string{
 	"created_at":    "t.created_at",
 	"updated_at":    "t.updated_at",
 	"image_url":     "t.image_url",
-	"name":          "t.name",
+	"name":          "t.display_name",
 	"sku":           "t.sku",
 	"category_id":   "t.category_id",
 	"category_name": "(SELECT r.name FROM categories r WHERE r.id = t.category_id)",
@@ -171,7 +171,7 @@ func (q *stockRepository) FindStocks(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT %s FROM product_details t %s ORDER BY ", stockColumns, condition)
 	if len(request.Sortings) == 0 {
-		_, _ = sb.WriteString("t.name")
+		_, _ = sb.WriteString("t.display_name, t.id")
 	}
 	for i, item := range request.Sortings {
 		if i > 0 {
@@ -249,6 +249,7 @@ func (q *stockRepository) LockStock(
 	WHERE t.id = $1
 		AND t.branch_id = $2
 		AND t.deleted_at IS NULL
+		AND NOT t.has_variants
 	FOR NO KEY UPDATE`)
 	var response float64
 	err := tx.QueryRow(ctx, sb.String(), productID, branchID).Scan(&response)
@@ -271,19 +272,29 @@ func (q *stockRepository) ChangeStock(
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
-	_, _ = sb.WriteString(`UPDATE branch_products t SET
+	// the lock makes a product that is becoming a parent wait, or this change see that it became one
+	_, _ = sb.WriteString(`WITH p AS (
+		SELECT r.id
+			, r.track_stock
+			, r.has_variants
+		FROM products r
+		WHERE r.id = $1
+		FOR SHARE
+	)
+	UPDATE branch_products t SET
 		stock = t.stock + $3
 		, updated_at = $4
-	FROM products p
+	FROM p
 	WHERE p.id = t.product_id
-		AND t.product_id = $1
 		AND t.branch_id = $2
 	RETURNING t.stock::float8
-		, p.track_stock`)
+		, p.track_stock
+		, p.has_variants`)
 	var (
 		stockAfter float64
-		trackStock bool
-		updatedAt  = request.ReceivedAt
+		trackStock,
+		hasVariants bool
+		updatedAt = request.ReceivedAt
 	)
 	if updatedAt.IsZero() {
 		updatedAt = request.At
@@ -295,13 +306,16 @@ func (q *stockRepository) ChangeStock(
 		request.BranchID,
 		request.Change,
 		updatedAt,
-	).Scan(&stockAfter, &trackStock)
+	).Scan(&stockAfter, &trackStock, &hasVariants)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, models.ErrProductNotFound
 	}
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return 0, helper.Unexpected(err)
+	}
+	if hasVariants {
+		return 0, models.ErrProductHasVariants
 	}
 	if !trackStock {
 		return stockAfter, nil
@@ -533,7 +547,7 @@ func (q *stockRepository) RecalculateStocks(
 }
 
 func (q *stockRepository) buildCondition(request *models.StockFilter, sb *strings.Builder) (condition string, params []any) {
-	conds := []string{"t.deleted_at IS NULL", "t.track_stock"}
+	conds := []string{"t.deleted_at IS NULL", "NOT t.has_variants", "t.track_stock"}
 	if len(request.ProductIDs) > 0 {
 		params = append(params, request.ProductIDs)
 		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))

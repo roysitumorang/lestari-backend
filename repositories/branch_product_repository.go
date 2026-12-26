@@ -60,7 +60,7 @@ const branchProductColumns = `t.branch_product_id
 	, t.id
 	, t.branch_id
 	, COALESCE((SELECT r.name FROM branches r WHERE r.id = t.branch_id), '')
-	, t.name
+	, t.display_name
 	, t.sku
 	, t.category_id
 	, t.stock::float8
@@ -77,7 +77,7 @@ var branchProductSortings = map[string]string{
 	"updated_at":     "t.updated_at",
 	"branch_id":      "t.branch_id",
 	"branch_name":    "(SELECT r.name FROM branches r WHERE r.id = t.branch_id)",
-	"product_name":   "t.name",
+	"product_name":   "t.display_name",
 	"sku":            "t.sku",
 	"category_id":    "t.category_id",
 	"stock":          "t.stock",
@@ -129,7 +129,7 @@ func (q *branchProductRepository) FindBranchProducts(
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT %s FROM product_details t %s ORDER BY ", branchProductColumns, condition)
 	if len(request.Sortings) == 0 {
-		_, _ = sb.WriteString("t.branch_id, t.name")
+		_, _ = sb.WriteString("t.branch_id, t.display_name, t.id")
 	}
 	for i, item := range request.Sortings {
 		if i > 0 {
@@ -245,13 +245,13 @@ func (q *branchProductRepository) SyncPrices(
 		AND t.selling_price <> hq.selling_price`)
 	if len(request.ProductIDs) > 0 {
 		params = append(params, request.ProductIDs)
-		_, _ = fmt.Fprintf(sb, " AND t.product_id = ANY($%d)", len(params))
+		_, _ = fmt.Fprintf(sb, " AND t.product_id IN (SELECT p.id FROM products p WHERE p.id = ANY($%d) OR p.parent_id = ANY($%d))", len(params), len(params))
 	}
 	return execute(ctx, tx, ctxt, sb.String(), params...)
 }
 
 func (q *branchProductRepository) buildCondition(request *models.BranchProductFilter, sb *strings.Builder) (condition string, params []any) {
-	conds := []string{"t.deleted_at IS NULL"}
+	conds := []string{"t.deleted_at IS NULL", "NOT t.has_variants"}
 	if len(request.BranchProductIDs) > 0 {
 		params = append(params, request.BranchProductIDs)
 		conds = append(conds, helper.Sprintf("t.branch_product_id = ANY($%d)", len(params)))

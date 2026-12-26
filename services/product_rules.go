@@ -9,8 +9,6 @@ import (
 	"github.com/roysitumorang/lestari-backend/models"
 )
 
-const openingStock = "Opening stock"
-
 // validate applies the rules of a product that need more than one attribute: a new product without a SKU gets
 // the next automatic one, and a service never tracks stock.
 func (q *productService) validate(ctx context.Context, tx pgx.Tx, request *models.Product, create bool) error {
@@ -24,7 +22,7 @@ func (q *productService) validate(ctx context.Context, tx pgx.Tx, request *model
 	if request.ItemType == models.ProductItemTypeService {
 		request.TrackStock = false
 	}
-	return nil
+	return q.checkIngredients(ctx, tx, request)
 }
 
 // afterCreate records the opening stock of a new product as its first stock movement.
@@ -32,14 +30,14 @@ func (q *productService) afterCreate(ctx context.Context, tx pgx.Tx, request, re
 	if !response.TrackStock || response.Stock == 0 {
 		return nil
 	}
-	note := openingStock
+	note := models.StockReferenceOpening
 	err := q.stockRepository.CreateStockMovement(ctx, tx, &models.StockMovement{
 		BranchID:       response.BranchID,
 		ProductID:      response.ID,
 		Actor:          request.Actor,
 		CreatedAt:      request.CreatedAt,
 		Type:           models.StockMovementTypeAdjustment,
-		Reference:      openingStock,
+		Reference:      models.StockReferenceOpening,
 		QuantityChange: response.Stock,
 		StockAfter:     response.Stock,
 		UnitCost:       &response.PurchasePrice,
@@ -63,6 +61,6 @@ func (q *productService) SKUAvailable(
 	sku string,
 	exceptProductID *uuid.UUID,
 ) (bool, error) {
-	exists, err := q.productRepository.SKUExists(ctx, branchID, sku, exceptProductID)
+	exists, err := q.productRepository.SKUExists(ctx, nil, branchID, sku, exceptProductID)
 	return !exists, err
 }

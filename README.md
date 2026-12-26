@@ -246,6 +246,11 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
   panics and every request that ends with status 500. What users cause (a duplicate, a malformed id, a request given up) is
   not emailed. The same error is emailed once per 15 minutes with how often it happened, and at most 20 emails go out per
   hour. Sending happens in the background and never slows a request down.
+- **Variants are products.** A product with variants is a parent (`has_variants`): it is not sold, its stock is the sum and
+  its price the lowest of its variants. Each variant is a row of `products` with a `parent_id`, copies the shared
+  attributes of its parent and has its own SKU, barcode, prices and stock. A product with stock, or used in a recipe,
+  cannot become a parent; a variant that records use can be switched off (`is_available`), not removed. In an import, a
+  row with `parent_sku` and `variant_name` adds a variant to the product with that SKU, which must come first.
 - **Background jobs** (stock recalculation, data reset, daily sales rebuild, invitations) are rows of the `jobs`
   table; Kafka tells the server which one to run. See [Background jobs](#background-jobs).
 

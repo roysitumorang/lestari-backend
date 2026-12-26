@@ -190,11 +190,12 @@ func (q *purchaseRepository) DeletePurchase(ctx context.Context, tx pgx.Tx, purc
 
 func (q *purchaseRepository) FindProductName(ctx context.Context, tx pgx.Tx, branchID, productID uuid.UUID) (string, error) {
 	ctxt := "PurchaseRepository-FindProductName"
-	response, err := queryValue[string](ctx, q.reader(tx), ctxt, `SELECT t.name
+	response, err := queryValue[string](ctx, q.reader(tx), ctxt, `SELECT t.display_name
 	FROM product_details t
 	WHERE t.id = $1
 		AND t.branch_id = $2
-		AND t.deleted_at IS NULL`, productID, branchID)
+		AND t.deleted_at IS NULL
+		AND NOT t.has_variants`, productID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", models.ErrProductNotFound
 	}

@@ -29,7 +29,6 @@ func init() {
 					-- [{min_quantity, price}]
 					, wholesale_prices jsonb NOT NULL DEFAULT '[]'
 					, units jsonb NOT NULL DEFAULT '[]'
-					, variants jsonb NOT NULL DEFAULT '[]'
 					, stock numeric(18,3) NOT NULL DEFAULT 0
 					, minimum_stock numeric(18,3)
 					, shelf_location text

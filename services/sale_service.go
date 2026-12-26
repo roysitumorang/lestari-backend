@@ -99,11 +99,17 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 			}
 			return nil, err
 		}
+		if product.HasVariants {
+			return nil, helper.Invalid("items", "Choose a variant of {product}.", "product", product.Name)
+		}
+		if !product.IsAvailable {
+			return nil, helper.Invalid("items", "{product} is not for sale.", "product", product.DisplayName())
+		}
 		wanted[product.ID] += item.Quantity
 		if product.TrackStock && len(product.Ingredients) == 0 && !store.AllowNegativeStock && wanted[product.ID] > product.Stock {
-			return nil, helper.Invalid("items", "Only {qty} of {product} left in stock.", "qty", trimNumber(product.Stock), "product", product.Name)
+			return nil, helper.Invalid("items", "Only {qty} of {product} left in stock.", "qty", trimNumber(product.Stock), "product", product.DisplayName())
 		}
-		price, _ := priceOf(product, item.Quantity, item.VariantName)
+		price, _ := priceOf(product, item.Quantity)
 		if item.UnitPrice != nil {
 			price = *item.UnitPrice
 		}
@@ -113,20 +119,18 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 			discount = math.Min(*item.DiscountAmount, gross)
 		}
 		line := &saleLine{request: item, product: product}
-		cost, err := unitCostOf(ctx, tx, q.saleRepository, request.BranchID, product, item.Quantity, item.VariantName)
+		cost, err := unitCostOf(ctx, tx, q.saleRepository, request.BranchID, product, item.Quantity)
 		if err != nil {
 			return nil, err
 		}
 		line.record.SaleItem = models.SaleItem{
 			ProductID:      &product.ID,
 			ProductName:    product.Name,
+			VariantName:    product.VariantName,
 			Quantity:       item.Quantity,
 			UnitPrice:      price,
 			DiscountAmount: discount,
 			Subtotal:       round2(gross - discount),
-		}
-		if item.VariantName != "" {
-			line.record.VariantName = &item.VariantName
 		}
 		line.record.CategoryID, line.record.UnitCost = product.CategoryID, cost
 		subtotal += line.record.Subtotal

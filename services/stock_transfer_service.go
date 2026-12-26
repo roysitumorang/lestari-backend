@@ -134,16 +134,20 @@ func (q *stockTransferService) CreateStockTransfer(
 		if err != nil {
 			return nil, err
 		}
+		if product.HasVariants {
+			v.Add("items", "Row {row}: choose a variant of {product}.", "row", item.Row, "product", product.Name)
+			continue
+		}
 		// the lock makes the stock check hold until the stock is taken out below
 		stock, err := q.stockRepository.LockStock(ctx, tx, request.FromBranchID, product.ID)
 		if err != nil {
 			return nil, err
 		}
 		if stock < item.Quantity {
-			v.Add("items", "Row {row}: only {qty} of {product} in stock.", "row", item.Row, "qty", helper.Sprintf("%g", stock), "product", product.Name)
+			v.Add("items", "Row {row}: only {qty} of {product} in stock.", "row", item.Row, "qty", helper.Sprintf("%g", stock), "product", product.DisplayName)
 			continue
 		}
-		item.ProductName = product.Name
+		item.ProductName = product.DisplayName
 		item.SKU = &product.SKU
 		if !request.RequiresConfirmation {
 			item.ReceivedQuantity = &item.Quantity

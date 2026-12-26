@@ -30,7 +30,12 @@ const SyncOverlap = 5 * time.Minute
 
 // SyncProduct is a product as the cashier app stores it.
 type SyncProduct struct {
-	ID            uuid.UUID  `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	ID uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	// a variant has the id of its parent and the name of the parent in name
+	ParentID    *uuid.UUID `json:"parent_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
+	VariantName *string    `json:"variant_name" example:"Large"`
+	// a parent is not sold: the cashier chooses one of its variants. Its own price and stock mean nothing
+	HasVariants   bool       `json:"has_variants" example:"false"`
 	Name          string     `json:"name" example:"Kopi Susu Gula Aren"`
 	ItemType      string     `json:"item_type" example:"product" enums:"product,service"`
 	SKU           string     `json:"sku" example:"P000001"`
@@ -44,14 +49,12 @@ type SyncProduct struct {
 	DiscountValue *float64   `json:"discount_value" example:"10"`
 	// [{"min_quantity": 12, "price": 17000}]
 	WholesalePrices json.RawMessage `json:"wholesale_prices" swaggertype:"array,object"`
-	// names and selling prices only
-	Variants     json.RawMessage `json:"variants" swaggertype:"array,object"`
-	TrackStock   bool            `json:"track_stock" example:"true"`
-	Stock        float64         `json:"stock" example:"24"`
-	MinimumStock *float64        `json:"minimum_stock" example:"5"`
-	ImageURL     *string         `json:"image_url" example:"/uploads/kopi-susu.jpg"`
-	IsAvailable  bool            `json:"is_available" example:"true"`
-	UpdatedAt    time.Time       `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
+	TrackStock      bool            `json:"track_stock" example:"true"`
+	Stock           float64         `json:"stock" example:"24"`
+	MinimumStock    *float64        `json:"minimum_stock" example:"5"`
+	ImageURL        *string         `json:"image_url" example:"/uploads/kopi-susu.jpg"`
+	IsAvailable     bool            `json:"is_available" example:"true"`
+	UpdatedAt       time.Time       `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
 }
 
 // SyncItem is an entry of a short list: a category, tax, discount, fee, payment method or cash drawer.

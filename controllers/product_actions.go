@@ -100,6 +100,11 @@ func (q *productController) V1Duplicate(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrFindProduct")
 		return productError(err)
 	}
+	if product.ParentID != nil {
+		err = helper.BadRequest("Duplicate the product instead of one of its variants.")
+		helper.LogError(ctx, err, ctxt, "ErrVariant")
+		return err
+	}
 	now := time.Now()
 	product.ID = uuid.Nil()
 	product.Actor = currentActor(c)
@@ -107,6 +112,15 @@ func (q *productController) V1Duplicate(c fiber.Ctx) error {
 	product.SKU = ""
 	product.Barcode = nil
 	product.Stock = 0
+	for _, variant := range product.Variants {
+		product.VariantRequests = append(product.VariantRequests, &models.ProductVariantRequest{
+			Name:          &variant.Name,
+			SellingPrice:  &variant.SellingPrice,
+			PurchasePrice: &variant.PurchasePrice,
+			MinimumStock:  variant.MinimumStock,
+			IsAvailable:   &variant.IsAvailable,
+		})
+	}
 	product.CreatedAt = now
 	product.UpdatedAt = now
 	tx, err := repositories.BeginTx(ctx)
@@ -134,6 +148,7 @@ func (q *productController) printedProducts(c fiber.Ctx) ([]*models.Product, err
 		models.NewProductFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithProductIDs(sanitizers.ProductIDs(c)...).
+			WithSellable(true).
 			WithSortings(models.Sorting{Field: "name", Direction: models.SortingDirectionAsc}).
 			WithLimit(maxPrintedProducts).
 			WithPage(1),
@@ -197,7 +212,7 @@ func (q *productController) V1Barcodes(c fiber.Ctx) error {
 			x := margin + float64(slot%columns)*cellWidth
 			top := height - margin - float64(slot/columns)*cellHeight
 			fontSize := cellHeight / 9
-			document.Text(x+4, top-fontSize-2, fontSize, true, export.Fit(product.Name, cellWidth-8, fontSize))
+			document.Text(x+4, top-fontSize-2, fontSize, true, export.Fit(product.DisplayName, cellWidth-8, fontSize))
 			if sheet.Symbology == models.BarcodeSymbologyQR {
 				if qr, err := qrcode.New(code, qrcode.Medium); err == nil {
 					size := cellHeight * 0.55
@@ -240,7 +255,7 @@ func (q *productController) V1Labels(c fiber.Ctx) error {
 	rows := make([]map[string]any, len(products))
 	for i, product := range products {
 		row := map[string]any{
-			"name":          product.Name,
+			"name":          product.DisplayName,
 			"sku":           product.SKU,
 			"barcode":       printedCode(product),
 			"selling_price": product.SellingPrice,

@@ -15,6 +15,7 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 - **Prices per branch:** every branch has its own selling price, cost and stock for a shared product list
 - **`BRANCHES_ENABLED`:** the endpoints for several branches are closed unless it is `1`. `GET /auth/me` and the sign-in answer report it in `features.branches`
 - **Emails through KIRIM.EMAIL:** codes and invitations are really sent once `KIRIMEMAIL_USERNAME`, `KIRIMEMAIL_TOKEN` and `KIRIMEMAIL_DOMAIN` are set
+- **Stock per variant:** a variant is a product of its own under a parent, with its own SKU, barcode, price, cost and stock. Sales, purchases, returns, stock opname, transfers, recipes and sync name the variant by `product_id`. `variants` of a product is now this list instead of free JSON; `GET /products?sellable=1` lists what is sold, and the report on sold products takes `group_by=product`
 - **Kafka for background jobs:** stock recalculation, data reset, the daily sales rebuild and invitations are queued on `KAFKA_BROKERS`, which the server now needs to start. A failed job is tried 5 times. `JOB_QUEUE_DRIVER=postgres` does without Kafka
 - **`ERROR_REPORT_EMAIL`:** gets an email for errors of the server, with file, line and stack trace
 - **`REGISTRATION_ENABLED`:** `POST /auth/register` is closed unless it is `1`

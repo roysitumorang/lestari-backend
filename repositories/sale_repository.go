@@ -186,7 +186,9 @@ func (q *saleRepository) lockProduct(ctx context.Context, tx pgx.Tx, ctxt string
 		, t.discount_value
 		, t.wholesale_prices
 		, t.ingredients
-		, t.variants
+		, t.variant_name
+		, t.has_variants
+		, t.is_available
 		, t.track_stock
 		, t.stock
 	FROM product_details t

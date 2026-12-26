@@ -146,6 +146,7 @@ func FindReport(c fiber.Ctx, dated bool) (*models.ReportFilter, error) {
 		Status:        strings.TrimSpace(c.Query("status")),
 		Direction:     strings.TrimSpace(c.Query("direction")),
 		Role:          strings.TrimSpace(c.Query("role")),
+		GroupBy:       strings.TrimSpace(c.Query("group_by")),
 	}
 	response.CashierID, _ = QueryID(c, "cashier_id")
 	response.CategoryID, _ = QueryID(c, "category_id")

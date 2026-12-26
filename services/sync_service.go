@@ -316,20 +316,24 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 			}
 			return "", err
 		}
-		cost, err := unitCostOf(ctx, tx, q.saleRepository, sender.BranchID, product, item.Quantity, item.VariantName)
+		cost, err := unitCostOf(ctx, tx, q.saleRepository, sender.BranchID, product, item.Quantity)
 		if err != nil {
 			return "", err
 		}
-		name := item.ProductName
+		// the names as the cashier saw them
+		name, variantName := item.ProductName, optional(item.VariantName)
 		if name == "" {
 			name = product.Name
+		}
+		if variantName == nil {
+			variantName = product.VariantName
 		}
 		products[i] = product
 		items[i] = &models.SaleItemRecord{
 			SaleItem: models.SaleItem{
 				ProductID:      &product.ID,
 				ProductName:    name,
-				VariantName:    optional(item.VariantName),
+				VariantName:    variantName,
 				Quantity:       item.Quantity,
 				UnitPrice:      item.UnitPrice,
 				DiscountAmount: item.DiscountAmount,
@@ -339,14 +343,17 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 			UnitCost:   cost,
 		}
 		record.CostTotal += round2(cost * item.Quantity)
-		if product.TrackStock && len(product.Ingredients) == 0 {
+		if product.HasVariants {
+			// the product got variants after the phone last downloaded: which one was sold, only the shop knows
+			short = append(short, product.Name)
+		} else if product.TrackStock && len(product.Ingredients) == 0 {
 			if _, seen := left[product.ID]; !seen {
 				left[product.ID] = product.Stock
 			}
 			before := left[product.ID]
 			left[product.ID] -= item.Quantity
 			if before >= 0 && left[product.ID] < 0 {
-				short = append(short, product.Name)
+				short = append(short, product.DisplayName())
 			}
 		}
 	}

@@ -23,7 +23,11 @@ func init() {
 					, p.store_id
 					, b.branch_id
 					, b.id AS branch_product_id
+					, p.parent_id
+					, p.variant_name
+					, p.has_variants
 					, p.name
+					, CONCAT_WS(' / ', p.name, p.variant_name) AS display_name
 					, p.item_type
 					, p.sku
 					, p.barcode
@@ -43,7 +47,6 @@ func init() {
 					, p.weight_grams
 					, p.track_imei
 					, b.units
-					, b.variants
 					, p.ingredients
 					, b.is_available
 					, p.description

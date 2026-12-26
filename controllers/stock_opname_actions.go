@@ -215,7 +215,8 @@ func (q *stockOpnameController) V1Import(c fiber.Ctx) error {
 			nil,
 			models.NewProductFilter().
 				WithBranchIDs(currentBranchID(c)).
-				WithSKU(sku),
+				WithSKU(sku).
+				WithSellable(true),
 		)
 		if sku == "" || errors.Is(err, models.ErrProductNotFound) {
 			response.Failed++

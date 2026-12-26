@@ -16,6 +16,8 @@ type ReportFilter struct {
 	PaymentMethod,
 	Status,
 	Direction,
+	// GroupBy is ReportGroupByProduct to add the variants of a product up
+	GroupBy,
 	Role string
 	CashierID,
 	CategoryID,
@@ -26,6 +28,9 @@ type ReportFilter struct {
 	// All reads every row, for an export.
 	All bool
 }
+
+// ReportGroupByProduct makes one row per product of the report on sold products, not one per variant.
+const ReportGroupByProduct = "product"
 
 // ReportNoSummary is the summary of the reports that have none.
 type ReportNoSummary struct{}

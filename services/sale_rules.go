@@ -5,7 +5,6 @@ import (
 	"errors"
 	"math"
 	"strconv"
-	"strings"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -31,21 +30,9 @@ func discountOf(discountType *string, value *float64, base float64) float64 {
 	return math.Min(*value, base)
 }
 
-// priceOf is the price and cost of a product for a quantity: the variant, then the wholesale tier
-// replace the regular price.
-func priceOf(product *models.SaleProduct, quantity float64, variantName string) (price, cost float64) {
+// priceOf is the price and cost of a product for a quantity: a wholesale tier replaces the regular price.
+func priceOf(product *models.SaleProduct, quantity float64) (price, cost float64) {
 	price, cost = product.SellingPrice, product.PurchasePrice
-	for _, variant := range product.Variants {
-		if variantName == "" || !strings.EqualFold(variant.Name, variantName) {
-			continue
-		}
-		if variant.SellingPrice != nil {
-			price = *variant.SellingPrice
-		}
-		if variant.PurchasePrice != nil {
-			cost = *variant.PurchasePrice
-		}
-	}
 	if product.PriceType == "wholesale" {
 		best := -1.0
 		for _, tier := range product.WholesalePrices {
@@ -75,7 +62,8 @@ func roundTotal(total float64, setting *models.RoundingSetting) float64 {
 }
 
 // moveProductStock moves the stock of a sold product, or of its ingredients when it is a recipe: change.Change
-// is the signed quantity of the product itself. Products that do not track stock are left alone.
+// is the signed quantity of the product itself. Products that do not track stock are left alone, and so are those that got
+// variants after the sale: nobody knows which one it was.
 func moveProductStock(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -83,6 +71,9 @@ func moveProductStock(
 	product *models.SaleProduct,
 	change *models.StockChange,
 ) error {
+	if product.HasVariants {
+		return nil
+	}
 	if len(product.Ingredients) == 0 {
 		if !product.TrackStock {
 			return nil
@@ -98,7 +89,7 @@ func moveProductStock(
 		part := *change
 		part.ProductID = ingredient.ProductID
 		part.Change = change.Change * ingredient.Quantity
-		part.Reference = change.Reference + " (" + product.Name + ")"
+		part.Reference = change.Reference + " (" + product.DisplayName() + ")"
 		if _, err := stockRepository.ChangeStock(ctx, tx, &part); err != nil {
 			if errors.Is(err, models.ErrProductNotFound) {
 				return helper.Invalid("product_id", "Product {id} not found.", "id", ingredient.ProductID.String())
@@ -110,9 +101,9 @@ func moveProductStock(
 }
 
 // unitCostOf is what one unit of a sold product costs: a recipe costs what its ingredients cost.
-func unitCostOf(ctx context.Context, tx pgx.Tx, saleRepository repositories.SaleRepository, branchID uuid.UUID, product *models.SaleProduct, quantity float64, variantName string) (cost float64, err error) {
+func unitCostOf(ctx context.Context, tx pgx.Tx, saleRepository repositories.SaleRepository, branchID uuid.UUID, product *models.SaleProduct, quantity float64) (cost float64, err error) {
 	if len(product.Ingredients) == 0 {
-		_, cost = priceOf(product, quantity, variantName)
+		_, cost = priceOf(product, quantity)
 		return cost, nil
 	}
 	for _, ingredient := range product.Ingredients {

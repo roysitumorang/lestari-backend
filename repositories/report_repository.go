@@ -155,9 +155,14 @@ func (q *reportRepository) FindSalesTransactions(ctx context.Context, f *models.
 
 func (q *reportRepository) FindSalesByProduct(ctx context.Context, f *models.ReportFilter) ([]*models.SalesByProductRow, *models.SalesByProductSummary, int64, error) {
 	ctxt := "ReportRepository-FindSalesByProduct"
-	base := `SELECT i.product_id
-			, MAX(i.product_name) AS product_name
-			, MAX(p.sku) AS sku
+	// one row per variant, or per product with its variants added up
+	id, name, sku := "i.product_id", "CONCAT_WS(' / ', i.product_name, i.variant_name)", "p.sku"
+	if f.GroupBy == models.ReportGroupByProduct {
+		id, name, sku = "COALESCE(p.parent_id, i.product_id)", "i.product_name", "(SELECT r.sku FROM products r WHERE r.id = COALESCE(p.parent_id, p.id))"
+	}
+	base := sprintf(`SELECT %s AS product_id
+			, MAX(%s) AS product_name
+			, MAX(%s) AS sku
 			, MAX(c.name) AS category_name
 			, SUM(i.quantity) AS quantity_sold
 			, SUM(i.quantity * i.unit_price) AS gross_sales
@@ -170,8 +175,8 @@ func (q *reportRepository) FindSalesByProduct(ctx context.Context, f *models.Rep
 		LEFT JOIN categories c ON c.id = COALESCE(i.category_id, p.category_id)
 		WHERE s.branch_id = $1 AND s.created_at::date BETWEEN $2::date AND $3::date
 			AND ($4::uuid IS NULL OR COALESCE(i.category_id, p.category_id) = $4::uuid)
-			AND ($5 = '' OR i.product_name ILIKE '%' || $5 || '%' OR p.sku ILIKE '%' || $5 || '%')
-		GROUP BY i.product_id`
+			AND ($5 = '' OR CONCAT_WS(' / ', i.product_name, i.variant_name) ILIKE '%%' || $5 || '%%' OR p.sku ILIKE '%%' || $5 || '%%')
+		GROUP BY 1`, id, name, sku)
 	return findReport[models.SalesByProductRow, models.SalesByProductSummary](ctx, q.dbRead, ctxt, f, true, base, "net_sales DESC NULLS LAST", sprintf(`SELECT COALESCE(SUM(quantity_sold), 0) AS quantity_sold
 		, COALESCE(SUM(net_sales), 0) AS net_sales
 		, COALESCE(SUM(profit), 0) AS profit
@@ -181,7 +186,7 @@ func (q *reportRepository) FindSalesByProduct(ctx context.Context, f *models.Rep
 func (q *reportRepository) FindSalesByCategory(ctx context.Context, f *models.ReportFilter) ([]*models.SalesByCategoryRow, *models.SalesByCategorySummary, int64, error) {
 	ctxt := "ReportRepository-FindSalesByCategory"
 	base := `SELECT COALESCE(c.name, 'Uncategorised') AS category_name
-			, COUNT(DISTINCT i.product_id) AS product_count
+			, COUNT(DISTINCT COALESCE(p.parent_id, i.product_id)) AS product_count
 			, SUM(i.quantity) AS quantity_sold
 			, SUM(i.quantity * i.unit_price) AS gross_sales
 			, SUM(i.subtotal) AS net_sales
@@ -236,7 +241,7 @@ func (q *reportRepository) FindPurchaseTransactions(ctx context.Context, f *mode
 func (q *reportRepository) FindCapital(ctx context.Context, f *models.ReportFilter) ([]*models.CapitalRow, *models.CapitalSummary, int64, error) {
 	ctxt := "ReportRepository-FindCapital"
 	base := `SELECT p.id AS product_id
-			, p.name AS product_name
+			, p.display_name AS product_name
 			, p.sku
 			, c.name AS category_name
 			, p.stock
@@ -246,9 +251,10 @@ func (q *reportRepository) FindCapital(ctx context.Context, f *models.ReportFilt
 		LEFT JOIN categories c ON c.id = p.category_id
 		WHERE p.branch_id = $1
 			AND p.deleted_at IS NULL
+			AND NOT p.has_variants
 			AND p.track_stock
 			AND ($2::uuid IS NULL OR p.category_id = $2::uuid)
-			AND ($3 = '' OR p.name ILIKE '%' || $3 || '%' OR p.sku ILIKE '%' || $3 || '%')`
+			AND ($3 = '' OR p.display_name ILIKE '%' || $3 || '%' OR p.sku ILIKE '%' || $3 || '%')`
 	return findReport[models.CapitalRow, models.CapitalSummary](ctx, q.dbRead, ctxt, f, true, base, "capital_value DESC, product_name", sprintf(`SELECT COALESCE(SUM(capital_value), 0) AS total_capital
 		, COALESCE(SUM(GREATEST(stock, 0)), 0) AS total_stock
 	FROM (%s) t`, base), f.BranchID, f.CategoryID, f.Keyword)
