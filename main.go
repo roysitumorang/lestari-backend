@@ -84,8 +84,8 @@ func run() error {
 				Usage:   "migrate, then serve the API",
 				Action: func(ctx context.Context, cmd *cli.Command) error {
 					cfg := config.Load()
-					if cfg.IsProduction() && cfg.JWTSecret == "change-me-in-production" {
-						return errors.New("set JWT_SECRET before running in production")
+					if err := cfg.Validate(); err != nil {
+						return err
 					}
 					service, err := connect(ctx)
 					if err != nil {

@@ -18,7 +18,8 @@ services:
       db: { condition: service_healthy }
     environment:
       DB_WRITE_URL: postgres://postgres:postgres@db:5432/lestari?sslmode=disable
-      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-string}
+      # required: put it in .env or the shell (openssl rand -hex 32); the API refuses to start without it
+      JWT_SECRET: ${JWT_SECRET:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       # nginx on the host reaches the container from the Docker bridge network
