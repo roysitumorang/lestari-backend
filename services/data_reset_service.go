@@ -3,16 +3,16 @@ package services
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/goccy/go-json"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/roysitumorang/lestari-backend/helper"
 	"github.com/roysitumorang/lestari-backend/i18n"
 	"github.com/roysitumorang/lestari-backend/models"
 	"github.com/roysitumorang/lestari-backend/repositories"
 )
-
-const jobKindResetData = "reset_data"
 
 type DataResetService interface {
 	// ResetData deletes the chosen data of a branch in a background job and notifies the branch when it is done.
@@ -30,43 +30,39 @@ func NewDataResetService(
 	notificationRepository repositories.NotificationRepository,
 	jobService JobService,
 ) DataResetService {
-	return &dataResetService{
+	response := &dataResetService{
 		storeRepository:        storeRepository,
 		notificationRepository: notificationRepository,
 		jobService:             jobService,
 	}
+	jobService.Handle(models.JobKindResetData, response.runResetData)
+	return response
 }
 
 func (q *dataResetService) ResetData(ctx context.Context, request *models.DataReset) (*models.JobResponse, error) {
 	ctxt := "DataResetService-ResetData"
-	payload, err := json.Marshal(map[string]any{"data_types": request.DataTypes, "start_date": request.StartDate, "end_date": request.EndDate})
+	payload, err := json.Marshal(request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
 		return nil, err
 	}
-	response, err := q.jobService.StartJob(
-		ctx,
-		&models.Job{StoreID: request.StoreID, Kind: jobKindResetData, Payload: payload, CreatedAt: request.At},
-		func(ctx context.Context) (any, error) {
-			// a background job has no controller, so the transaction is opened here
-			tx, err := repositories.BeginTx(ctx)
-			if err != nil {
-				return nil, err
-			}
-			defer func() { _ = tx.Rollback(ctx) }()
-			deleted, err := q.storeRepository.ResetData(ctx, tx, request)
-			if err != nil {
-				return nil, err
-			}
-			if err = q.notificationRepository.CreateNotification(ctx, tx, models.NewNotification(request.StoreID, &request.BranchID,
-				i18n.Tr("Data reset finished"), i18n.Tr("The data you selected has been deleted."), "", request.At)); err != nil {
-				return nil, err
-			}
-			return deleted, tx.Commit(ctx)
-		},
-	)
+	response, err := q.jobService.StartJob(ctx, &models.Job{StoreID: request.StoreID, Kind: models.JobKindResetData, Payload: payload, CreatedAt: request.At})
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStartJob")
 	}
 	return response, err
+}
+
+// runResetData deletes what existed when the owner asked for it.
+func (q *dataResetService) runResetData(ctx context.Context, tx pgx.Tx, job *models.Job) (any, error) {
+	request := &models.DataReset{}
+	if err := json.Unmarshal(job.Payload, request); err != nil {
+		return nil, err
+	}
+	deleted, err := q.storeRepository.ResetData(ctx, tx, request)
+	if err != nil {
+		return nil, err
+	}
+	return deleted, q.notificationRepository.CreateNotification(ctx, tx, models.NewNotification(request.StoreID, &request.BranchID,
+		i18n.Tr("Data reset finished"), i18n.Tr("The data you selected has been deleted."), "", time.Now()))
 }

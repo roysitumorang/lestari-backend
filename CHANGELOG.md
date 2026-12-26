@@ -15,6 +15,7 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 - **Prices per branch:** every branch has its own selling price, cost and stock for a shared product list
 - **`BRANCHES_ENABLED`:** the endpoints for several branches are closed unless it is `1`. `GET /auth/me` and the sign-in answer report it in `features.branches`
 - **Emails through KIRIM.EMAIL:** codes and invitations are really sent once `KIRIMEMAIL_USERNAME`, `KIRIMEMAIL_TOKEN` and `KIRIMEMAIL_DOMAIN` are set
+- **Kafka for background jobs:** stock recalculation, data reset, the daily sales rebuild and invitations are queued on `KAFKA_BROKERS`, which the server now needs to start. A failed job is tried 5 times. `JOB_QUEUE_DRIVER=postgres` does without Kafka
 - **`ERROR_REPORT_EMAIL`:** gets an email for errors of the server, with file, line and stack trace
 - **`REGISTRATION_ENABLED`:** `POST /auth/register` is closed unless it is `1`
 
@@ -25,10 +26,12 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 ### Changed
 
 - **Makefile:** `make build` and `make run` make a debug build with the race detector; add `release` for the shop's server, as in `make run release`. `make stop` waits for running requests
+- `POST /staff/{id}/resend-invitation` answers before the email is sent; sending is tried again when it fails
+- Data reset deletes only what existed when it was requested
 - The data-reset code always goes to the owner's email
 - `SENTRY_ENABLED` and `SENTRY_DSN` are gone; they never did anything
 - **Build flags:** the name, commit and build time are now set in package `build` (`build.AppName`, `build.Commit`, `build.Time`), not `config`
-- **`SHUTDOWN_TIMEOUT`** sets how long a stop waits for running requests: 20 seconds by default, 15 before
+- **`SHUTDOWN_TIMEOUT`** sets how long a stop waits for running requests and jobs: 20 seconds by default, 15 before
 - **Migrations:** one file per table, named after what it does, with `Up` and `Down`. `lestari migration status` lists them, and `migration new` needs a name
 - **Expected cash** now subtracts cash refunds and expenses, so a correct count no longer looks short. `POST /shifts/{id}/close` no longer takes `cash_in` and `cash_out`
 - Sales and refunds are refused for a shift that is closed or of another branch

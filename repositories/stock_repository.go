@@ -73,6 +73,7 @@ type StockRepository interface {
 	// returns how many products changed.
 	RecalculateStocks(
 		ctx context.Context,
+		tx pgx.Tx,
 		branchID uuid.UUID,
 		updatedAt time.Time,
 	) (int64, error)
@@ -496,6 +497,7 @@ func (q *stockRepository) FindStockMovements(
 
 func (q *stockRepository) RecalculateStocks(
 	ctx context.Context,
+	tx pgx.Tx,
 	branchID uuid.UUID,
 	updatedAt time.Time,
 ) (int64, error) {
@@ -518,7 +520,7 @@ func (q *stockRepository) RecalculateStocks(
 		AND t.branch_id = $1
 		AND p.track_stock
 		AND t.stock <> s.total`)
-	tag, err := q.dbWrite.Exec(ctx, sb.String(), branchID, updatedAt)
+	tag, err := tx.Exec(ctx, sb.String(), branchID, updatedAt)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 		return 0, err

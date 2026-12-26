@@ -268,14 +268,15 @@ func (q *staffController) V1BulkDelete(c fiber.Ctx) error {
 
 // V1ResendInvitation godoc
 //
-//	@Summary	Send the invitation again
-//	@Tags		Staff
-//	@Param		id	path		string	true	"staff id (UUID)"
-//	@Success	200	{object}	helper.Response{data=models.SentResponse}
-//	@Failure	401	{object}	helper.Response{data=helper.ErrorData}
-//	@Failure	404	{object}	helper.Response{data=helper.ErrorData}
-//	@Failure	409	{object}	helper.Response{data=helper.ErrorData}
-//	@Router		/staff/{id}/resend-invitation [post]
+//	@Summary		Send the invitation again
+//	@Description	Queues the email with the invitation; when sending fails it is tried again for about five minutes.
+//	@Tags			Staff
+//	@Param			id	path		string	true	"staff id (UUID)"
+//	@Success		200	{object}	helper.Response{data=models.SentResponse}
+//	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		404	{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		409	{object}	helper.Response{data=helper.ErrorData}
+//	@Router			/staff/{id}/resend-invitation [post]
 func (q *staffController) V1ResendInvitation(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "StaffController-V1ResendInvitation"
@@ -283,9 +284,7 @@ func (q *staffController) V1ResendInvitation(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err = q.staffService.ResendInvitation(ctx, currentStoreID(c), staffID, helper.T(c, "Your invitation to Lestari"), func(name string) string {
-		return helper.T(c, "Hi {name}, you have been invited to Lestari. Sign in with this email address and the password your manager gave you.", "name", name)
-	}); err != nil {
+	if err = q.staffService.ResendInvitation(ctx, currentStoreID(c), staffID, helper.Lang(c), time.Now()); err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrResendInvitation")
 		return staffError(err)
 	}

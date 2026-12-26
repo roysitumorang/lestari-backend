@@ -44,24 +44,25 @@ func (q *storeRepository) FindStoreName(ctx context.Context, storeID uuid.UUID) 
 
 // resetStatements are the statements that delete one kind of data; the shared lists go for the
 // whole store, the rest for one branch. $1 is the branch, $2 and $3 bound the dated
-// kinds, $4 is the time of the reset.
+// kinds, $4 is the time of the reset: what was added after it stays, also when the job runs
+// later.
 var resetStatements = map[string][]string{
 	"images":   {"UPDATE products SET image_url = NULL, updated_at = $4 WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1) AND image_url IS NOT NULL"},
-	"products": {"UPDATE products SET deleted_at = $4, updated_at = $4 WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1) AND deleted_at IS NULL"},
+	"products": {"UPDATE products SET deleted_at = $4, updated_at = $4 WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1) AND deleted_at IS NULL AND created_at <= $4"},
 	"sales": {
-		"DELETE FROM returns WHERE branch_id = $1 AND kind = 'sale' AND created_at::date BETWEEN $2::date AND $3::date",
-		"DELETE FROM sales WHERE branch_id = $1 AND created_at::date BETWEEN $2::date AND $3::date",
+		"DELETE FROM returns WHERE branch_id = $1 AND kind = 'sale' AND created_at::date BETWEEN $2::date AND $3::date AND created_at <= $4",
+		"DELETE FROM sales WHERE branch_id = $1 AND created_at::date BETWEEN $2::date AND $3::date AND created_at <= $4",
 	},
 	"purchases": {
-		"DELETE FROM returns WHERE branch_id = $1 AND kind = 'purchase' AND created_at::date BETWEEN $2::date AND $3::date",
-		"DELETE FROM purchases WHERE branch_id = $1 AND purchase_date BETWEEN $2::date AND $3::date",
+		"DELETE FROM returns WHERE branch_id = $1 AND kind = 'purchase' AND created_at::date BETWEEN $2::date AND $3::date AND created_at <= $4",
+		"DELETE FROM purchases WHERE branch_id = $1 AND purchase_date BETWEEN $2::date AND $3::date AND created_at <= $4",
 	},
-	"staff":      {"UPDATE users SET deleted_at = $4 WHERE branch_id = $1 AND role <> 'owner' AND deleted_at IS NULL"},
-	"taxes":      {"DELETE FROM taxes WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1)"},
-	"discounts":  {"DELETE FROM discounts WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1)"},
-	"categories": {"DELETE FROM categories WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1)"},
-	"fees":       {"DELETE FROM fees WHERE branch_id = $1"},
-	"shifts":     {"DELETE FROM shifts WHERE branch_id = $1 AND opened_at::date BETWEEN $2::date AND $3::date"},
+	"staff":      {"UPDATE users SET deleted_at = $4 WHERE branch_id = $1 AND role <> 'owner' AND deleted_at IS NULL AND created_at <= $4"},
+	"taxes":      {"DELETE FROM taxes WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1) AND created_at <= $4"},
+	"discounts":  {"DELETE FROM discounts WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1) AND created_at <= $4"},
+	"categories": {"DELETE FROM categories WHERE store_id = (SELECT b.store_id FROM branches b WHERE b.id = $1) AND created_at <= $4"},
+	"fees":       {"DELETE FROM fees WHERE branch_id = $1 AND created_at <= $4"},
+	"shifts":     {"DELETE FROM shifts WHERE branch_id = $1 AND opened_at::date BETWEEN $2::date AND $3::date AND opened_at <= $4"},
 	// held bills live in the cashier app
 	"held_transactions": {},
 }

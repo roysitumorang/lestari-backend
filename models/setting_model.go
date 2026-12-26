@@ -142,12 +142,12 @@ var ResetDataTypes = []string{"images", "products", "sales", "purchases", "staff
 
 // DataReset is a validated reset of one branch. StartDate and EndDate (YYYY-MM-DD) bound the dated data.
 type DataReset struct {
-	StoreID,
-	BranchID uuid.UUID
-	DataTypes []string
-	StartDate,
-	EndDate string
-	At time.Time
+	StoreID   uuid.UUID `json:"store_id"`
+	BranchID  uuid.UUID `json:"branch_id"`
+	DataTypes []string  `json:"data_types"`
+	StartDate string    `json:"start_date"`
+	EndDate   string    `json:"end_date"`
+	At        time.Time `json:"at"`
 }
 
 // Upload is a stored file.

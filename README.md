@@ -9,6 +9,7 @@ REST API for **Lestari**, a point of sale for a small shop run by an owner and c
 | Language | Go 1.27 |
 | HTTP | [Fiber v3](https://github.com/gofiber/fiber) |
 | Database | PostgreSQL 18 via [pgx v5](https://github.com/jackc/pgx) (pool); primary keys are `UUID DEFAULT uuidv7()` |
+| Background jobs | [Kafka](https://kafka.apache.org) via [franz-go](https://github.com/twmb/franz-go), or PostgreSQL alone |
 | JSON | [goccy/go-json](https://github.com/goccy/go-json) (also Fiber's encoder/decoder) |
 | Auth | JWT access tokens ([golang-jwt v5](https://github.com/golang-jwt/jwt), HS256) + rotating refresh tokens, bcrypt passwords, TOTP two-step verification |
 | Files | XLSX/CSV via excelize, PDFs (receipts, barcode sheets, reports) by a built-in writer, QR codes via go-qrcode |
@@ -17,7 +18,7 @@ REST API for **Lestari**, a point of sale for a small shop run by an owner and c
 
 ```bash
 cp .env.sample .env             # adjust DB_WRITE_URL and JWT_SECRET
-docker compose up -d db         # or use your own PostgreSQL
+docker compose up -d db kafka   # or use your own PostgreSQL and Kafka
 make seed                       # migrate + demo store: demo@lestari.id / demo12345
 make run                        # http://localhost:8080/api/v1
 ```
@@ -75,10 +76,14 @@ lestari routes    # list every endpoint
 | `ENV` (or `APP_ENV`) | `development` | `production` hides stack traces and the access log |
 | `APP_ADDR` | `:8080` | listen address: `:8080`, `127.0.0.1:8080` or just `8080`; `make run` / `stop` read its port |
 | `PORT_PROFILE` | – | serves pprof on `127.0.0.1` at this port, never on `APP_ADDR`; empty means off. `make profile` records 30 seconds of CPU into `default.pgo` |
-| `SHUTDOWN_TIMEOUT` | `20s` | how long a stop (`make stop`, `docker stop`, Ctrl-C) waits for running requests. Keep it below the stop timeout of whatever stops the server |
+| `SHUTDOWN_TIMEOUT` | `20s` | how long a stop (`make stop`, `docker stop`, Ctrl-C) waits for running requests and jobs. Keep it below the stop timeout of whatever stops the server |
 | `DB_READ_URL` | same as write | optional read replica |
 | `DB_MAX_CONNECTIONS` | pgx default | per pool of the server; `lestari migration` opens 2 and shows as `lestari-cli` in `pg_stat_activity` |
 | `LOG_LEVEL` | `info` | `error` logs only errors (JSON on stdout) |
+| `JOB_QUEUE_DRIVER` | `kafka` | where background jobs wait: `kafka`, or `postgres` to use the `jobs` table and do without Kafka |
+| `KAFKA_BROKERS` | – | **required** with `kafka`: comma-separated, e.g. `localhost:9092`. The server doesn't start when they don't answer |
+| `KAFKA_CONSUMER` | `group` | `group` or `share`, see [Background jobs](#background-jobs) |
+| `KAFKA_SHARE_WORKERS` | `4` | with `share`: how many jobs a server runs at once, 1 to 20 |
 | `ERROR_REPORT_EMAIL` | – | address that gets an email for every error of the server, with file, line and stack trace. Needs the KIRIM.EMAIL account below |
 | `KIRIMEMAIL_USERNAME`, `KIRIMEMAIL_TOKEN`, `KIRIMEMAIL_DOMAIN` | – | the account at [KIRIM.EMAIL](https://smtp-docs.kirim.email) that sends the emails: username, API token and a domain verified there. Without them, messages go to the log |
 | `KIRIMEMAIL_FROM`, `KIRIMEMAIL_FROM_NAME` | `noreply@<domain>`, `Lestari` | the sender; the address must belong to the domain |
@@ -125,8 +130,9 @@ main.go                 entry point
 cli/                    the commands, one file each: version, run, migration, seed, routes (urfave/cli)
 build/                  name, version, commit and build time of the binary (ldflags)
 config/                 environment, database pools, and the clients of outside services
-externals/              those clients: KirimEmailClient, and LogSender for development
+externals/              those clients: KafkaClient, KirimEmailClient, and LogSender for development
 router/handler.go       composition root: pools → repositories → services (Service)
+router/consumer.go      runs the jobs that arrive through Kafka
 router/http.go          Fiber app, middleware chain, controllers mounted per resource (+ integration tests)
 controllers/            HTTP handlers, one file per entity; open the transaction, call services, write the envelope
 sanitizers/             request → model / filter, with field validation messages
@@ -240,8 +246,8 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
   panics and every request that ends with status 500. What users cause (a duplicate, a malformed id, a request given up) is
   not emailed. The same error is emailed once per 15 minutes with how often it happened, and at most 20 emails go out per
   hour. Sending happens in the background and never slows a request down.
-- **Background jobs** (stock recalculation, data reset) run in-process and are
-  recorded in the `jobs` table.
+- **Background jobs** (stock recalculation, data reset, daily sales rebuild, invitations) are rows of the `jobs`
+  table; Kafka tells the server which one to run. See [Background jobs](#background-jobs).
 
 ### Endpoints beyond the back-office contract
 
@@ -256,6 +262,33 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
 `POST /sales` accepts `items[{product_id, quantity, variant_name?, unit_price?, discount_amount?}]`, `payment_method`,
 `paid_amount`, `discount_total`, `tax_id`, `fee_ids`, `shift_id`, `label`, `note`, and optionally `created_at` and
 `receipt_number`. It works the prices out on the server, for a client that is online.
+
+## Background jobs
+
+`services.JobService` runs them. A service registers a handler for a kind of job (`Handle`) and starts jobs with
+`StartJob`, which stores the row and publishes its id. The handler works in the transaction that also marks the job as
+completed, so its database changes happen once, even when Kafka hands the job out again. An email may be sent twice if
+the server stops right after sending it.
+
+| Topic | Carries |
+|---|---|
+| `lestari-job` | new jobs |
+| `lestari-job-retry-1` … `-4` | jobs that failed 1 to 4 times, run again after 10 s, 40 s, 1 min 30 s and 2 min 40 s |
+| `lestari-job-dead` | jobs that failed 5 times. They are marked `failed` in the table and reported; nothing consumes this topic |
+
+The server creates the topics when it starts, if the brokers allow that (`auto.create.topics.enable`, on by default).
+Otherwise create them first.
+
+- **`KAFKA_CONSUMER=group`**: consumer group `lestari`. Each partition goes to one server, which runs its jobs one by one.
+- **`KAFKA_CONSUMER=share`**: share group `lestari-share`, for Kafka 4.2 or later with `share.version` 1 or higher. Servers
+  run `KAFKA_SHARE_WORKERS` jobs at once, however many partitions there are.
+- **Kafka stops while the server runs**: the API keeps working and the server connects again by itself. A request that
+  starts a job waits about 15 seconds, then answers 503; that job does not run later.
+- **The server stops during a job**: the job runs again about two minutes later at the earliest, when its lock is too old.
+- **`JOB_QUEUE_DRIVER=postgres`**: the server looks for due jobs in the table every second, with the same retries. Before
+  switching between the two, let the queued jobs finish: `SELECT count(*) FROM jobs WHERE status IN ('queued', 'running')`.
+
+`lestari seed`, `routes` and `migration` don't need Kafka.
 
 ## Tests
 

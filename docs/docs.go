@@ -9212,7 +9212,7 @@ const docTemplate = `{
         },
         "/reports/daily-sales/rebuild": {
             "post": {
-                "description": "Starts a background job. The daily totals are worked out from the transactions on every read, so the job only confirms the period; poll GET /jobs/{id}.",
+                "description": "Starts a background job. The daily totals are worked out from the transactions on every read, so the job only confirms the period.",
                 "tags": [
                     "Reports"
                 ],
@@ -14935,6 +14935,7 @@ const docTemplate = `{
         },
         "/staff/{id}/resend-invitation": {
             "post": {
+                "description": "Queues the email with the invitation; when sending fails it is tried again for about five minutes.",
                 "tags": [
                     "Staff"
                 ],

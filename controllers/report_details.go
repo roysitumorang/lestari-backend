@@ -394,7 +394,7 @@ func (q *reportController) V1ShiftPDF(c fiber.Ctx) error {
 // V1RebuildDailySales godoc
 //
 //	@Summary		Rebuild the daily sales
-//	@Description	Starts a background job. The daily totals are worked out from the transactions on every read, so the job only confirms the period; poll GET /jobs/{id}.
+//	@Description	Starts a background job. The daily totals are worked out from the transactions on every read, so the job only confirms the period.
 //	@Tags			Reports
 //	@Param			start_date	query		string	false	"first day to rebuild (YYYY-MM-DD)"
 //	@Success		200			{object}	helper.Response{data=models.JobResponse}
@@ -410,11 +410,9 @@ func (q *reportController) V1RebuildDailySales(c fiber.Ctx) error {
 	}
 	response, err := q.jobService.StartJob(ctx, &models.Job{
 		StoreID:   currentStoreID(c),
-		Kind:      "rebuild_daily_sales",
+		Kind:      models.JobKindRebuildDailySales,
 		Payload:   payload,
 		CreatedAt: time.Now(),
-	}, func(context.Context) (any, error) {
-		return map[string]any{"rebuilt": true}, nil
 	})
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStartJob")

@@ -19,7 +19,7 @@ func seedCommand(logger *slog.Logger) *cli.Command {
 		Usage: "migrate, then create the demo store (demo@lestari.id)",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			// it sends its records through the API, so it opens the connections of a server
-			service, err := router.MakeHandler(ctx, config.Load())
+			service, err := router.MakeHandler(ctx, config.Load(), router.WithoutJobs())
 			if err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMakeHandler")
 				return err

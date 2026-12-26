@@ -8,9 +8,11 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/roysitumorang/lestari-backend/helper"
+	"github.com/roysitumorang/lestari-backend/i18n"
 	"github.com/roysitumorang/lestari-backend/middlewares"
 	"github.com/roysitumorang/lestari-backend/models"
 	"github.com/roysitumorang/lestari-backend/repositories"
@@ -25,22 +27,27 @@ type StaffService interface {
 	// DeleteStaffs deletes every staff member of the list or none: a missing id is ErrStaffNotFound.
 	DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, at time.Time) error
 	// ResendInvitation sends the invitation again to a staff member who has not signed in yet.
-	ResendInvitation(ctx context.Context, storeID, staffID uuid.UUID, subject string, message func(name string) string) error
+	ResendInvitation(ctx context.Context, storeID, staffID uuid.UUID, lang i18n.Lang, at time.Time) error
 }
 
 type staffService struct {
 	staffRepository repositories.StaffRepository
+	jobService      JobService
 	sender          Sender
 }
 
 func NewStaffService(
 	staffRepository repositories.StaffRepository,
+	jobService JobService,
 	sender Sender,
 ) StaffService {
-	return &staffService{
+	response := &staffService{
 		staffRepository: staffRepository,
+		jobService:      jobService,
 		sender:          sender,
 	}
+	jobService.Handle(models.JobKindSendInvitation, response.runSendInvitation)
+	return response
 }
 
 func (q *staffService) FindStaffs(ctx context.Context, request *models.StaffFilter) ([]*models.Staff, int64, error) {
@@ -140,7 +147,7 @@ func (q *staffService) DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid
 	return nil
 }
 
-func (q *staffService) ResendInvitation(ctx context.Context, storeID, staffID uuid.UUID, subject string, message func(name string) string) error {
+func (q *staffService) ResendInvitation(ctx context.Context, storeID, staffID uuid.UUID, lang i18n.Lang, at time.Time) error {
 	ctxt := "StaffService-ResendInvitation"
 	staff, err := q.FindStaff(ctx, nil, models.NewStaffFilter().WithStoreIDs(storeID).WithStaffIDs(staffID))
 	if err != nil {
@@ -149,9 +156,37 @@ func (q *staffService) ResendInvitation(ctx context.Context, storeID, staffID uu
 	if staff.Status != models.UserStatusInvited {
 		return helper.Conflict("This staff member has already signed in.")
 	}
-	if err = q.sender.Send(ctx, staff.Email, subject, message(staff.Name)); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrSend")
-		return errNotSent()
+	payload, err := json.Marshal(invitation{StaffID: staffID, Lang: lang})
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrMarshal")
+		return err
+	}
+	if _, err = q.jobService.StartJob(ctx, &models.Job{StoreID: storeID, Kind: models.JobKindSendInvitation, Payload: payload, CreatedAt: at}); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStartJob")
 	}
 	return err
+}
+
+// invitation is the payload of a send_invitation job; the language is that of the owner who sent it.
+type invitation struct {
+	StaffID uuid.UUID `json:"staff_id"`
+	Lang    i18n.Lang `json:"lang"`
+}
+
+func (q *staffService) runSendInvitation(ctx context.Context, tx pgx.Tx, job *models.Job) (any, error) {
+	var payload invitation
+	if err := json.Unmarshal(job.Payload, &payload); err != nil {
+		return nil, err
+	}
+	staff, err := q.FindStaff(ctx, tx, models.NewStaffFilter().WithStoreIDs(job.StoreID).WithStaffIDs(payload.StaffID))
+	// deleted or signed in since then: there is nobody to invite
+	if errors.Is(err, models.ErrStaffNotFound) || err == nil && staff.Status != models.UserStatusInvited {
+		return map[string]bool{"sent": false}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	err = q.sender.Send(ctx, staff.Email, payload.Lang.T("Your invitation to Lestari"),
+		payload.Lang.T("Hi {name}, you have been invited to Lestari. Sign in with this email address and the password your manager gave you.", "name", staff.Name))
+	return map[string]bool{"sent": err == nil}, err
 }

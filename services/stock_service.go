@@ -8,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/goccy/go-json"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/roysitumorang/lestari-backend/helper"
@@ -72,11 +73,13 @@ func NewStockService(
 	productRepository repositories.ProductRepository,
 	jobService JobService,
 ) StockService {
-	return &stockService{
+	response := &stockService{
 		stockRepository:   stockRepository,
 		productRepository: productRepository,
 		jobService:        jobService,
 	}
+	jobService.Handle(models.JobKindStockRecalculate, response.runRecalculateStocks)
+	return response
 }
 
 func (q *stockService) FindStocks(
@@ -233,21 +236,25 @@ func (q *stockService) RecalculateStocks(
 	at time.Time,
 ) (*models.JobResponse, error) {
 	ctxt := "StockService-RecalculateStocks"
-	response, err := q.jobService.StartJob(
-		ctx,
-		&models.Job{
-			StoreID:   storeID,
-			Kind:      models.JobKindStockRecalculate,
-			Payload:   []byte(helper.Sprintf(`{"branch_id":%q}`, branchID.String())),
-			CreatedAt: at,
-		},
-		func(ctx context.Context) (any, error) {
-			updated, err := q.stockRepository.RecalculateStocks(ctx, branchID, time.Now())
-			return map[string]int64{"updated": updated}, err
-		},
-	)
+	response, err := q.jobService.StartJob(ctx, &models.Job{
+		StoreID:   storeID,
+		Kind:      models.JobKindStockRecalculate,
+		Payload:   []byte(helper.Sprintf(`{"branch_id":%q}`, branchID.String())),
+		CreatedAt: at,
+	})
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrStartJob")
 	}
 	return response, err
+}
+
+func (q *stockService) runRecalculateStocks(ctx context.Context, tx pgx.Tx, job *models.Job) (any, error) {
+	var payload struct {
+		BranchID uuid.UUID `json:"branch_id"`
+	}
+	if err := json.Unmarshal(job.Payload, &payload); err != nil {
+		return nil, err
+	}
+	updated, err := q.stockRepository.RecalculateStocks(ctx, tx, payload.BranchID, time.Now())
+	return map[string]int64{"updated": updated}, err
 }

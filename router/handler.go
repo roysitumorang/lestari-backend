@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/roysitumorang/lestari-backend/build"
@@ -30,6 +31,7 @@ type Service struct {
 	Config   config.Config
 	DbRead   *pgxpool.Pool
 	DbWrite  *pgxpool.Pool
+	Kafka    *config.Kafka // nil with JOB_QUEUE_DRIVER=postgres
 	Migrator *migrations.Migrator
 	// AuthService issues and checks the access tokens; LoginService signs users in and registers stores.
 	AuthService          *middlewares.Service
@@ -88,7 +90,8 @@ func ShutdownTimeout() (time.Duration, error) {
 }
 
 type handlerOptions struct {
-	commandLine bool
+	commandLine,
+	withoutJobs bool
 }
 
 // HandlerOption changes what MakeHandler opens
@@ -99,6 +102,13 @@ type HandlerOption func(*handlerOptions)
 func ForCommandLine() HandlerOption {
 	return func(q *handlerOptions) {
 		q.commandLine = true
+	}
+}
+
+// WithoutJobs leaves the job queue alone: this process neither starts nor runs background jobs
+func WithoutJobs() HandlerOption {
+	return func(q *handlerOptions) {
+		q.withoutJobs = true
 	}
 }
 
@@ -130,11 +140,23 @@ func MakeHandler(ctx context.Context, cfg config.Config, opts ...HandlerOption) 
 			return nil, err
 		}
 	}
-	return NewService(cfg, dbRead, dbWrite), nil
+	var kafka *config.Kafka
+	if !options.commandLine && !options.withoutJobs {
+		if kafka, err = config.NewKafka(ctx, cfg); err != nil {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewKafka")
+			dbWrite.Close()
+			if dbRead != dbWrite {
+				dbRead.Close()
+			}
+			return nil, err
+		}
+	}
+	return NewService(cfg, dbRead, dbWrite, kafka), nil
 }
 
-// NewService builds the service graph on existing pools (nil pools are enough to list the routes).
-func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
+// NewService builds the service graph on existing pools (nil pools are enough to list the routes). Without Kafka the
+// background jobs wait in the database.
+func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool, kafka *config.Kafka) *Service {
 	if location, err := time.LoadLocation(cfg.Timezone); err == nil {
 		helper.Location = location
 	}
@@ -176,7 +198,11 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 	discountService := services.NewDiscountService(discountRepository)
 	feeService := services.NewFeeService(feeRepository)
 	paymentMethodService := services.NewPaymentMethodService(paymentMethodRepository)
-	jobService := services.NewJobService(jobRepository)
+	var publisher services.Publisher
+	if kafka != nil {
+		publisher = kafka.Client
+	}
+	jobService := services.NewJobService(jobRepository, publisher)
 	productService := services.NewProductService(productRepository, stockRepository)
 	stockService := services.NewStockService(stockRepository, productRepository, jobService)
 	stockOpnameService := services.NewStockOpnameService(stockOpnameRepository, productRepository, stockRepository)
@@ -191,18 +217,23 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool) *Service {
 	loginService := services.NewAuthService(authService, userRepository, storeRepository, settingRepository, models.Features{Branches: cfg.BranchesEnabled})
 	accountService := services.NewAccountService(userRepository, otpService, sender)
 	branchService := services.NewBranchService(branchRepository, storeRepository)
-	staffService := services.NewStaffService(staffRepository, sender)
+	staffService := services.NewStaffService(staffRepository, jobService, sender)
 	dataResetService := services.NewDataResetService(storeRepository, notificationRepository, jobService)
 	saleService := services.NewSaleService(saleRepository, stockRepository, settingService)
 	purchaseService := services.NewPurchaseService(purchaseRepository, stockRepository)
 	returnService := services.NewReturnService(returnRepository, saleRepository, stockRepository)
 	shiftService := services.NewShiftService(shiftRepository)
 	reportService := services.NewReportService(reportRepository)
+	// the daily totals are worked out on every read, so there is nothing to rebuild
+	jobService.Handle(models.JobKindRebuildDailySales, func(context.Context, pgx.Tx, *models.Job) (any, error) {
+		return map[string]bool{"rebuilt": true}, nil
+	})
 	syncService := services.NewSyncService(repositories.NewSyncRepository(dbRead, dbWrite), saleRepository, stockRepository, notificationRepository, returnService, settingService)
 	return &Service{
 		Config:               cfg,
 		DbRead:               dbRead,
 		DbWrite:              dbWrite,
+		Kafka:                kafka,
 		Migrator:             migrations.NewMigrator(dbWrite),
 		AuthService:          authService,
 		Uploader:             controllers.NewUploader(cfg, uploadService),
@@ -246,6 +277,7 @@ func (q *Service) SeedDeps() seeds.Deps {
 
 // Close releases the database pools.
 func (q *Service) Close() {
+	q.Kafka.Close()
 	if q.DbRead != nil && q.DbRead != q.DbWrite {
 		q.DbRead.Close()
 	}

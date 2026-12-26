@@ -24,6 +24,7 @@ func TestValidateJWTSecret(t *testing.T) {
 		t.Run(item.name, func(t *testing.T) {
 			t.Setenv("ENV", item.env)
 			t.Setenv("JWT_SECRET", item.secret)
+			t.Setenv("KAFKA_BROKERS", "localhost:9092")
 			if err := Load().Validate(); (err == nil) != item.valid {
 				t.Errorf("valid = %v, want %v (%v)", err == nil, item.valid, err)
 			}
@@ -49,12 +50,37 @@ func TestValidateEmail(t *testing.T) {
 			t.Setenv(key, item.values[i])
 		}
 		t.Setenv("ENV", "development")
+		t.Setenv("KAFKA_BROKERS", "localhost:9092")
 		cfg := Load()
 		if err := cfg.Validate(); (err == nil) != item.ok {
 			t.Errorf("%v: %v", item.values, err)
 		}
 		if reporter := NewErrorReporter(cfg); (reporter != nil) != (item.ok && item.values[4] != "") && item.values[4] != "dev" {
 			t.Errorf("%v: reporter %v", item.values, reporter != nil)
+		}
+	}
+}
+
+func TestValidateKafka(t *testing.T) {
+	for _, item := range []struct {
+		driver, brokers, consumer, workers string
+		ok                                 bool
+	}{
+		{"", "localhost:9092", "", "", true},
+		{"kafka", "a:9092, b:9092", "share", "8", true},
+		{"", "", "", "", false},
+		{"postgres", "", "", "", true},
+		{"redis", "localhost:9092", "", "", false},
+		{"kafka", "localhost:9092", "shared", "", false},
+		{"kafka", "localhost:9092", "share", "21", false},
+	} {
+		t.Setenv("ENV", "development")
+		t.Setenv("JOB_QUEUE_DRIVER", item.driver)
+		t.Setenv("KAFKA_BROKERS", item.brokers)
+		t.Setenv("KAFKA_CONSUMER", item.consumer)
+		t.Setenv("KAFKA_SHARE_WORKERS", item.workers)
+		if err := Load().Validate(); (err == nil) != item.ok {
+			t.Errorf("%+v: %v", item, err)
 		}
 	}
 }

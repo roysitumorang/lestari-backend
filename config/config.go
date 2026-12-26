@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/roysitumorang/lestari-backend/models"
 )
 
 type Config struct {
@@ -35,7 +37,12 @@ type Config struct {
 	// loopback, private, linklocal and unix. Empty = ignore proxy headers and use the TCP peer address.
 	TrustedProxies []string
 	ProxyHeader    string // header carrying the client IP, default X-Forwarded-For
-	KirimEmail     KirimEmail
+	// JobQueueDriver is where the background jobs wait: kafka (the default) or postgres (JOB_QUEUE_DRIVER)
+	JobQueueDriver    string
+	KafkaBrokers      []string // KAFKA_BROKERS, comma-separated
+	KafkaConsumer     string   // KAFKA_CONSUMER: group (the default) or share
+	KafkaShareWorkers string   // KAFKA_SHARE_WORKERS: 1 to 20, default 4
+	KirimEmail        KirimEmail
 	// ErrorReportEmail gets an email for every error of the server (ERROR_REPORT_EMAIL); empty = only the log
 	ErrorReportEmail string
 }
@@ -89,6 +96,10 @@ func Load() Config {
 	}
 	c.DatabaseReadURL = env("DB_READ_URL", c.DatabaseURL)
 	c.CORSOrigins = list(os.Getenv("CORS_ORIGINS"))
+	c.JobQueueDriver = env("JOB_QUEUE_DRIVER", models.JobQueueDriverKafka)
+	c.KafkaBrokers = list(os.Getenv("KAFKA_BROKERS"))
+	c.KafkaConsumer = env("KAFKA_CONSUMER", models.KafkaConsumerGroup)
+	c.KafkaShareWorkers = os.Getenv("KAFKA_SHARE_WORKERS")
 	c.KirimEmail = loadKirimEmail()
 	c.ErrorReportEmail = strings.TrimSpace(env("ERROR_REPORT_EMAIL", ""))
 	return c
@@ -151,7 +162,7 @@ func (c Config) validateEmail() error {
 // JWT_SECRET can sign in as any user, so a published placeholder ("change-me…") or a short secret must never sign
 // tokens there.
 func (c Config) Validate() error {
-	if err := c.validateEmail(); err != nil {
+	if err := errors.Join(c.validateEmail(), c.validateKafka()); err != nil {
 		return err
 	}
 	if !c.IsProduction() {

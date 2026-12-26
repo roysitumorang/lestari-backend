@@ -49,14 +49,19 @@ func runCommand(logger *slog.Logger) *cli.Command {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrMigrate")
 				return err
 			}
-			// graceful stop: SIGTERM (systemd, docker, kill) or Ctrl-C ends stop; the HTTP server then takes no new
-			// connections and lets the running requests finish, for up to shutdownTimeout, before the pools close.
+			// graceful stop: SIGTERM (systemd, docker, kill) or Ctrl-C ends stop; the HTTP server and the job consumers
+			// then start nothing new and finish what runs, for up to shutdownTimeout, before the pools close.
 			// A part failing (the port taken) stops the others too.
 			signalled, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 			defer stopSignals()
 			g, stop := errgroup.WithContext(signalled)
 			g.Go(func() error {
 				return service.HTTPServerMain(stop, logger, shutdownTimeout)
+			})
+			// what runs keeps its context through a stop: a job isn't cut halfway
+			work := context.WithoutCancel(ctx)
+			g.Go(func() error {
+				return service.Consume(stop, work)
 			})
 			if profileAddress != "" {
 				g.Go(func() error {
@@ -70,12 +75,12 @@ func runCommand(logger *slog.Logger) *cli.Command {
 			select {
 			case err = <-done:
 			case <-stop.Done():
-				helper.Log(ctx, slog.LevelInfo, helper.Sprintf("stopping: waiting up to %s for the running requests", shutdownTimeout), ctxt, "")
+				helper.Log(ctx, slog.LevelInfo, helper.Sprintf("stopping: waiting up to %s for requests and jobs", shutdownTimeout), ctxt, "")
 				select {
 				case err = <-done:
 				// the parts each give up after shutdownTimeout; a little more for them to return
 				case <-time.After(shutdownTimeout + 5*time.Second):
-					err = errors.New("stop: gave up waiting for the running requests")
+					err = errors.New("stop: gave up waiting for requests and jobs")
 				}
 			}
 			if err != nil {

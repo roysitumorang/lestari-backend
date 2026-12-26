@@ -15,8 +15,7 @@ func init() {
 		Description: "create jobs",
 		Up: func(ctx context.Context, tx pgx.Tx) (err error) {
 			ctxt := "Migration-Up"
-			if _, err = tx.Exec(
-				ctx,
+			for _, query := range []string{
 				`CREATE TABLE jobs (
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, store_id UUID NOT NULL REFERENCES stores (id) ON UPDATE CASCADE ON DELETE CASCADE
@@ -25,11 +24,22 @@ func init() {
 					, payload jsonb NOT NULL DEFAULT '{}'
 					, result jsonb
 					, error text
+					, attempts integer NOT NULL DEFAULT 0
+					-- when to run it, next time after a failure
+					, run_at timestamptz NOT NULL
+					-- renewed while it runs; an old one means its server stopped
+					, locked_at timestamptz
 					, finished_at timestamptz
 					, created_at timestamptz NOT NULL DEFAULT now()
 				)`,
-			); err != nil {
-				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+				// due jobs, in order
+				"CREATE INDEX jobs_run_at_idx ON jobs (run_at) WHERE status = 'queued'",
+				"CREATE INDEX jobs_locked_at_idx ON jobs (locked_at) WHERE status = 'running'",
+			} {
+				if _, err = tx.Exec(ctx, query); err != nil {
+					helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
+					return
+				}
 			}
 			return
 		},

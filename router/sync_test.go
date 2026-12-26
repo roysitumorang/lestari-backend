@@ -301,7 +301,7 @@ func TestBranchesSwitch(t *testing.T) {
 	list := func(enabled bool) (all, branch int) {
 		cfg := config.Load()
 		cfg.BranchesEnabled = enabled
-		q := NewService(cfg, nil, nil)
+		q := NewService(cfg, nil, nil, nil)
 		for _, route := range q.Routes(q.NewApp(slog.New(slog.NewTextHandler(io.Discard, nil)))) {
 			all++
 			if strings.Contains(route, "branch") || strings.Contains(route, "transfer") {
@@ -325,7 +325,7 @@ func TestRegistrationSwitch(t *testing.T) {
 	for enabled, want := range map[bool]int{false: 403, true: 422} {
 		cfg := config.Load()
 		cfg.RegistrationEnabled = enabled
-		app := NewService(cfg, nil, nil).NewApp(slog.New(slog.NewTextHandler(io.Discard, nil)))
+		app := NewService(cfg, nil, nil, nil).NewApp(slog.New(slog.NewTextHandler(io.Discard, nil)))
 		request := httptest.NewRequest("POST", cfg.APIPrefix+"/auth/register", strings.NewReader("{}"))
 		request.Header.Set("Content-Type", "application/json")
 		response, err := app.Test(request)

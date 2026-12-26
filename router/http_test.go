@@ -38,7 +38,7 @@ func TestRoutesCoverContract(t *testing.T) {
 	cfg := config.Load()
 	cfg.BranchesEnabled = true
 	cfg.RegistrationEnabled = true
-	q := NewService(cfg, nil, nil)
+	q := NewService(cfg, nil, nil, nil)
 	have := map[string]bool{}
 	for _, r := range q.Routes(q.NewApp(slog.New(slog.NewTextHandler(io.Discard, nil)))) {
 		have[normalize(r)] = true
@@ -178,7 +178,7 @@ func setup(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	q := NewService(cfg, pool, pool)
+	q := NewService(cfg, pool, pool, nil)
 	if err := q.Migrator.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}

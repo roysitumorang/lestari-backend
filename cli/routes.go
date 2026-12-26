@@ -19,7 +19,7 @@ func routesCommand(logger *slog.Logger) *cli.Command {
 		Usage: "list every endpoint",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			// needs no database
-			service := router.NewService(config.Load(), nil, nil)
+			service := router.NewService(config.Load(), nil, nil, nil)
 			routes := service.Routes(service.NewApp(logger))
 			slices.Sort(routes)
 			for _, route := range routes {
