@@ -5737,7 +5737,7 @@ info:
     same envelope; lists put a page of rows in data, errors put a code (and field
     messages) there.
   title: Lestari API
-  version: 0.1.0
+  version: 1.0.0
 paths:
   /account/activity-logs:
     get:
