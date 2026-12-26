@@ -3,7 +3,9 @@ package router
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -63,17 +65,65 @@ type Service struct {
 	SyncService          services.SyncService
 }
 
+// CommandLineMaxConnections is the database pool of a command (lestari migration): a few connections, whatever
+// DB_MAX_CONNECTIONS says, so a command never competes with the running server for them
+const CommandLineMaxConnections = 2
+
+// DefaultShutdownTimeout is how long a stop waits, by default (env SHUTDOWN_TIMEOUT), for running requests to finish
+// before the process exits anyway
+const DefaultShutdownTimeout = 20 * time.Second
+
+// ShutdownTimeout reads env SHUTDOWN_TIMEOUT (a Go duration such as 20s; DefaultShutdownTimeout when empty)
+func ShutdownTimeout() (time.Duration, error) {
+	value := os.Getenv("SHUTDOWN_TIMEOUT")
+	if value == "" {
+		return DefaultShutdownTimeout, nil
+	}
+	timeout, err := time.ParseDuration(value)
+	if err != nil || timeout <= 0 {
+		return 0, errors.New("env SHUTDOWN_TIMEOUT must be a positive duration such as 20s")
+	}
+	return timeout, nil
+}
+
+type handlerOptions struct {
+	commandLine bool
+}
+
+// HandlerOption changes what MakeHandler opens
+type HandlerOption func(*handlerOptions)
+
+// ForCommandLine makes the handler of a command, not the server: CommandLineMaxConnections connections per pool, shown as
+// <app>-cli in pg_stat_activity
+func ForCommandLine() HandlerOption {
+	return func(q *handlerOptions) {
+		q.commandLine = true
+	}
+}
+
 // MakeHandler connects to the database and builds repositories and services.
-func MakeHandler(ctx context.Context, cfg config.Config) (*Service, error) {
+func MakeHandler(ctx context.Context, cfg config.Config, opts ...HandlerOption) (*Service, error) {
 	ctxt := "Router-MakeHandler"
-	dbWrite, err := config.CreateDbConnection(ctx, cfg.DatabaseURL, cfg.MaxConns, cfg.Timezone)
+	var options handlerOptions
+	for _, opt := range opts {
+		opt(&options)
+	}
+	applicationName := config.AppName
+	if options.commandLine {
+		// 0 is the default of pgx
+		if cfg.MaxConns == 0 || cfg.MaxConns > CommandLineMaxConnections {
+			cfg.MaxConns = CommandLineMaxConnections
+		}
+		applicationName += "-cli"
+	}
+	dbWrite, err := config.CreateDbConnection(ctx, cfg.DatabaseURL, cfg.MaxConns, cfg.Timezone, applicationName)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCreateDbConnection")
 		return nil, err
 	}
 	dbRead := dbWrite
 	if cfg.DatabaseReadURL != cfg.DatabaseURL {
-		if dbRead, err = config.CreateDbConnection(ctx, cfg.DatabaseReadURL, cfg.MaxConns, cfg.Timezone); err != nil {
+		if dbRead, err = config.CreateDbConnection(ctx, cfg.DatabaseReadURL, cfg.MaxConns, cfg.Timezone, applicationName); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrCreateDbConnection")
 			dbWrite.Close()
 			return nil, err

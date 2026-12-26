@@ -26,6 +26,8 @@ services:
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-0}
       # nginx on the host reaches the container from the Docker bridge network
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private}
+    # longer than SHUTDOWN_TIMEOUT (20 s), so running requests can finish
+    stop_grace_period: 30s
     ports: ["8080:8080"]
     volumes: [uploads:/app/storage]
 

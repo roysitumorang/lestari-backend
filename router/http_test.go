@@ -173,7 +173,7 @@ func setup(t *testing.T) *harness {
 	cfg.BranchesEnabled = true
 	cfg.RegistrationEnabled = true
 	ctx := context.Background()
-	pool, err := config.CreateDbConnection(ctx, url, 0, cfg.Timezone)
+	pool, err := config.CreateDbConnection(ctx, url, 0, cfg.Timezone, "")
 	if err != nil {
 		t.Fatal(err)
 	}

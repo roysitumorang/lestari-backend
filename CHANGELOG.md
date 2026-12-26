@@ -23,6 +23,7 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 ### Changed
 
 - **Makefile:** `make build` and `make run` make a debug build with the race detector; add `release` for the shop's server, as in `make run release`. `make stop` waits for running requests
+- **`SHUTDOWN_TIMEOUT`** sets how long a stop waits for running requests: 20 seconds by default, 15 before
 - **Migrations:** one file per table, named after what it does, with `Up` and `Down`. `lestari migration status` lists them, and `migration new` needs a name
 - **Expected cash** now subtracts cash refunds and expenses, so a correct count no longer looks short. `POST /shifts/{id}/close` no longer takes `cash_in` and `cash_out`
 - Sales and refunds are refused for a shift that is closed or of another branch

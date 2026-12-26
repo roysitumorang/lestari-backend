@@ -35,7 +35,7 @@ debug release: build
 run: build stop
 	@-nohup $(GOBASE)/$(PROJECTNAME) run > /dev/null 2>&1 & echo " > $(PROJECTNAME) is available at port $(PORT_HTTP) and PID $$!"
 
-# SIGTERM, then wait (at most 30 s, more than the 15 s the server takes at most) for the running requests to
+# SIGTERM, then wait (at most 30 s, more than SHUTDOWN_TIMEOUT's default 20 s) for the running requests to
 # finish and the process to exit, so `make run` can take the port again
 stop:
 	@-pids=$$(lsof -t -i :$(PORT_HTTP) -s TCP:LISTEN); \

@@ -75,8 +75,9 @@ lestari routes    # list every endpoint
 | `ENV` (or `APP_ENV`) | `development` | `production` hides stack traces and the access log |
 | `APP_ADDR` | `:8080` | listen address: `:8080`, `127.0.0.1:8080` or just `8080`; `make run` / `stop` read its port |
 | `PORT_PROFILE` | – | serves pprof on `127.0.0.1` at this port, never on `APP_ADDR`; empty means off. `make profile` records 30 seconds of CPU into `default.pgo` |
+| `SHUTDOWN_TIMEOUT` | `20s` | how long a stop (`make stop`, `docker stop`, Ctrl-C) waits for running requests. Keep it below the stop timeout of whatever stops the server |
 | `DB_READ_URL` | same as write | optional read replica |
-| `DB_MAX_CONNECTIONS` | pgx default | per pool |
+| `DB_MAX_CONNECTIONS` | pgx default | per pool of the server; `lestari migration` opens 2 and shows as `lestari-cli` in `pg_stat_activity` |
 | `LOG_LEVEL` | `info` | `error` logs only errors (JSON on stdout) |
 | `API_PREFIX` | `/api/v1` | |
 | `CORS_ORIGINS` | *(all)* | comma-separated origins of the client, e.g. `https://backoffice.example.com` |
@@ -116,7 +117,8 @@ new, empty database; in Docker that means a new `pgdata` volume.
 ## Project layout
 
 ```
-main.go                 entry point: version / run / migration new|run|status / seed / routes (urfave/cli)
+main.go                 entry point
+cli/                    the commands, one file each: version, run, migration, seed, routes (urfave/cli)
 config/                 environment, build info (ldflags), database pools
 router/handler.go       composition root: pools → repositories → services (Service)
 router/http.go          Fiber app, middleware chain, controllers mounted per resource (+ integration tests)

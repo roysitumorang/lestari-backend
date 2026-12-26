@@ -204,7 +204,7 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 }
 
 // HTTPServerMain listens until ctx is cancelled, then shuts down gracefully.
-func (q *Service) HTTPServerMain(ctx context.Context, log *slog.Logger) error {
+func (q *Service) HTTPServerMain(ctx context.Context, log *slog.Logger, shutdownTimeout time.Duration) error {
 	ctxt := "Router-HTTPServerMain"
 	app := q.NewApp(log)
 	errc := make(chan error, 1)
@@ -220,8 +220,7 @@ func (q *Service) HTTPServerMain(ctx context.Context, log *slog.Logger) error {
 		}
 		return nil
 	case <-ctx.Done():
-		helper.Log(ctx, slog.LevelInfo, "shutting down", ctxt, "")
-		return app.ShutdownWithTimeout(15 * time.Second)
+		return app.ShutdownWithTimeout(shutdownTimeout)
 	}
 }
 
