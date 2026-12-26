@@ -9,10 +9,9 @@ import (
 
 // Kinds and outcomes of the records a phone sends.
 const (
-	SyncKindShift        = "shift"
-	SyncKindFinanceEntry = "finance_entry"
-	SyncKindSale         = "sale"
-	SyncKindReturn       = "return"
+	SyncKindShift  = "shift"
+	SyncKindSale   = "sale"
+	SyncKindReturn = "return"
 
 	// SyncStatusCreated: the record was stored (or, for a shift, closed) now.
 	SyncStatusCreated = "created"
@@ -119,30 +118,26 @@ type SyncDownload struct {
 	Settings          *SyncSettings        `json:"settings"`
 }
 
-// SyncShift is a cashier shift opened on a phone. It is sent when it opens and again, with the same id, when it
-// closes; or once with both.
+// SyncShift is a cashier shift opened on a phone. It is sent when it opens and again, with the same id, when its
+// expenses change or it closes; or once with everything.
 type SyncShift struct {
 	ID           uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"`
 	CashDrawerID uuid.UUID `json:"cash_drawer_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d72"`
 	OpenedAt     time.Time `json:"opened_at" example:"2026-11-08T08:00:00+07:00"`
 	OpeningCash  float64   `json:"opening_cash" example:"200000"`
-	// empty while the shift is open
-	ClosedAt   *time.Time `json:"closed_at" example:"2026-11-08T16:00:00+07:00"`
-	ActualCash float64    `json:"actual_cash" example:"1400000"`
-	CashIn     float64    `json:"cash_in" example:"0"`
-	CashOut    float64    `json:"cash_out" example:"50000"`
-}
-
-// SyncFinanceEntry is cash put in or taken out on a phone.
-type SyncFinanceEntry struct {
-	ID            uuid.UUID  `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d73"`
-	CreatedAt     time.Time  `json:"created_at" example:"2026-11-08T12:10:00+07:00"`
-	Type          string     `json:"type" example:"expense" enums:"income,expense"`
-	Category      string     `json:"category" example:"Electricity"`
-	Amount        float64    `json:"amount" example:"50000"`
-	PaymentMethod string     `json:"payment_method" example:"cash" enums:"cash,debit,credit_card,qris,e_wallet,bank_transfer,other"`
-	CashDrawerID  *uuid.UUID `json:"cash_drawer_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d72"`
-	Description   string     `json:"description" example:"Token listrik"`
+	// must add up to opening_cash
+	OpeningDenominations []*Denomination `json:"opening_denominations"`
+	// all expenses of the shift so far: they replace what was sent before, until the shift is closed
+	Expenses []*ShiftExpense `json:"expenses"`
+	// empty while the shift is open, like everything below
+	ClosedAt *time.Time `json:"closed_at" example:"2026-11-08T16:00:00+07:00"`
+	// the expected cash the cashier saw
+	ExpectedCash float64 `json:"expected_cash" example:"1400000"`
+	ActualCash   float64 `json:"actual_cash" example:"1398000"`
+	// must add up to actual_cash
+	ClosingDenominations []*Denomination `json:"closing_denominations"`
+	// required when actual_cash is not expected_cash
+	DifferenceReason string `json:"difference_reason" example:"Wrong change"`
 }
 
 // SyncSaleItem is one line of a sale made on a phone, at the price the customer paid.
@@ -185,9 +180,11 @@ type SyncSale struct {
 
 // SyncReturn is goods a customer returned to a phone; the refund is worked out from what was paid for them.
 type SyncReturn struct {
-	ID           uuid.UUID            `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d75"`
-	SaleID       uuid.UUID            `json:"sale_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74"`
-	CreatedAt    time.Time            `json:"created_at" example:"2026-11-08T11:05:00+07:00"`
+	ID        uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d75"`
+	SaleID    uuid.UUID `json:"sale_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74"`
+	CreatedAt time.Time `json:"created_at" example:"2026-11-08T11:05:00+07:00"`
+	// the shift whose drawer paid the refund
+	ShiftID      *uuid.UUID           `json:"shift_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"`
 	RefundMethod string               `json:"refund_method" example:"cash"`
 	Reason       string               `json:"reason" example:"wrong size"`
 	Items        []*ReturnItemRequest `json:"items"`
@@ -195,15 +192,14 @@ type SyncReturn struct {
 
 // SyncUpload is the body of POST /sync: what was recorded on a phone since the last upload.
 type SyncUpload struct {
-	Shifts         []*SyncShift        `json:"shifts"`
-	FinanceEntries []*SyncFinanceEntry `json:"finance_entries"`
-	Sales          []*SyncSale         `json:"sales"`
-	Returns        []*SyncReturn       `json:"returns"`
+	Shifts  []*SyncShift  `json:"shifts"`
+	Sales   []*SyncSale   `json:"sales"`
+	Returns []*SyncReturn `json:"returns"`
 }
 
 // SyncResult is the outcome of one record.
 type SyncResult struct {
-	Kind    string    `json:"kind" example:"sale" enums:"shift,finance_entry,sale,return"`
+	Kind    string    `json:"kind" example:"sale" enums:"shift,sale,return"`
 	ID      uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74"`
 	Status  string    `json:"status" example:"created" enums:"created,duplicate,failed"`
 	Message string    `json:"message,omitempty" example:""`

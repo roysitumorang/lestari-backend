@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"strings"
 	"time"
 	"uuid"
 
@@ -152,9 +153,13 @@ var shiftColumns = []export.Column{
 	{Key: "cash_drawer_name", Label: "Drawer"},
 	{Key: "cashier_name", Label: "Cashier"},
 	{Key: "opening_cash", Label: "Opening", Format: "money"},
+	{Key: "cash_sales", Label: "Cash sales", Format: "money"},
+	{Key: "cash_refunds", Label: "Cash refunds", Format: "money"},
+	{Key: "expense_total", Label: "Expenses", Format: "money"},
 	{Key: "expected_cash", Label: "Expected", Format: "money"},
 	{Key: "actual_cash", Label: "Counted", Format: "money"},
 	{Key: "difference", Label: "Difference", Format: "money"},
+	{Key: "difference_reason", Label: "Reason"},
 }
 
 // findShifts adapts the shift list to the shape of a report.
@@ -221,7 +226,7 @@ func findShift(c fiber.Ctx, ctxt string, shiftService services.ShiftService) (*m
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
 		return nil, err
 	}
-	response, err := shiftService.FindShift(ctx, currentBranchID(c), shiftID)
+	response, err := shiftService.FindShift(ctx, nil, currentBranchID(c), shiftID)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindShift")
 		return nil, shiftError(err)
@@ -234,13 +239,19 @@ func shiftError(err error) error {
 	if errors.Is(err, models.ErrShiftNotFound) {
 		return helper.NotFound("Shift")
 	}
+	if errors.Is(err, models.ErrShiftExpenseNotFound) {
+		return helper.NotFound("Expense")
+	}
+	if errors.Is(err, models.ErrShiftClosed) {
+		return helper.Conflict("The shift is already closed.")
+	}
 	return writeError(err)
 }
 
 // V1Shift godoc
 //
 //	@Summary		Show a cashier shift
-//	@Description	A shift with its cash movements and its sales per payment method.
+//	@Description	A shift with its counted notes and coins, its expenses and its sales per payment method.
 //	@Tags			Reports
 //	@Param			id	path		string	true	"shift id (UUID)"
 //	@Success		200	{object}	helper.Response{data=models.Shift}
@@ -253,6 +264,29 @@ func (q *reportController) V1Shift(c fiber.Ctx) error {
 		return err
 	}
 	return helper.OK(c, response)
+}
+
+// wrapText cuts a text into lines of at most width characters, between words where it can. There is at least one line.
+func wrapText(text string, width int) []string {
+	var response []string
+	current := ""
+	for word := range strings.FieldsSeq(text) {
+		for letters := []rune(word); len(letters) > width; letters = []rune(word) {
+			if current != "" {
+				response, current = append(response, current), ""
+			}
+			response, word = append(response, string(letters[:width])), string(letters[width:])
+		}
+		switch {
+		case current == "":
+			current = word
+		case len([]rune(current))+1+len([]rune(word)) <= width:
+			current += " " + word
+		default:
+			response, current = append(response, current), word
+		}
+	}
+	return append(response, current)
 }
 
 // V1ShiftPDF godoc
@@ -273,13 +307,32 @@ func (q *reportController) V1ShiftPDF(c fiber.Ctx) error {
 		return err
 	}
 	tr := helper.Lang(c).T
-	document := export.NewPDF(226, 420)
+	// the paper is as long as the report
+	const textWidth = 32
+	lines := 11 + len(shift.OpeningDenominations) + len(shift.ClosingDenominations) + len(shift.Payments)
+	for _, expense := range shift.Expenses {
+		lines += len(wrapText(expense.Description, textWidth))
+	}
+	if shift.DifferenceReason != nil {
+		lines += len(wrapText(*shift.DifferenceReason, textWidth))
+	}
+	height := 74 + 13*float64(lines)
+	document := export.NewPDF(226, height)
 	document.Page()
-	y := 396.0
+	y := height - 24
 	line := func(label, value string, bold bool) {
 		document.Text(10, y, 8, bold, label)
 		document.TextRight(216, y, 8, bold, value)
 		y -= 13
+	}
+	rule := func() {
+		document.Line(10, y+6, 216)
+		y -= 4
+	}
+	counted := func(denominations []*models.Denomination) {
+		for _, item := range denominations {
+			line("  "+export.Thousands(float64(item.Value))+" x "+export.Thousands(float64(item.Quantity)), export.Thousands(float64(item.Value*item.Quantity)), false)
+		}
 	}
 	money := func(value *float64) string {
 		if value == nil {
@@ -303,17 +356,32 @@ func (q *reportController) V1ShiftPDF(c fiber.Ctx) error {
 	line(tr("Cashier"), text(shift.CashierName), false)
 	line(tr("Opened"), formatTime(shift.OpenedAt), false)
 	line(tr("Closed"), closed, false)
-	document.Line(10, y+6, 216)
-	y -= 4
-	line(tr("Opening cash"), money(&shift.OpeningCash), false)
+	rule()
+	line(tr("Opening cash"), money(&shift.OpeningCash), true)
+	counted(shift.OpeningDenominations)
 	line(tr("Cash sales"), money(&shift.CashSales), false)
-	line(tr("Cash in"), money(&shift.CashIn), false)
-	line(tr("Cash out"), money(&shift.CashOut), false)
+	line(tr("Cash refunds"), money(new(-shift.CashRefunds)), false)
+	line(tr("Expenses"), money(new(-shift.ExpenseTotal)), false)
+	for _, expense := range shift.Expenses {
+		amount := export.Thousands(expense.Amount)
+		for _, part := range wrapText(expense.Description, textWidth) {
+			line("  "+part, amount, false)
+			amount = ""
+		}
+	}
 	line(tr("Expected cash"), money(&shift.ExpectedCash), true)
+	rule()
 	line(tr("Counted cash"), money(shift.ActualCash), true)
+	counted(shift.ClosingDenominations)
 	line(tr("Difference"), money(shift.Difference), true)
-	document.Line(10, y+6, 216)
-	y -= 4
+	if shift.DifferenceReason != nil {
+		label := tr("Reason")
+		for _, part := range wrapText(*shift.DifferenceReason, textWidth) {
+			line(label, part, false)
+			label = ""
+		}
+	}
+	rule()
 	for _, payment := range shift.Payments {
 		line(payment.PaymentMethod+" ("+export.Thousands(float64(payment.TransactionCount))+")", money(&payment.Amount), false)
 	}

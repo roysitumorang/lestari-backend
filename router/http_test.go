@@ -313,7 +313,11 @@ func TestIntegrationRoundTrips(t *testing.T) {
 	// every editable resource: GET one row and PUT it back unchanged
 	for _, base := range []string{"/products", "/categories", "/discounts", "/taxes", "/fees", "/cash-drawers",
 		"/purchases", "/finance-entries", "/branches", "/staff", "/payment-methods"} {
-		row := first(h.json("GET", base, nil, 200))
+		query := ""
+		if base == "/finance-entries" {
+			query = "?type=income" // the newest expense belongs to a shift and is not editable here
+		}
+		row := first(h.json("GET", base+query, nil, 200))
 		if row == nil {
 			t.Errorf("%s: no rows to round-trip", base)
 			continue
@@ -873,14 +877,65 @@ func TestIntegrationSalesAndPurchases(t *testing.T) {
 
 	// shifts: one open shift per cash drawer
 	drawer := data(h.json("POST", "/cash-drawers", map[string]any{"name": "Probe drawer"}, 201))["id"]
-	shift := data(h.json("POST", "/shifts", map[string]any{"cash_drawer_id": drawer, "opening_cash": 100000}, 201))
-	h.json("POST", "/shifts", map[string]any{"cash_drawer_id": drawer}, 409)
-	in := data(h.json("POST", "/sales", map[string]any{"items": item(1), "shift_id": shift["id"]}, 201))
-	closed := data(h.json("POST", "/shifts/"+shift["id"].(string)+"/close", map[string]any{"actual_cash": 109000}, 200))
-	if num(closed, "expected_cash") != 110000 || num(closed, "difference") != -1000 || len(closed["payments"].([]any)) != 1 {
+	notes := func(pairs ...int) (list []any) {
+		for i := 0; i < len(pairs); i += 2 {
+			list = append(list, map[string]any{"value": pairs[i], "quantity": pairs[i+1]})
+		}
+		return
+	}
+	open := func(cash int, denominations []any, want int) map[string]any {
+		return h.json("POST", "/shifts", map[string]any{"cash_drawer_id": drawer, "opening_cash": cash, "opening_denominations": denominations}, want)
+	}
+	open(100000, nil, 422)
+	open(100000, notes(50000, 1), 422)
+	open(-5000, notes(5000, -1), 422)
+	open(75000, notes(75000, 1), 422)
+	open(100000, notes(50000, 1, 50000, 1), 422)
+	shift := data(open(100000, notes(20000, 5, 100000, 0), 201))
+	open(0, nil, 409)
+	path := "/shifts/" + shift["id"].(string)
+	in := data(h.json("POST", "/sales", map[string]any{"items": item(3), "shift_id": shift["id"]}, 201))
+	h.json("POST", "/sales/"+in["id"].(string)+"/returns", map[string]any{"items": item(1), "shift_id": shift["id"]}, 201)
+	h.json("POST", path+"/expenses", map[string]any{"amount": 15000}, 422)
+	h.json("POST", path+"/expenses", map[string]any{"amount": 0, "description": "Ice"}, 422)
+	h.json("POST", path+"/expenses", map[string]any{"amount": 15000, "description": " Ice "}, 201)
+	withExpenses := data(h.json("POST", path+"/expenses", map[string]any{"amount": 7000, "description": "Mistake"}, 201))
+	expenses := withExpenses["expenses"].([]any)
+	if len(expenses) != 2 || num(withExpenses, "expected_cash") != 98000 || expenses[0].(map[string]any)["description"] != "Ice" {
+		t.Errorf("shift with expenses: %v", withExpenses)
+	}
+	expense := func(i int) string { return expenses[i].(map[string]any)["id"].(string) }
+	h.json("DELETE", path+"/expenses/"+expense(1), nil, 200)
+	h.json("DELETE", path+"/expenses/"+expense(1), nil, 404)
+	// outside the shift the expense can be read, not changed
+	if entry := data(h.json("GET", "/finance-entries/"+expense(0), nil, 200)); entry["shift_id"] != shift["id"] || entry["type"] != "expense" || num(entry, "amount") != 15000 {
+		t.Errorf("finance entry of the expense: %v", entry)
+	}
+	h.json("PUT", "/finance-entries/"+expense(0), map[string]any{"amount": 1}, 409)
+	h.json("DELETE", "/finance-entries/"+expense(0), nil, 409)
+	// 100000 + 3 × 10000 - 10000 refund - 15000 ice = 105000
+	h.json("POST", path+"/close", map[string]any{"actual_cash": 104000, "closing_denominations": notes(100000, 1)}, 422)
+	h.json("POST", path+"/close", map[string]any{"actual_cash": 104000, "closing_denominations": notes(100000, 1, 2000, 2)}, 422)
+	closed := data(h.json("POST", path+"/close", map[string]any{"actual_cash": 104000, "closing_denominations": notes(2000, 2, 100000, 1), "difference_reason": "Wrong change"}, 200))
+	if num(closed, "expected_cash") != 105000 || num(closed, "difference") != -1000 || num(closed, "cash_sales") != 30000 || num(closed, "cash_refunds") != 10000 ||
+		num(closed, "expense_total") != 15000 || closed["difference_reason"] != "Wrong change" || len(closed["payments"].([]any)) != 1 {
 		t.Errorf("closed shift: %v", closed)
 	}
-	h.json("POST", "/shifts/"+shift["id"].(string)+"/close", map[string]any{"actual_cash": 1}, 409)
+	if first := closed["closing_denominations"].([]any)[0].(map[string]any); num(first, "value") != 100000 {
+		t.Errorf("notes are not sorted: %v", closed["closing_denominations"])
+	}
+	// nothing is added to a closed shift
+	h.json("POST", path+"/close", map[string]any{"actual_cash": 0}, 409)
+	h.json("POST", path+"/expenses", map[string]any{"amount": 1000, "description": "Late"}, 409)
+	h.json("DELETE", path+"/expenses/"+expense(0), nil, 409)
+	h.json("POST", "/sales", map[string]any{"items": item(1), "shift_id": shift["id"]}, 422)
+	h.json("GET", "/reports"+path, nil, 200)
+	if code, _, _ := h.call("GET", "/reports"+path+"/export", nil); code != 200 {
+		t.Errorf("shift pdf: %d", code)
+	}
+	// a shift that balances needs no reason
+	even := data(open(500, notes(200, 2, 100, 1), 201))
+	h.json("POST", "/shifts/"+even["id"].(string)+"/close", map[string]any{"actual_cash": 500, "closing_denominations": notes(500, 1)}, 200)
 	h.json("DELETE", "/sales/"+in["id"].(string), nil, 204)
 
 	// reports: summaries, totals rows and details

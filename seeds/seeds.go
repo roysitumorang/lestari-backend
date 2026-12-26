@@ -193,7 +193,8 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 		date := now.AddDate(0, 0, -day)
 		var shift string
 		if day <= 6 {
-			shift = id(c.do("POST", "/shifts", map[string]any{"cash_drawer_id": drawer, "opening_cash": 200000}))
+			shift = id(c.do("POST", "/shifts", map[string]any{"cash_drawer_id": drawer, "opening_cash": 200000, "opening_denominations": countCash(200000)}))
+			c.do("POST", fmt.Sprintf("/shifts/%s/expenses", shift), map[string]any{"amount": 15000, "description": "Drinking water"})
 		}
 		n := 2 + rng.Intn(5)
 		for range n {
@@ -224,7 +225,19 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 			c.do("POST", "/sales", body)
 		}
 		if shift != "" && day > 0 {
-			c.do("POST", fmt.Sprintf("/shifts/%s/close", shift), map[string]any{"actual_cash": 200000 + float64(rng.Intn(5))*100000})
+			closing := map[string]any{}
+			if d := c.do("GET", "/reports/shifts/"+shift, nil); d != nil {
+				expected, _ := d["expected_cash"].(float64)
+				counted := int64(expected) / 100 * 100
+				if day == 2 {
+					counted -= 2000
+				}
+				if float64(counted) != expected {
+					closing["difference_reason"] = "Wrong change"
+				}
+				closing["actual_cash"], closing["closing_denominations"] = counted, countCash(counted)
+			}
+			c.do("POST", fmt.Sprintf("/shifts/%s/close", shift), closing)
 		}
 	}
 	// a customer returns one of the items
@@ -270,4 +283,16 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 		_, c.err = a.DB.Exec(ctx, `INSERT INTO notifications (store_id, source, title, message, link_route) VALUES ($1,'back_office','Welcome to Lestari','Your demo store is ready. Explore the reports!','dashboard')`, info.StoreID)
 	}
 	return info, c.err
+}
+
+// countCash splits an amount into notes and coins, largest first.
+func countCash(amount int64) []any {
+	var response []any
+	for _, value := range models.Denominations {
+		if quantity := amount / value; quantity > 0 {
+			response = append(response, map[string]any{"value": value, "quantity": quantity})
+			amount -= quantity * value
+		}
+	}
+	return response
 }

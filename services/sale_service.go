@@ -76,6 +76,12 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 		defaultTax    models.DefaultTaxSetting
 		rounding      models.RoundingSetting
 	)
+	if request.ShiftID != nil {
+		if err := repositories.LockShiftForRecord(ctx, tx, request.BranchID, *request.ShiftID); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockShiftForRecord")
+			return nil, shiftOfRecord(err)
+		}
+	}
 	for key, into := range map[string]any{
 		models.SettingStore:         &store,
 		models.SettingServiceCharge: &serviceCharge,

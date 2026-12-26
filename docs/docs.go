@@ -11078,7 +11078,7 @@ const docTemplate = `{
         },
         "/reports/shifts/{id}": {
             "get": {
-                "description": "A shift with its cash movements and its sales per payment method.",
+                "description": "A shift with its counted notes and coins, its expenses and its sales per payment method.",
                 "tags": [
                     "Reports"
                 ],
@@ -13934,7 +13934,7 @@ const docTemplate = `{
         },
         "/shifts": {
             "post": {
-                "description": "Used by cashier apps. A cash drawer has one open shift at a time.",
+                "description": "Used by cashier apps. The notes and coins must add up to the opening cash. A cash drawer has one open shift at a time.",
                 "tags": [
                     "Sales"
                 ],
@@ -14028,7 +14028,7 @@ const docTemplate = `{
         },
         "/shifts/{id}/close": {
             "post": {
-                "description": "Used by cashier apps: records the counted cash and the cash put in and taken out, and answers the shift with its expected cash and its sales per payment method.",
+                "description": "Used by cashier apps: records the counted cash. The notes and coins must add up to it, and when it is not the expected cash (opening cash + cash sales - cash refunds - expenses) the reason is required. Answers the shift with its totals and its sales per payment method.",
                 "tags": [
                     "Sales"
                 ],
@@ -14072,6 +14072,260 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/shifts/{id}/expenses": {
+            "post": {
+                "description": "Used by cashier apps: something paid with cash from the drawer. It is taken from the expected cash, and also appears among the finance entries, in the cash flow and in profit and loss. Answers the shift with its totals.",
+                "tags": [
+                    "Sales"
+                ],
+                "summary": "Record a shift expense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "shift id (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "amount and description",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.ShiftExpenseRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.Shift"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/shifts/{id}/expenses/{expense_id}": {
+            "delete": {
+                "description": "Used by cashier apps. Only while the shift is open. Answers the shift with its totals.",
+                "tags": [
+                    "Sales"
+                ],
+                "summary": "Delete a shift expense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "shift id (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "expense id (UUID)",
+                        "name": "expense_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/models.Shift"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/helper.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/helper.ErrorData"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "allOf": [
                                 {
@@ -16608,7 +16862,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Shifts, cash entries, sales and returns, at most 500 records at a time. Every record carries an id made on the phone (UUID v7), so sending it again answers \"duplicate\" and stores nothing. Each record is saved on its own: a failed one says why and does not stop the others. A sale is stored with the amounts of its receipt, which must add up, and is accepted even when the stock does not cover it; the store is then notified. A shift is sent when it opens and again when it closes.",
+                "description": "Shifts, sales and returns, at most 500 records at a time. Every record carries an id made on the phone (UUID v7), so sending it again answers \"duplicate\" and stores nothing. Each record is saved on its own: a failed one says why and does not stop the others. A sale is stored with the amounts of its receipt, which must add up, and is accepted even when the stock does not cover it; the store is then notified. A shift is sent when it opens, and again with all its expenses when they change and when it closes.",
                 "tags": [
                     "Sync"
                 ],
@@ -18263,6 +18517,31 @@ const docTemplate = `{
                 }
             }
         },
+        "models.Denomination": {
+            "type": "object",
+            "properties": {
+                "quantity": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "value": {
+                    "type": "integer",
+                    "enum": [
+                        100000,
+                        50000,
+                        20000,
+                        10000,
+                        5000,
+                        2000,
+                        1000,
+                        500,
+                        200,
+                        100
+                    ],
+                    "example": 100000
+                }
+            }
+        },
         "models.Discount": {
             "type": "object",
             "properties": {
@@ -18523,6 +18802,11 @@ const docTemplate = `{
                         "other"
                     ],
                     "example": "cash"
+                },
+                "shift_id": {
+                    "description": "the shift the expense was paid in; such an entry only changes in its shift",
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"
                 },
                 "type": {
                     "type": "string",
@@ -19964,6 +20248,11 @@ const docTemplate = `{
                     "description": "how the money went back, cash by default",
                     "type": "string",
                     "example": "cash"
+                },
+                "shift_id": {
+                    "description": "the open shift whose drawer paid the refund; only for a sale",
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"
                 }
             }
         },
@@ -20448,7 +20737,7 @@ const docTemplate = `{
             "properties": {
                 "actual_cash": {
                     "type": "number",
-                    "example": 1400000
+                    "example": 1398000
                 },
                 "cash_drawer_id": {
                     "type": "string",
@@ -20458,13 +20747,9 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Front counter"
                 },
-                "cash_in": {
+                "cash_refunds": {
                     "type": "number",
-                    "example": 0
-                },
-                "cash_out": {
-                    "type": "number",
-                    "example": 50000
+                    "example": 35000
                 },
                 "cash_sales": {
                     "type": "number",
@@ -20482,13 +20767,33 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2026-11-08T16:00:00+07:00"
                 },
+                "closing_denominations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
+                },
                 "difference": {
                     "type": "number",
-                    "example": 0
+                    "example": -2000
+                },
+                "difference_reason": {
+                    "type": "string",
+                    "example": "Wrong change"
                 },
                 "expected_cash": {
                     "type": "number",
                     "example": 1400000
+                },
+                "expense_total": {
+                    "type": "number",
+                    "example": 15000
+                },
+                "expenses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ShiftExpense"
+                    }
                 },
                 "id": {
                     "type": "string",
@@ -20501,6 +20806,12 @@ const docTemplate = `{
                 "opening_cash": {
                     "type": "number",
                     "example": 200000
+                },
+                "opening_denominations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
                 },
                 "payments": {
                     "type": "array",
@@ -20515,15 +20826,51 @@ const docTemplate = `{
             "properties": {
                 "actual_cash": {
                     "type": "number",
-                    "example": 1400000
+                    "example": 1398000
                 },
-                "cash_in": {
-                    "type": "number",
-                    "example": 0
+                "closing_denominations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
                 },
-                "cash_out": {
+                "difference_reason": {
+                    "type": "string",
+                    "example": "Wrong change"
+                }
+            }
+        },
+        "models.ShiftExpense": {
+            "type": "object",
+            "properties": {
+                "amount": {
                     "type": "number",
-                    "example": 50000
+                    "example": 15000
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2026-11-08T12:10:00+07:00"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Ice"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d73"
+                }
+            }
+        },
+        "models.ShiftExpenseRequest": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number",
+                    "example": 15000
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Ice"
                 }
             }
         },
@@ -20537,6 +20884,12 @@ const docTemplate = `{
                 "opening_cash": {
                     "type": "number",
                     "example": 200000
+                },
+                "opening_denominations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
                 }
             }
         },
@@ -21479,56 +21832,6 @@ const docTemplate = `{
                 }
             }
         },
-        "models.SyncFinanceEntry": {
-            "type": "object",
-            "properties": {
-                "amount": {
-                    "type": "number",
-                    "example": 50000
-                },
-                "cash_drawer_id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d72"
-                },
-                "category": {
-                    "type": "string",
-                    "example": "Electricity"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T12:10:00+07:00"
-                },
-                "description": {
-                    "type": "string",
-                    "example": "Token listrik"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d73"
-                },
-                "payment_method": {
-                    "type": "string",
-                    "enum": [
-                        "cash",
-                        "debit",
-                        "credit_card",
-                        "qris",
-                        "e_wallet",
-                        "bank_transfer",
-                        "other"
-                    ],
-                    "example": "cash"
-                },
-                "type": {
-                    "type": "string",
-                    "enum": [
-                        "income",
-                        "expense"
-                    ],
-                    "example": "expense"
-                }
-            }
-        },
         "models.SyncPaymentMethod": {
             "type": "object",
             "properties": {
@@ -21669,7 +21972,6 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "shift",
-                        "finance_entry",
                         "sale",
                         "return"
                     ],
@@ -21718,6 +22020,11 @@ const docTemplate = `{
                 "sale_id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74"
+                },
+                "shift_id": {
+                    "description": "the shift whose drawer paid the refund",
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"
                 }
             }
         },
@@ -21873,24 +22180,40 @@ const docTemplate = `{
             "properties": {
                 "actual_cash": {
                     "type": "number",
-                    "example": 1400000
+                    "example": 1398000
                 },
                 "cash_drawer_id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d72"
                 },
-                "cash_in": {
-                    "type": "number",
-                    "example": 0
-                },
-                "cash_out": {
-                    "type": "number",
-                    "example": 50000
-                },
                 "closed_at": {
-                    "description": "empty while the shift is open",
+                    "description": "empty while the shift is open, like everything below",
                     "type": "string",
                     "example": "2026-11-08T16:00:00+07:00"
+                },
+                "closing_denominations": {
+                    "description": "must add up to actual_cash",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
+                },
+                "difference_reason": {
+                    "description": "required when actual_cash is not expected_cash",
+                    "type": "string",
+                    "example": "Wrong change"
+                },
+                "expected_cash": {
+                    "description": "the expected cash the cashier saw",
+                    "type": "number",
+                    "example": 1400000
+                },
+                "expenses": {
+                    "description": "all expenses of the shift so far: they replace what was sent before, until the shift is closed",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ShiftExpense"
+                    }
                 },
                 "id": {
                     "type": "string",
@@ -21903,6 +22226,13 @@ const docTemplate = `{
                 "opening_cash": {
                     "type": "number",
                     "example": 200000
+                },
+                "opening_denominations": {
+                    "description": "must add up to opening_cash",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Denomination"
+                    }
                 }
             }
         },
@@ -21930,12 +22260,6 @@ const docTemplate = `{
         "models.SyncUpload": {
             "type": "object",
             "properties": {
-                "finance_entries": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.SyncFinanceEntry"
-                    }
-                },
                 "returns": {
                     "type": "array",
                     "items": {

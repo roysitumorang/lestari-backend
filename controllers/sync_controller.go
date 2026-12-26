@@ -67,7 +67,7 @@ func (q *syncController) V1Download(c fiber.Ctx) error {
 // V1Upload godoc
 //
 //	@Summary		Upload what the cashier app recorded offline
-//	@Description	Shifts, cash entries, sales and returns, at most 500 records at a time. Every record carries an id made on the phone (UUID v7), so sending it again answers "duplicate" and stores nothing. Each record is saved on its own: a failed one says why and does not stop the others. A sale is stored with the amounts of its receipt, which must add up, and is accepted even when the stock does not cover it; the store is then notified. A shift is sent when it opens and again when it closes.
+//	@Description	Shifts, sales and returns, at most 500 records at a time. Every record carries an id made on the phone (UUID v7), so sending it again answers "duplicate" and stores nothing. Each record is saved on its own: a failed one says why and does not stop the others. A sale is stored with the amounts of its receipt, which must add up, and is accepted even when the stock does not cover it; the store is then notified. A shift is sent when it opens, and again with all its expenses when they change and when it closes.
 //	@Tags			Sync
 //	@Param			request	body		models.SyncUpload	true	"records of the phone"
 //	@Success		200		{object}	helper.Response{data=models.SyncUploadResponse}
@@ -102,11 +102,6 @@ func (q *syncController) V1Upload(c fiber.Ctx) error {
 	for _, item := range request.Shifts {
 		if item != nil {
 			save(models.SyncKindShift, item.ID, func(tx pgx.Tx) (string, error) { return q.syncService.SaveShift(ctx, tx, sender, item) })
-		}
-	}
-	for _, item := range request.FinanceEntries {
-		if item != nil {
-			save(models.SyncKindFinanceEntry, item.ID, func(tx pgx.Tx) (string, error) { return q.syncService.SaveFinanceEntry(ctx, tx, sender, item) })
 		}
 	}
 	for _, item := range request.Sales {

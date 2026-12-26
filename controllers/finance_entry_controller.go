@@ -45,6 +45,9 @@ func (q *financeEntryController) Mount(r fiber.Router) {
 
 // financeEntryError turns the entry errors into responses; anything else goes to the error handler as it is.
 func financeEntryError(err error) error {
+	if errors.Is(err, models.ErrFinanceEntryOfShift) {
+		return helper.Conflict("This expense belongs to a cashier shift and can only be changed there.")
+	}
 	switch {
 	case errors.Is(err, models.ErrFinanceEntryNotFound):
 		return helper.NotFound("Entry")

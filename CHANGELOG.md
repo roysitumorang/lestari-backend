@@ -10,13 +10,16 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 
 ### Added
 
-- **Offline sync for a cashier app:** `GET /sync` downloads products, prices, stock and settings; `POST /sync` uploads shifts, cash entries, sales and returns. Sending the same records twice stores them once
+- **Offline sync for a cashier app:** `GET /sync` downloads products, prices, stock and settings; `POST /sync` uploads shifts, sales and returns. Sending the same records twice stores them once
+- **Cash of a shift:** notes and coins are counted at opening and closing and must add up; expenses (amount and description) are recorded in the shift; a count that differs from the expected cash needs a reason. All of it is in the shift report and PDF
 - **Prices per branch:** every branch has its own selling price, cost and stock for a shared product list
 - **`BRANCHES_ENABLED`:** the endpoints for several branches are closed unless it is `1`. `GET /auth/me` and the sign-in answer report it in `features.branches`
 - **`REGISTRATION_ENABLED`:** `POST /auth/register` is closed unless it is `1`
 
 ### Changed
 
+- **Expected cash** now subtracts cash refunds and expenses, so a correct count no longer looks short. `POST /shifts/{id}/close` no longer takes `cash_in` and `cash_out`; what old shifts had is kept in their reason
+- Sales and refunds are refused for a shift that is closed or of another branch
 - **Sign-up is closed by default.** It was open to anyone who could reach the server
 - **Two roles, checked by the server.** Cashiers reach only selling, returns, shifts, sync and their own account, and never see cost prices or profit. Access rights were stored before but not checked. Administrators and managers become cashiers, so give the owner account to whoever manages the shop
 - Products, categories, taxes and discounts are shared by the whole store. Copies of a product in several branches become one product, with the price and stock each branch had
@@ -34,7 +37,7 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 - **PPOB** and **online selling** (orders, online store, link page, QR ordering, store ratings)
 - Copying products to a branch: a new branch has every product from the start
 
-The API goes from 344 to 192 operations; removed ones answer `404`.
+The API goes from 344 to 194 operations; removed ones answer `404`.
 
 ## 1.0.0 - 2026-12-26
 

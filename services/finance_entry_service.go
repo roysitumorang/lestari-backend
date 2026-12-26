@@ -91,6 +91,15 @@ func (q *financeEntryService) checkReferences(ctx context.Context, tx pgx.Tx, re
 	return v.Err()
 }
 
+// checkShift refuses to change an expense of a shift: that would change the expected cash of the shift.
+func (q *financeEntryService) checkShift(ctx context.Context, tx pgx.Tx, request *models.FinanceEntryFilter) error {
+	financeEntry, err := q.FindFinanceEntry(ctx, tx, request)
+	if err == nil && financeEntry.ShiftID != nil {
+		err = models.ErrFinanceEntryOfShift
+	}
+	return err
+}
+
 func (q *financeEntryService) CreateFinanceEntry(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -118,6 +127,9 @@ func (q *financeEntryService) UpdateFinanceEntry(
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckReferences")
 		return nil, err
 	}
+	if request.ShiftID != nil {
+		return nil, models.ErrFinanceEntryOfShift
+	}
 	response, err := q.financeEntryRepository.UpdateFinanceEntry(ctx, tx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdateFinanceEntry")
@@ -132,6 +144,10 @@ func (q *financeEntryService) DeleteFinanceEntries(
 	request *models.FinanceEntryFilter,
 ) error {
 	ctxt := "FinanceEntryService-DeleteFinanceEntries"
+	if err := q.checkShift(ctx, tx, request); err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCheckShift")
+		return err
+	}
 	deleted, err := q.financeEntryRepository.DeleteFinanceEntries(ctx, tx, request)
 	if err != nil {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDeleteFinanceEntries")

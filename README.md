@@ -174,8 +174,14 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
   (`ingredients`) deduct and cost their raw materials instead.
 - **Pricing on a sale.** Variant price → wholesale tier → product discount → discount on the whole sale → service
   charge → tax (inclusive or exclusive) → fees → rounding. Sales and purchases are always paid in full.
+- **Cash of a shift.** The cashier counts the notes and coins when opening and closing (`opening_denominations`,
+  `closing_denominations`: rupiah from 100,000 down to 100); they must add up to the amount. Expected cash = opening cash +
+  cash sales - cash refunds - expenses. A count that differs needs `difference_reason`. Expenses (amount and description)
+  are finance entries with a `shift_id`: they count in the cash flow and in profit and loss, and only change in their shift
+  while it is open. For an offline shift the difference is judged by the `expected_cash` the phone sends, because its sales
+  may arrive later; the report always works it out from what is stored.
 - **Offline sync.** A cashier app uploads first, then downloads, so the stock counts its own sales.
-  - `POST /sync` takes shifts, cash entries, sales and returns, each with a UUID v7 made on the phone. A record that is
+  - `POST /sync` takes shifts (with their expenses), sales and returns, each with a UUID v7 made on the phone. A record that is
     already stored answers `duplicate`, so repeating a request after a lost connection is safe. Every record is saved
     on its own; a `failed` one says why and stays on the phone.
   - A sale is stored with the amounts of its receipt, even if prices changed since, as long as they add up. It is
@@ -196,6 +202,7 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
 | `POST /auth/register` | sign-up of a new store (owner, head office, defaults); only with `REGISTRATION_ENABLED=1` |
 | `POST /sales`, `POST /sales/{id}/returns` | cashier app: record a sale / a customer return |
 | `POST /shifts`, `POST /shifts/{id}/close` | cashier app: open and close a cash-drawer shift |
+| `POST /shifts/{id}/expenses`, `DELETE /shifts/{id}/expenses/{expense_id}` | cashier app: expenses paid from the drawer |
 | `GET /sync`, `POST /sync` | cashier app: work offline and sync |
 
 `POST /sales` accepts `items[{product_id, quantity, variant_name?, unit_price?, discount_amount?}]`, `payment_method`,

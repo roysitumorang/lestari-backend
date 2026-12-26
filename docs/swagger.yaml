@@ -640,6 +640,26 @@ definitions:
         example: 3
         type: integer
     type: object
+  models.Denomination:
+    properties:
+      quantity:
+        example: 2
+        type: integer
+      value:
+        enum:
+        - 100000
+        - 50000
+        - 20000
+        - 10000
+        - 5000
+        - 2000
+        - 1000
+        - 500
+        - 200
+        - 100
+        example: 100000
+        type: integer
+    type: object
   models.Discount:
     properties:
       created_at:
@@ -832,6 +852,11 @@ definitions:
         - bank_transfer
         - other
         example: cash
+        type: string
+      shift_id:
+        description: the shift the expense was paid in; such an entry only changes
+          in its shift
+        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f
         type: string
       type:
         enum:
@@ -1887,6 +1912,10 @@ definitions:
         description: how the money went back, cash by default
         example: cash
         type: string
+      shift_id:
+        description: the open shift whose drawer paid the refund; only for a sale
+        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f
+        type: string
     type: object
   models.RoundingSetting:
     properties:
@@ -2242,7 +2271,7 @@ definitions:
   models.Shift:
     properties:
       actual_cash:
-        example: 1400000
+        example: 1398000
         type: number
       cash_drawer_id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d72
@@ -2250,11 +2279,8 @@ definitions:
       cash_drawer_name:
         example: Front counter
         type: string
-      cash_in:
-        example: 0
-        type: number
-      cash_out:
-        example: 50000
+      cash_refunds:
+        example: 35000
         type: number
       cash_sales:
         example: 1250000
@@ -2268,12 +2294,26 @@ definitions:
       closed_at:
         example: "2026-11-08T16:00:00+07:00"
         type: string
+      closing_denominations:
+        items:
+          $ref: '#/definitions/models.Denomination'
+        type: array
       difference:
-        example: 0
+        example: -2000
         type: number
+      difference_reason:
+        example: Wrong change
+        type: string
       expected_cash:
         example: 1400000
         type: number
+      expense_total:
+        example: 15000
+        type: number
+      expenses:
+        items:
+          $ref: '#/definitions/models.ShiftExpense'
+        type: array
       id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f
         type: string
@@ -2283,6 +2323,10 @@ definitions:
       opening_cash:
         example: 200000
         type: number
+      opening_denominations:
+        items:
+          $ref: '#/definitions/models.Denomination'
+        type: array
       payments:
         items:
           $ref: '#/definitions/models.ShiftPayment'
@@ -2291,14 +2335,39 @@ definitions:
   models.ShiftCloseRequest:
     properties:
       actual_cash:
-        example: 1400000
+        example: 1398000
         type: number
-      cash_in:
-        example: 0
+      closing_denominations:
+        items:
+          $ref: '#/definitions/models.Denomination'
+        type: array
+      difference_reason:
+        example: Wrong change
+        type: string
+    type: object
+  models.ShiftExpense:
+    properties:
+      amount:
+        example: 15000
         type: number
-      cash_out:
-        example: 50000
+      created_at:
+        example: "2026-11-08T12:10:00+07:00"
+        type: string
+      description:
+        example: Ice
+        type: string
+      id:
+        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d73
+        type: string
+    type: object
+  models.ShiftExpenseRequest:
+    properties:
+      amount:
+        example: 15000
         type: number
+      description:
+        example: Ice
+        type: string
     type: object
   models.ShiftOpenRequest:
     properties:
@@ -2308,6 +2377,10 @@ definitions:
       opening_cash:
         example: 200000
         type: number
+      opening_denominations:
+        items:
+          $ref: '#/definitions/models.Denomination'
+        type: array
     type: object
   models.ShiftPayment:
     properties:
@@ -3003,44 +3076,6 @@ definitions:
         example: Packaging
         type: string
     type: object
-  models.SyncFinanceEntry:
-    properties:
-      amount:
-        example: 50000
-        type: number
-      cash_drawer_id:
-        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d72
-        type: string
-      category:
-        example: Electricity
-        type: string
-      created_at:
-        example: "2026-11-08T12:10:00+07:00"
-        type: string
-      description:
-        example: Token listrik
-        type: string
-      id:
-        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d73
-        type: string
-      payment_method:
-        enum:
-        - cash
-        - debit
-        - credit_card
-        - qris
-        - e_wallet
-        - bank_transfer
-        - other
-        example: cash
-        type: string
-      type:
-        enum:
-        - income
-        - expense
-        example: expense
-        type: string
-    type: object
   models.SyncPaymentMethod:
     properties:
       id:
@@ -3145,7 +3180,6 @@ definitions:
       kind:
         enum:
         - shift
-        - finance_entry
         - sale
         - return
         example: sale
@@ -3181,6 +3215,10 @@ definitions:
         type: string
       sale_id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74
+        type: string
+      shift_id:
+        description: the shift whose drawer paid the refund
+        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f
         type: string
     type: object
   models.SyncSale:
@@ -3294,21 +3332,34 @@ definitions:
   models.SyncShift:
     properties:
       actual_cash:
-        example: 1400000
+        example: 1398000
         type: number
       cash_drawer_id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d72
         type: string
-      cash_in:
-        example: 0
-        type: number
-      cash_out:
-        example: 50000
-        type: number
       closed_at:
-        description: empty while the shift is open
+        description: empty while the shift is open, like everything below
         example: "2026-11-08T16:00:00+07:00"
         type: string
+      closing_denominations:
+        description: must add up to actual_cash
+        items:
+          $ref: '#/definitions/models.Denomination'
+        type: array
+      difference_reason:
+        description: required when actual_cash is not expected_cash
+        example: Wrong change
+        type: string
+      expected_cash:
+        description: the expected cash the cashier saw
+        example: 1400000
+        type: number
+      expenses:
+        description: 'all expenses of the shift so far: they replace what was sent
+          before, until the shift is closed'
+        items:
+          $ref: '#/definitions/models.ShiftExpense'
+        type: array
       id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f
         type: string
@@ -3318,6 +3369,11 @@ definitions:
       opening_cash:
         example: 200000
         type: number
+      opening_denominations:
+        description: must add up to opening_cash
+        items:
+          $ref: '#/definitions/models.Denomination'
+        type: array
     type: object
   models.SyncTax:
     properties:
@@ -3336,10 +3392,6 @@ definitions:
     type: object
   models.SyncUpload:
     properties:
-      finance_entries:
-        items:
-          $ref: '#/definitions/models.SyncFinanceEntry'
-        type: array
       returns:
         items:
           $ref: '#/definitions/models.SyncReturn'
@@ -9884,7 +9936,8 @@ paths:
       - Reports
   /reports/shifts/{id}:
     get:
-      description: A shift with its cash movements and its sales per payment method.
+      description: A shift with its counted notes and coins, its expenses and its
+        sales per payment method.
       parameters:
       - description: shift id (UUID)
         in: path
@@ -11589,7 +11642,8 @@ paths:
       - Settings
   /shifts:
     post:
-      description: Used by cashier apps. A cash drawer has one open shift at a time.
+      description: Used by cashier apps. The notes and coins must add up to the opening
+        cash. A cash drawer has one open shift at a time.
       parameters:
       - description: cash drawer and opening cash
         in: body
@@ -11639,9 +11693,10 @@ paths:
       - Sales
   /shifts/{id}/close:
     post:
-      description: 'Used by cashier apps: records the counted cash and the cash put
-        in and taken out, and answers the shift with its expected cash and its sales
-        per payment method.'
+      description: 'Used by cashier apps: records the counted cash. The notes and
+        coins must add up to it, and when it is not the expected cash (opening cash
+        + cash sales - cash refunds - expenses) the reason is required. Answers the
+        shift with its totals and its sales per payment method.'
       parameters:
       - description: shift id (UUID)
         in: path
@@ -11673,6 +11728,15 @@ paths:
                 data:
                   $ref: '#/definitions/helper.ErrorData'
               type: object
+        "404":
+          description: Not Found
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
+              type: object
         "409":
           description: Conflict
           schema:
@@ -11682,7 +11746,137 @@ paths:
                 data:
                   $ref: '#/definitions/helper.ErrorData'
               type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
+              type: object
       summary: Close a cashier shift
+      tags:
+      - Sales
+  /shifts/{id}/expenses:
+    post:
+      description: 'Used by cashier apps: something paid with cash from the drawer.
+        It is taken from the expected cash, and also appears among the finance entries,
+        in the cash flow and in profit and loss. Answers the shift with its totals.'
+      parameters:
+      - description: shift id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: amount and description
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.ShiftExpenseRequest'
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.Shift'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
+              type: object
+        "409":
+          description: Conflict
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
+              type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
+              type: object
+      summary: Record a shift expense
+      tags:
+      - Sales
+  /shifts/{id}/expenses/{expense_id}:
+    delete:
+      description: Used by cashier apps. Only while the shift is open. Answers the
+        shift with its totals.
+      parameters:
+      - description: shift id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: expense id (UUID)
+        in: path
+        name: expense_id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/models.Shift'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
+              type: object
+        "409":
+          description: Conflict
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/helper.ErrorData'
+              type: object
+      summary: Delete a shift expense
       tags:
       - Sales
   /staff:
@@ -13098,13 +13292,13 @@ paths:
       tags:
       - Sync
     post:
-      description: 'Shifts, cash entries, sales and returns, at most 500 records at
-        a time. Every record carries an id made on the phone (UUID v7), so sending
-        it again answers "duplicate" and stores nothing. Each record is saved on its
-        own: a failed one says why and does not stop the others. A sale is stored
-        with the amounts of its receipt, which must add up, and is accepted even when
-        the stock does not cover it; the store is then notified. A shift is sent when
-        it opens and again when it closes.'
+      description: 'Shifts, sales and returns, at most 500 records at a time. Every
+        record carries an id made on the phone (UUID v7), so sending it again answers
+        "duplicate" and stores nothing. Each record is saved on its own: a failed
+        one says why and does not stop the others. A sale is stored with the amounts
+        of its receipt, which must add up, and is accepted even when the stock does
+        not cover it; the store is then notified. A shift is sent when it opens, and
+        again with all its expenses when they change and when it closes.'
       parameters:
       - description: records of the phone
         in: body

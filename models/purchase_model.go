@@ -149,9 +149,11 @@ type ReturnItemRequest struct {
 // ReturnRequest is the body of POST /sales/{id}/returns and POST /purchases/{id}/returns.
 type ReturnRequest struct {
 	// how the money went back, cash by default
-	RefundMethod string               `json:"refund_method" example:"cash"`
-	Reason       string               `json:"reason" example:"wrong size"`
-	Items        []*ReturnItemRequest `json:"items"`
+	RefundMethod string `json:"refund_method" example:"cash"`
+	Reason       string `json:"reason" example:"wrong size"`
+	// the open shift whose drawer paid the refund; only for a sale
+	ShiftID *uuid.UUID           `json:"shift_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"`
+	Items   []*ReturnItemRequest `json:"items"`
 }
 
 // ReturnCreate is a validated return with who records it and when.

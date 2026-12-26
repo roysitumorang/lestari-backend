@@ -22,10 +22,9 @@ import (
 type SyncService interface {
 	// Download gathers what a phone needs to sell offline; since is the time of its last download.
 	Download(ctx context.Context, storeID, branchID uuid.UUID, since, at time.Time) (*models.SyncDownload, error)
-	// SaveShift, SaveFinanceEntry, SaveSale and SaveReturn store one record of a phone and answer
+	// SaveShift, SaveSale and SaveReturn store one record of a phone and answer
 	// models.SyncStatusCreated, or models.SyncStatusDuplicate when an earlier request already stored it.
 	SaveShift(ctx context.Context, tx pgx.Tx, sender *models.SyncContext, request *models.SyncShift) (string, error)
-	SaveFinanceEntry(ctx context.Context, tx pgx.Tx, sender *models.SyncContext, request *models.SyncFinanceEntry) (string, error)
 	// SaveSale accepts a sale even when the stock does not cover it, because the goods have left the shop; the
 	// store then gets a notification.
 	SaveSale(ctx context.Context, tx pgx.Tx, sender *models.SyncContext, request *models.SyncSale) (string, error)
@@ -145,12 +144,20 @@ func (q *syncService) SaveShift(ctx context.Context, tx pgx.Tx, sender *models.S
 	if err != nil {
 		return "", err
 	}
-	if !exists {
-		v := &helper.Validation{}
-		checkTime(v, "opened_at", request.OpenedAt, sender.At)
-		if err = v.Err(); err != nil {
+	if exists {
+		open, err := q.syncRepository.LockOpenShift(ctx, tx, sender.BranchID, request.ID)
+		if err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockOpenShift")
 			return "", err
 		}
+		if !open {
+			return models.SyncStatusDuplicate, nil
+		}
+	}
+	if err = checkShift(request, sender.At); err != nil {
+		return "", err
+	}
+	if !exists {
 		if err = q.syncRepository.CreateShift(ctx, tx, sender.BranchID, sender.Actor.ID, request); err != nil {
 			if errors.Is(err, models.ErrReferenceNotFound) {
 				return "", helper.Invalid("cash_drawer_id", "Cash drawer not found.")
@@ -158,17 +165,49 @@ func (q *syncService) SaveShift(ctx context.Context, tx pgx.Tx, sender *models.S
 			return "", syncError(ctx, ctxt, "ErrCreateShift", err)
 		}
 	}
-	closed := false
+	changed, err := q.syncRepository.ReplaceExpenses(ctx, tx, sender.BranchID, request, sender.At)
+	if err != nil {
+		return "", syncError(ctx, ctxt, "ErrReplaceExpenses", err)
+	}
 	if request.ClosedAt != nil {
-		if closed, err = q.syncRepository.CloseShift(ctx, tx, sender.BranchID, request); err != nil {
+		if err = q.syncRepository.CloseShift(ctx, tx, request); err != nil {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCloseShift")
 			return "", err
 		}
 	}
-	if exists && !closed {
+	if exists && !changed && request.ClosedAt == nil {
 		return models.SyncStatusDuplicate, nil
 	}
 	return models.SyncStatusCreated, nil
+}
+
+// checkShift checks the cash of a shift made on a phone. The difference is judged by the expected cash the cashier
+// saw: the sales of the shift may still be on their way, so the server cannot work it out yet.
+func checkShift(request *models.SyncShift, now time.Time) error {
+	v := &helper.Validation{}
+	checkTime(v, "opened_at", request.OpenedAt, now)
+	request.OpeningDenominations = checkDenominations(v, "opening_denominations", request.OpeningDenominations, request.OpeningCash)
+	seen := map[uuid.UUID]bool{}
+	for i, item := range request.Expenses {
+		row := &helper.Validation{}
+		if item != nil {
+			checkExpense(row, item.Amount, item.Description)
+			checkTime(row, "created_at", item.CreatedAt, now)
+			item.Description = strings.TrimSpace(item.Description)
+		}
+		if item == nil || item.ID == uuid.Nil() || seen[item.ID] || len(row.Fields) > 0 {
+			v.Add("expenses", "Row {row}: an expense needs an id, a time, an amount above 0 and a description.", "row", i+1)
+			break
+		}
+		seen[item.ID] = true
+	}
+	if request.ClosedAt != nil {
+		checkTime(v, "closed_at", *request.ClosedAt, now)
+		request.ClosingDenominations = checkDenominations(v, "closing_denominations", request.ClosingDenominations, request.ActualCash)
+		needsReason(v, request.ActualCash, request.ExpectedCash, request.DifferenceReason)
+		request.DifferenceReason = strings.TrimSpace(request.DifferenceReason)
+	}
+	return v.Err()
 }
 
 // syncError names an id that already belongs to a record of another branch; other errors are logged.
@@ -180,36 +219,18 @@ func syncError(ctx context.Context, ctxt, scope string, err error) error {
 	return err
 }
 
-func (q *syncService) SaveFinanceEntry(ctx context.Context, tx pgx.Tx, sender *models.SyncContext, request *models.SyncFinanceEntry) (string, error) {
-	ctxt := "SyncService-SaveFinanceEntry"
-	exists, err := q.begin(ctx, tx, sender, models.SyncKindFinanceEntry, request.ID)
+// knowShift makes sure the shift of a sale or a refund has arrived.
+func (q *syncService) knowShift(ctx context.Context, tx pgx.Tx, sender *models.SyncContext, shiftID uuid.UUID) error {
+	ctxt := "SyncService-knowShift"
+	known, err := q.syncRepository.RecordExists(ctx, tx, models.SyncKindShift, sender.BranchID, shiftID)
 	if err != nil {
-		return "", err
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordExists")
+		return err
 	}
-	if exists {
-		return models.SyncStatusDuplicate, nil
+	if !known {
+		return helper.Invalid("shift_id", "Shift not found.")
 	}
-	v := &helper.Validation{}
-	checkTime(v, "created_at", request.CreatedAt, sender.At)
-	if request.Type != "income" && request.Type != "expense" {
-		v.Add("type", "Must be one of: {values}.", "values", "income, expense")
-	}
-	if strings.TrimSpace(request.Category) == "" {
-		v.Add("category", "Required")
-	}
-	if request.Amount <= 0 {
-		v.Add("amount", "Enter an amount above 0.")
-	}
-	if !slices.Contains(models.SalePaymentMethods, request.PaymentMethod) {
-		v.Add("payment_method", "Choose a payment method.")
-	}
-	if err = v.Err(); err != nil {
-		return "", err
-	}
-	if err = q.syncRepository.CreateFinanceEntry(ctx, tx, sender.BranchID, request.CreatedAt.In(helper.Location).Format(time.DateOnly), request, sender.At); err != nil {
-		return "", syncError(ctx, ctxt, "ErrCreateFinanceEntry", err)
-	}
-	return models.SyncStatusCreated, nil
+	return nil
 }
 
 // syncTolerance absorbs the rounding of amounts worked out on a phone.
@@ -285,13 +306,8 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 	}
 	record := &models.SaleRecord{BranchID: sender.BranchID, ShiftID: request.ShiftID, TaxID: request.TaxID, TaxRate: request.TaxRate}
 	if request.ShiftID != nil {
-		known, err := q.syncRepository.RecordExists(ctx, tx, models.SyncKindShift, sender.BranchID, *request.ShiftID)
-		if err != nil {
-			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrRecordExists")
+		if err = q.knowShift(ctx, tx, sender, *request.ShiftID); err != nil {
 			return "", err
-		}
-		if !known {
-			return "", helper.Invalid("shift_id", "Shift not found.")
 		}
 	}
 	if request.TaxID != nil {
@@ -423,12 +439,17 @@ func (q *syncService) SaveReturn(ctx context.Context, tx pgx.Tx, sender *models.
 	if err = v.Err(); err != nil {
 		return "", err
 	}
+	if request.ShiftID != nil {
+		if err = q.knowShift(ctx, tx, sender, *request.ShiftID); err != nil {
+			return "", err
+		}
+	}
 	method := request.RefundMethod
 	if method == "" {
 		method = models.RefundMethodCash
 	}
 	if _, err = q.returnService.CreateReturn(ctx, tx, &models.ReturnCreate{
-		ReturnRequest: &models.ReturnRequest{RefundMethod: method, Reason: request.Reason, Items: request.Items},
+		ReturnRequest: &models.ReturnRequest{RefundMethod: method, Reason: request.Reason, ShiftID: request.ShiftID, Items: request.Items},
 		ID:            &request.ID,
 		BranchID:      sender.BranchID,
 		DocumentID:    request.SaleID,

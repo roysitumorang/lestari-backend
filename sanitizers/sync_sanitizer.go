@@ -32,7 +32,7 @@ func ValidateSyncUpload(c fiber.Ctx) (*models.SyncUpload, error) {
 		helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrDecode")
 		return nil, err
 	}
-	if n := len(response.Shifts) + len(response.FinanceEntries) + len(response.Sales) + len(response.Returns); n > models.SyncPushLimit {
+	if n := len(response.Shifts) + len(response.Sales) + len(response.Returns); n > models.SyncPushLimit {
 		return nil, helper.Invalid("sales", "Send at most {n} records at a time.", "n", models.SyncPushLimit)
 	}
 	return response, nil

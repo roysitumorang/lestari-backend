@@ -16,8 +16,7 @@ const (
 var (
 	ErrSaleNotFound = errors.New("sale not found")
 	// ErrSaleConflict is returned when the receipt number is already used in the branch.
-	ErrSaleConflict  = errors.New("sale already exists")
-	ErrShiftNotFound = errors.New("shift not found")
+	ErrSaleConflict = errors.New("sale already exists")
 	// ErrSyncConflict is returned when the id of a record sent by a phone is used elsewhere.
 	ErrSyncConflict = errors.New("record id already in use")
 
@@ -213,55 +212,4 @@ type SoldQuantity struct {
 	ProductName string
 	Quantity    float64
 	UnitPrice   float64
-}
-
-// Shift is a cashier shift on a cash drawer; expected_cash is opening cash plus cash sales and cash in, minus
-// cash out.
-type Shift struct {
-	ID             uuid.UUID       `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"`
-	OpenedAt       time.Time       `json:"opened_at" example:"2026-11-08T08:00:00+07:00"`
-	ClosedAt       *time.Time      `json:"closed_at" example:"2026-11-08T16:00:00+07:00"`
-	CashDrawerID   *uuid.UUID      `json:"cash_drawer_id,omitempty" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d72"`
-	CashierID      *uuid.UUID      `json:"cashier_id,omitempty" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
-	CashDrawerName *string         `json:"cash_drawer_name" example:"Front counter"`
-	CashierName    *string         `json:"cashier_name" example:"Abigael Lestari"`
-	OpeningCash    float64         `json:"opening_cash" example:"200000"`
-	CashIn         float64         `json:"cash_in" example:"0"`
-	CashOut        float64         `json:"cash_out" example:"50000"`
-	CashSales      float64         `json:"cash_sales" example:"1250000"`
-	ExpectedCash   float64         `json:"expected_cash" example:"1400000"`
-	ActualCash     *float64        `json:"actual_cash" example:"1400000"`
-	Difference     *float64        `json:"difference" example:"0"`
-	Payments       []*ShiftPayment `json:"payments,omitempty"`
-}
-
-// ShiftPayment totals the sales of a shift per payment method.
-type ShiftPayment struct {
-	PaymentMethod    string  `json:"payment_method" example:"cash"`
-	TransactionCount int64   `json:"transaction_count" example:"42"`
-	Amount           float64 `json:"amount" example:"1250000"`
-}
-
-// ShiftOpenRequest is the body of POST /shifts.
-type ShiftOpenRequest struct {
-	CashDrawerID uuid.UUID `json:"cash_drawer_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d72"`
-	OpeningCash  float64   `json:"opening_cash" example:"200000"`
-}
-
-// ShiftCloseRequest is the body of POST /shifts/{id}/close.
-type ShiftCloseRequest struct {
-	ActualCash float64 `json:"actual_cash" example:"1400000"`
-	CashIn     float64 `json:"cash_in" example:"0"`
-	CashOut    float64 `json:"cash_out" example:"50000"`
-}
-
-// ShiftFilter selects shifts.
-type ShiftFilter struct {
-	BranchID     uuid.UUID
-	CashDrawerID *uuid.UUID
-	CashierID    *uuid.UUID
-	StartDate,
-	EndDate string
-	Limit,
-	Page int64
 }

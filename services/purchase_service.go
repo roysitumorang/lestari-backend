@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"math"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -235,81 +234,4 @@ func (q *purchaseService) recalculate(ctx context.Context, tx pgx.Tx, request *m
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrUpdatePurchaseTotals")
 	}
 	return err
-}
-
-// ShiftService opens and closes cashier shifts.
-type ShiftService interface {
-	FindShifts(ctx context.Context, request *models.ShiftFilter) ([]*models.Shift, int64, error)
-	FindShift(ctx context.Context, branchID, shiftID uuid.UUID) (*models.Shift, error)
-	OpenShift(ctx context.Context, branchID, cashierID uuid.UUID, request *models.ShiftOpenRequest, at time.Time) (*models.Shift, error)
-	// CloseShift closes an open shift and returns it with its totals.
-	CloseShift(ctx context.Context, branchID, shiftID uuid.UUID, request *models.ShiftCloseRequest, at time.Time) (*models.Shift, error)
-}
-
-type shiftService struct {
-	shiftRepository repositories.ShiftRepository
-}
-
-func NewShiftService(
-	shiftRepository repositories.ShiftRepository,
-) ShiftService {
-	return &shiftService{
-		shiftRepository: shiftRepository,
-	}
-}
-
-func (q *shiftService) FindShifts(ctx context.Context, request *models.ShiftFilter) ([]*models.Shift, int64, error) {
-	ctxt := "ShiftService-FindShifts"
-	response, total, err := q.shiftRepository.FindShifts(ctx, request)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindShifts")
-	}
-	return response, total, err
-}
-
-func (q *shiftService) FindShift(ctx context.Context, branchID, shiftID uuid.UUID) (*models.Shift, error) {
-	ctxt := "ShiftService-FindShift"
-	response, err := q.shiftRepository.FindShift(ctx, branchID, shiftID)
-	if err != nil && !errors.Is(err, models.ErrShiftNotFound) {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindShift")
-	}
-	return response, err
-}
-
-func (q *shiftService) OpenShift(ctx context.Context, branchID, cashierID uuid.UUID, request *models.ShiftOpenRequest, at time.Time) (*models.Shift, error) {
-	ctxt := "ShiftService-OpenShift"
-	exists, err := q.shiftRepository.CashDrawerExists(ctx, branchID, request.CashDrawerID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCashDrawerExists")
-		return nil, err
-	}
-	if !exists {
-		return nil, helper.Invalid("cash_drawer_id", "Cash drawer not found.")
-	}
-	open, err := q.shiftRepository.HasOpenShift(ctx, request.CashDrawerID)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrHasOpenShift")
-		return nil, err
-	}
-	if open {
-		return nil, helper.Conflict("This cash drawer already has an open shift.")
-	}
-	response, err := q.shiftRepository.CreateShift(ctx, branchID, cashierID, request, at)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCreateShift")
-	}
-	return response, err
-}
-
-func (q *shiftService) CloseShift(ctx context.Context, branchID, shiftID uuid.UUID, request *models.ShiftCloseRequest, at time.Time) (*models.Shift, error) {
-	ctxt := "ShiftService-CloseShift"
-	closed, err := q.shiftRepository.CloseShift(ctx, branchID, shiftID, request, at)
-	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCloseShift")
-		return nil, err
-	}
-	if !closed {
-		return nil, helper.Conflict("The shift is already closed or does not exist.")
-	}
-	return q.FindShift(ctx, branchID, shiftID)
 }

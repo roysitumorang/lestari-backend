@@ -60,6 +60,16 @@ func (q *returnService) FindReturn(ctx context.Context, tx pgx.Tx, branchID, ret
 func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *models.ReturnCreate) (*models.Return, error) {
 	ctxt := "ReturnService-CreateReturn"
 	purchase := request.Kind == models.ReturnKindPurchase
+	if purchase {
+		request.ShiftID = nil
+	}
+	// a phone sends its refunds after the shift, which may be closed by then
+	if request.ShiftID != nil && request.ReceivedAt.IsZero() {
+		if err := repositories.LockShiftForRecord(ctx, tx, request.BranchID, *request.ShiftID); err != nil {
+			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrLockShiftForRecord")
+			return nil, shiftOfRecord(err)
+		}
+	}
 	if _, err := q.returnRepository.FindDocumentNumber(ctx, tx, request.BranchID, request.DocumentID, request.Kind); err != nil {
 		if !errors.Is(err, models.ErrSaleNotFound) && !errors.Is(err, models.ErrPurchaseNotFound) {
 			helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrFindDocumentNumber")

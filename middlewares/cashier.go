@@ -29,6 +29,8 @@ var cashierRoutes = []string{
 	"GET /sales/*/receipt",
 	"POST /sales/*/returns",
 	"POST /shifts",
+	"POST /shifts/*/expenses",
+	"DELETE /shifts/*/expenses/*",
 	"POST /shifts/*/close",
 }
 

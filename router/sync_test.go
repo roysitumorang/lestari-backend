@@ -85,17 +85,21 @@ func TestIntegrationSync(t *testing.T) {
 
 	// a whole shift recorded offline
 	drawer := full["cash_drawers"].([]any)[0].(map[string]any)["id"]
-	shift, entry, sale, ret := newID(), newID(), newID(), newID()
+	shift, entry, second, sale, ret := newID(), newID(), newID(), newID(), newID()
+	opening := []any{map[string]any{"value": 50000, "quantity": 2}}
+	ice := map[string]any{"id": entry, "created_at": stamp(-200), "amount": 15000, "description": "Ice"}
+	phoneShift := func(expenses ...any) map[string]any {
+		return map[string]any{"id": shift, "cash_drawer_id": drawer, "opened_at": stamp(-300), "opening_cash": 100000, "opening_denominations": opening, "expenses": expenses}
+	}
 	body := map[string]any{
-		"shifts":          []any{map[string]any{"id": shift, "cash_drawer_id": drawer, "opened_at": stamp(-300), "opening_cash": 100000}},
-		"finance_entries": []any{map[string]any{"id": entry, "created_at": stamp(-200), "type": "expense", "category": "Ice", "amount": 15000, "payment_method": "cash", "cash_drawer_id": drawer}},
+		"shifts": []any{phoneShift(ice)},
 		"sales": []any{map[string]any{"id": sale, "receipt_number": "S/OFF/A1-0001", "created_at": stamp(-250), "shift_id": shift, "payment_method": "cash",
 			"items":          []any{map[string]any{"product_id": pid, "product_name": "Sync probe", "quantity": 3, "unit_price": 9500, "discount_amount": 500}},
 			"discount_total": 1000, "fees": []any{map[string]any{"fee_name": "Bag", "amount": 500}}, "grand_total": 27500, "paid_amount": 30000}},
-		"returns": []any{map[string]any{"id": ret, "sale_id": sale, "created_at": stamp(-240), "reason": "damaged", "items": []any{map[string]any{"product_id": pid, "quantity": 1}}}},
+		"returns": []any{map[string]any{"id": ret, "sale_id": sale, "shift_id": shift, "created_at": stamp(-240), "reason": "damaged", "items": []any{map[string]any{"product_id": pid, "quantity": 1}}}},
 	}
 	status, message := h.upload(body)
-	for _, id := range []string{shift, entry, sale, ret} {
+	for _, id := range []string{shift, sale, ret} {
 		if status[id] != "created" {
 			t.Fatalf("first upload: %v %v", status, message)
 		}
@@ -105,7 +109,7 @@ func TestIntegrationSync(t *testing.T) {
 	}
 	// the connection dropped before the answer: sending the same records again changes nothing
 	status, _ = h.upload(body)
-	for _, id := range []string{shift, entry, sale, ret} {
+	for _, id := range []string{shift, sale, ret} {
 		if status[id] != "duplicate" {
 			t.Errorf("second upload of %s: %s", id, status[id])
 		}
@@ -125,15 +129,42 @@ func TestIntegrationSync(t *testing.T) {
 	}
 	h.signIn("kasir@lestari.id")
 
-	// closing the shift later, twice
-	closing := map[string]any{"shifts": []any{map[string]any{"id": shift, "cash_drawer_id": drawer, "opened_at": stamp(-300), "opening_cash": 100000,
-		"closed_at": stamp(-10), "actual_cash": 112000, "cash_out": 15000}}}
-	if status, message = h.upload(closing); status[shift] != "created" {
+	// before closing, the phone corrects an expense and adds one
+	water := map[string]any{"id": second, "created_at": stamp(-100), "amount": 5000, "description": "Water"}
+	ice["amount"] = 12000
+	if status, message = h.upload(map[string]any{"shifts": []any{phoneShift(ice, water)}}); status[shift] != "created" {
+		t.Errorf("changed expenses: %v %v", status, message)
+	}
+	if status, _ = h.upload(map[string]any{"shifts": []any{phoneShift(ice, water)}}); status[shift] != "duplicate" {
+		t.Errorf("same expenses: %v", status)
+	}
+	closing := func(expected, actual float64, reason string, denominations ...any) map[string]any {
+		s := phoneShift(ice, water)
+		s["closed_at"], s["expected_cash"], s["actual_cash"], s["difference_reason"], s["closing_denominations"] = stamp(-10), expected, actual, reason, denominations
+		return map[string]any{"shifts": []any{s}}
+	}
+	hundred, coin := map[string]any{"value": 100000, "quantity": 1}, map[string]any{"value": 500, "quantity": 2}
+	if status, message = h.upload(closing(101000, 101000, "", hundred)); status[shift] != "failed" || !strings.Contains(message[shift], "100.000") {
+		t.Errorf("notes that do not add up: %v %v", status, message)
+	}
+	if status, _ = h.upload(closing(101100, 101000, " ", hundred, coin)); status[shift] != "failed" {
+		t.Errorf("a difference without a reason: %v", status)
+	}
+	if status, message = h.upload(closing(101100, 101000, "Wrong change", hundred, coin)); status[shift] != "created" {
 		t.Errorf("closing: %v %v", status, message)
 	}
-	if status, _ = h.upload(closing); status[shift] != "duplicate" {
-		t.Errorf("closing twice: %v", status)
+	// closed: sending it again, even with other expenses, changes nothing
+	if status, _ = h.upload(map[string]any{"shifts": []any{phoneShift()}}); status[shift] != "duplicate" {
+		t.Errorf("after closing: %v", status)
 	}
+	h.token = owner
+	report := dataOf(h.json("GET", "/reports/shifts/"+shift, nil, 200))
+	refund := number(report, "cash_refunds")
+	if number(report, "expense_total") != 17000 || refund <= 0 || number(report, "expected_cash") != 100000+27500-refund-17000 || number(report, "actual_cash") != 101000 ||
+		report["difference_reason"] != "Wrong change" || len(report["expenses"].([]any)) != 2 || report["cashier_name"] == nil {
+		t.Errorf("shift report: %v", report)
+	}
+	h.signIn("kasir@lestari.id")
 
 	// a bad record says why and does not hold the good one back; an oversold sale is accepted
 	oversold, wrong, unknown, future := newID(), newID(), newID(), newID()

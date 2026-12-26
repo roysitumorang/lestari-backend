@@ -163,9 +163,10 @@ func (q *returnRepository) CreateReturn(ctx context.Context, tx pgx.Tx, request 
 		, reason
 		, cashier_name
 		, created_at
-	) VALUES (COALESCE($10, uuidv7()), $1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8, $9)
+		, shift_id
+	) VALUES (COALESCE($10, uuidv7()), $1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8, $9, $11)
 	RETURNING id`,
-		request.BranchID, request.Kind, returnNumber, saleID, purchaseID, request.RefundMethod, request.Reason, request.Actor.Name, request.At, request.ID)
+		request.BranchID, request.Kind, returnNumber, saleID, purchaseID, request.RefundMethod, request.Reason, request.Actor.Name, request.At, request.ID, request.ShiftID)
 }
 
 func (q *returnRepository) CreateReturnItem(ctx context.Context, tx pgx.Tx, returnID uuid.UUID, request *models.ReturnItem) error {

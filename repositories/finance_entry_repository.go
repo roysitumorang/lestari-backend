@@ -70,6 +70,7 @@ const financeEntryColumns = `t.id
 	, (SELECT r.name FROM cash_drawers r WHERE r.id = t.cash_drawer_id)
 	, t.description
 	, t.attachment_url
+	, t.shift_id
 	, t.created_at
 	, t.updated_at`
 
@@ -104,6 +105,7 @@ func scanFinanceEntry(row pgx.Row) (*models.FinanceEntry, error) {
 		&cashDrawerName,
 		&response.Description,
 		&response.AttachmentURL,
+		&response.ShiftID,
 		&response.CreatedAt,
 		&response.UpdatedAt,
 	)

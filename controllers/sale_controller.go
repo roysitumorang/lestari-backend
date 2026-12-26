@@ -54,6 +54,8 @@ func (q *saleController) Mount(r fiber.Router) {
 	private.Get("/sales/:id<guid>/receipt", q.V1Receipt)
 	private.Get("/sales/:id<guid>/delivery-note", q.V1DeliveryNote)
 	private.Post("/shifts", q.V1OpenShift)
+	private.Post("/shifts/:id<guid>/expenses", q.V1CreateShiftExpense)
+	private.Delete("/shifts/:id<guid>/expenses/:expense_id<guid>", q.V1DeleteShiftExpense)
 	private.Post("/shifts/:id<guid>/close", q.V1CloseShift)
 }
 
@@ -457,7 +459,7 @@ func (q *saleController) V1DeliveryNote(c fiber.Ctx) error {
 // V1OpenShift godoc
 //
 //	@Summary		Open a cashier shift
-//	@Description	Used by cashier apps. A cash drawer has one open shift at a time.
+//	@Description	Used by cashier apps. The notes and coins must add up to the opening cash. A cash drawer has one open shift at a time.
 //	@Tags			Sales
 //	@Param			request	body		models.ShiftOpenRequest	true	"cash drawer and opening cash"
 //	@Success		201		{object}	helper.Response{data=models.Shift}
@@ -473,24 +475,107 @@ func (q *saleController) V1OpenShift(c fiber.Ctx) error {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
 		return err
 	}
-	response, err := q.shiftService.OpenShift(ctx, currentBranchID(c), currentUserID(c), request, time.Now())
+	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
+		return q.shiftService.OpenShift(ctx, tx, currentBranchID(c), currentUserID(c), request, time.Now())
+	})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrOpenShift")
 		return err
 	}
 	return helper.Created(c, response)
 }
 
+// changeShift runs a change of a shift in a transaction.
+func (q *saleController) changeShift(c fiber.Ctx, ctxt string, fn func(tx pgx.Tx) (*models.Shift, error)) (response *models.Shift, err error) {
+	err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
+		if response, err = fn(tx); err != nil {
+			helper.Log(c.Context(), slog.LevelError, err.Error(), ctxt, "ErrChangeShift")
+		}
+		return shiftError(err)
+	})
+	return response, err
+}
+
+// V1CreateShiftExpense godoc
+//
+//	@Summary		Record a shift expense
+//	@Description	Used by cashier apps: something paid with cash from the drawer. It is taken from the expected cash, and also appears among the finance entries, in the cash flow and in profit and loss. Answers the shift with its totals.
+//	@Tags			Sales
+//	@Param			id		path		string						true	"shift id (UUID)"
+//	@Param			request	body		models.ShiftExpenseRequest	true	"amount and description"
+//	@Success		201		{object}	helper.Response{data=models.Shift}
+//	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		404		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		409		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
+//	@Router			/shifts/{id}/expenses [post]
+func (q *saleController) V1CreateShiftExpense(c fiber.Ctx) error {
+	ctx := c.Context()
+	ctxt := "SaleController-V1CreateShiftExpense"
+	shiftID, err := sanitizers.ParamID(c, "id", "Shift")
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		return err
+	}
+	request, err := sanitizers.Decode[models.ShiftExpenseRequest](c)
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
+		return err
+	}
+	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
+		return q.shiftService.AddExpense(ctx, tx, currentBranchID(c), shiftID, request, time.Now())
+	})
+	if err != nil {
+		return err
+	}
+	return helper.Created(c, response)
+}
+
+// V1DeleteShiftExpense godoc
+//
+//	@Summary		Delete a shift expense
+//	@Description	Used by cashier apps. Only while the shift is open. Answers the shift with its totals.
+//	@Tags			Sales
+//	@Param			id			path		string	true	"shift id (UUID)"
+//	@Param			expense_id	path		string	true	"expense id (UUID)"
+//	@Success		200			{object}	helper.Response{data=models.Shift}
+//	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		404			{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		409			{object}	helper.Response{data=helper.ErrorData}
+//	@Router			/shifts/{id}/expenses/{expense_id} [delete]
+func (q *saleController) V1DeleteShiftExpense(c fiber.Ctx) error {
+	ctx := c.Context()
+	ctxt := "SaleController-V1DeleteShiftExpense"
+	shiftID, err := sanitizers.ParamID(c, "id", "Shift")
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		return err
+	}
+	expenseID, err := sanitizers.ParamID(c, "expense_id", "Expense")
+	if err != nil {
+		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrParamID")
+		return err
+	}
+	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
+		return q.shiftService.DeleteExpense(ctx, tx, currentBranchID(c), shiftID, expenseID)
+	})
+	if err != nil {
+		return err
+	}
+	return helper.OK(c, response)
+}
+
 // V1CloseShift godoc
 //
 //	@Summary		Close a cashier shift
-//	@Description	Used by cashier apps: records the counted cash and the cash put in and taken out, and answers the shift with its expected cash and its sales per payment method.
+//	@Description	Used by cashier apps: records the counted cash. The notes and coins must add up to it, and when it is not the expected cash (opening cash + cash sales - cash refunds - expenses) the reason is required. Answers the shift with its totals and its sales per payment method.
 //	@Tags			Sales
 //	@Param			id		path		string						true	"shift id (UUID)"
 //	@Param			request	body		models.ShiftCloseRequest	true	"counted cash"
 //	@Success		200		{object}	helper.Response{data=models.Shift}
 //	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		404		{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		409		{object}	helper.Response{data=helper.ErrorData}
+//	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/shifts/{id}/close [post]
 func (q *saleController) V1CloseShift(c fiber.Ctx) error {
 	ctx := c.Context()
@@ -505,10 +590,11 @@ func (q *saleController) V1CloseShift(c fiber.Ctx) error {
 		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrDecode")
 		return err
 	}
-	response, err := q.shiftService.CloseShift(ctx, currentBranchID(c), shiftID, request, time.Now())
+	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
+		return q.shiftService.CloseShift(ctx, tx, currentBranchID(c), shiftID, request, time.Now())
+	})
 	if err != nil {
-		helper.Log(ctx, slog.LevelError, err.Error(), ctxt, "ErrCloseShift")
-		return shiftError(err)
+		return err
 	}
 	return helper.OK(c, response)
 }
