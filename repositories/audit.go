@@ -42,7 +42,12 @@ var auditSources = map[string]auditSource{
 	"discounts":       {item: "Discount"},
 	"fees":            {item: "Fee"},
 	"payment_methods": {item: "Payment method"},
-	"products":        {item: "Product"},
+	"products": {item: "Product", document: `SELECT t.id AS key
+		, t.id
+		, TO_JSONB(t) || JSONB_BUILD_OBJECT('name', CONCAT_WS(' / ', t.name, t.variant_name)) AS document
+	FROM products t
+	WHERE t.id = ANY($1)
+	ORDER BY t.id`},
 	"returns":         {item: "Sales return", label: "return_number"},
 	"sales":           {item: "Sale", label: "receipt_number"},
 	"settings":        {item: "Settings"},
