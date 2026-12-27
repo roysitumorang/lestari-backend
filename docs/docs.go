@@ -1698,6 +1698,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -2181,6 +2190,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -2760,6 +2778,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -3417,6 +3444,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -3882,6 +3918,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -4487,6 +4532,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -5928,6 +5982,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -7093,6 +7156,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -10565,6 +10637,7 @@ const docTemplate = `{
                     },
                     {
                         "enum": [
+                            "sold_at",
                             "created_at",
                             "receipt_number",
                             "cashier_name",
@@ -10783,6 +10856,7 @@ const docTemplate = `{
                     },
                     {
                         "enum": [
+                            "returned_at",
                             "created_at",
                             "return_number",
                             "refund_method",
@@ -11191,6 +11265,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -11880,201 +11963,6 @@ const docTemplate = `{
                     },
                     "422": {
                         "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/reset-data": {
-            "post": {
-                "description": "Deletes the chosen kinds of data of the active branch in a background job, after the owner confirms with the code of POST /settings/reset-data/otp. Dated data (sales, shifts) can be limited to a year or a month. This cannot be undone.",
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Reset data",
-                "parameters": [
-                    {
-                        "description": "what to delete",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/models.ResetDataRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.JobResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "422": {
-                        "description": "Unprocessable Entity",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/settings/reset-data/otp": {
-            "post": {
-                "description": "Only the owner can reset data. The code goes to the owner's email.",
-                "tags": [
-                    "Settings"
-                ],
-                "summary": "Send the data-reset code",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/models.OTPSentResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "429": {
-                        "description": "Too Many Requests",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/helper.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/helper.ErrorData"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "502": {
-                        "description": "Bad Gateway",
                         "schema": {
                             "allOf": [
                                 {
@@ -12861,6 +12749,15 @@ const docTemplate = `{
                         "name": "expense_id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -13504,6 +13401,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -14299,6 +14205,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -14948,6 +14863,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -16052,6 +15976,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "why",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.DeleteRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -16320,6 +16253,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "settings_updated"
                 },
+                "changes": {
+                    "description": "Changes holds the old and the new value of every attribute that changed",
+                    "type": "object"
+                },
                 "created_at": {
                     "type": "string",
                     "example": "2026-11-08T10:32:00+07:00"
@@ -16328,6 +16265,15 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Updated store settings"
                 },
+                "entity": {
+                    "description": "Entity and EntityID name the record that was changed; empty for a sign-in",
+                    "type": "string",
+                    "example": "products"
+                },
+                "entity_id": {
+                    "type": "string",
+                    "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"
+                },
                 "id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"
@@ -16335,6 +16281,11 @@ const docTemplate = `{
                 "ip_address": {
                     "type": "string",
                     "example": "203.0.113.7"
+                },
+                "reason": {
+                    "description": "Reason is why something was deleted",
+                    "type": "string",
+                    "example": "Entered twice"
                 },
                 "user_agent": {
                     "type": "string",
@@ -16575,6 +16526,10 @@ const docTemplate = `{
         "models.BulkDeleteRequest": {
             "type": "object",
             "properties": {
+                "deletion_reason": {
+                    "type": "string",
+                    "example": "Entered twice"
+                },
                 "ids": {
                     "type": "array",
                     "items": {
@@ -17047,6 +17002,15 @@ const docTemplate = `{
                 }
             }
         },
+        "models.DeleteRequest": {
+            "type": "object",
+            "properties": {
+                "deletion_reason": {
+                    "type": "string",
+                    "example": "Entered twice"
+                }
+            }
+        },
         "models.DeletedResponse": {
             "type": "object",
             "properties": {
@@ -17246,10 +17210,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Abigael Lestari"
                 },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
                 "fee_name": {
                     "type": "string",
                     "example": "Packaging"
@@ -17257,6 +17217,10 @@ const docTemplate = `{
                 "receipt_number": {
                     "type": "string",
                     "example": "S/20261108/0007"
+                },
+                "sold_at": {
+                    "type": "string",
+                    "example": "2026-11-08T10:32:00+07:00"
                 }
             }
         },
@@ -17521,20 +17485,6 @@ const docTemplate = `{
                 "title": {
                     "type": "string",
                     "example": "Transfer accepted"
-                }
-            }
-        },
-        "models.OTPSentResponse": {
-            "type": "object",
-            "properties": {
-                "expires_in": {
-                    "type": "integer",
-                    "example": 300
-                },
-                "sent_to": {
-                    "description": "where the code went, masked; only for the data-reset code",
-                    "type": "string",
-                    "example": "d***@lestari.id"
                 }
             }
         },
@@ -18399,10 +18349,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Abigael Lestari"
                 },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
                 "grand_total": {
                     "type": "number",
                     "example": 163000
@@ -18439,6 +18385,10 @@ const docTemplate = `{
                     "type": "number",
                     "example": 0
                 },
+                "sold_at": {
+                    "type": "string",
+                    "example": "2026-11-08T10:32:00+07:00"
+                },
                 "staff_email": {
                     "type": "string",
                     "example": "abigael@lestari.id"
@@ -18457,43 +18407,6 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/models.ReportSale"
                     }
-                }
-            }
-        },
-        "models.ResetDataRequest": {
-            "type": "object",
-            "properties": {
-                "data_types": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "sales",
-                        "shifts"
-                    ]
-                },
-                "month": {
-                    "type": "integer",
-                    "example": 10
-                },
-                "otp": {
-                    "type": "string",
-                    "example": "123456"
-                },
-                "scope": {
-                    "description": "all, or only one year or month of the dated data",
-                    "type": "string",
-                    "enum": [
-                        "all",
-                        "year",
-                        "month"
-                    ],
-                    "example": "month"
-                },
-                "year": {
-                    "type": "integer",
-                    "example": 2026
                 }
             }
         },
@@ -18541,6 +18454,11 @@ const docTemplate = `{
                 "return_number": {
                     "type": "string",
                     "example": "RJ/20261108/0001"
+                },
+                "returned_at": {
+                    "description": "when the goods came back; created_at is later for a return made offline",
+                    "type": "string",
+                    "example": "2026-11-08T10:32:00+07:00"
                 },
                 "sale_id": {
                     "type": "string",
@@ -18741,6 +18659,11 @@ const docTemplate = `{
                     "type": "number",
                     "example": 0
                 },
+                "sold_at": {
+                    "description": "when the customer paid; created_at is later for a sale made offline",
+                    "type": "string",
+                    "example": "2026-11-08T10:32:00+07:00"
+                },
                 "subtotal": {
                     "type": "number",
                     "example": 150000
@@ -18835,11 +18758,6 @@ const docTemplate = `{
         "models.SaleRequest": {
             "type": "object",
             "properties": {
-                "created_at": {
-                    "description": "when the sale happened (ISO 8601); now when empty, for sales made offline",
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
                 "discount_total": {
                     "description": "manual discount on the whole sale",
                     "type": "number",
@@ -18894,6 +18812,11 @@ const docTemplate = `{
                 "shift_id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"
+                },
+                "sold_at": {
+                    "description": "when the sale happened (ISO 8601); now when empty, for sales made offline",
+                    "type": "string",
+                    "example": "2026-11-08T10:32:00+07:00"
                 },
                 "tax_id": {
                     "description": "the default tax of the branch applies when empty",
@@ -19202,10 +19125,6 @@ const docTemplate = `{
                     "type": "number",
                     "example": 15000
                 },
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T12:10:00+07:00"
-                },
                 "description": {
                     "type": "string",
                     "example": "Ice"
@@ -19213,6 +19132,10 @@ const docTemplate = `{
                 "id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d73"
+                },
+                "spent_at": {
+                    "type": "string",
+                    "example": "2026-11-08T12:10:00+07:00"
                 }
             }
         },
@@ -20346,10 +20269,6 @@ const docTemplate = `{
         "models.SyncReturn": {
             "type": "object",
             "properties": {
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T11:05:00+07:00"
-                },
                 "id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d75"
@@ -20368,6 +20287,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "cash"
                 },
+                "returned_at": {
+                    "type": "string",
+                    "example": "2026-11-08T11:05:00+07:00"
+                },
                 "sale_id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74"
@@ -20382,10 +20305,6 @@ const docTemplate = `{
         "models.SyncSale": {
             "type": "object",
             "properties": {
-                "created_at": {
-                    "type": "string",
-                    "example": "2026-11-08T10:32:00+07:00"
-                },
                 "discount_total": {
                     "description": "discount on the whole sale",
                     "type": "number",
@@ -20453,6 +20372,10 @@ const docTemplate = `{
                 "shift_id": {
                     "type": "string",
                     "example": "019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"
+                },
+                "sold_at": {
+                    "type": "string",
+                    "example": "2026-11-08T10:32:00+07:00"
                 },
                 "tax_id": {
                     "type": "string",

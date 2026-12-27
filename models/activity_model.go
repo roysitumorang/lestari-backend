@@ -22,7 +22,7 @@ type Activity struct {
 	Entity   *string    `json:"entity" example:"products"`
 	EntityID *uuid.UUID `json:"entity_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`
 	// Changes holds the old and the new value of every attribute that changed
-	Changes json.RawMessage `json:"changes" swaggertype:"object,array"`
+	Changes json.RawMessage `json:"changes" swaggertype:"object"`
 	// Reason is why something was deleted
 	Reason *string `json:"reason" example:"Entered twice"`
 	// Text is the description to store (new entries).
