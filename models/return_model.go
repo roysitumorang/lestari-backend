@@ -14,13 +14,15 @@ var (
 
 	// MapReturnSortings lists the fields a client may sort returns by (?sort=).
 	MapReturnSortings = map[string]struct{}{
-		"created_at": {}, "return_number": {}, "refund_method": {}, "refund_amount": {}, "cashier_name": {}, "item_count": {},
+		"returned_at": {}, "created_at": {}, "return_number": {}, "refund_method": {}, "refund_amount": {}, "cashier_name": {}, "item_count": {},
 	}
 )
 
 // Return is goods returned by a customer; items are filled when a single return is read.
 type Return struct {
-	ID            uuid.UUID     `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4da0"`
+	ID uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4da0"`
+	// when the goods came back; created_at is later for a return made offline
+	ReturnedAt    time.Time     `json:"returned_at" example:"2026-11-08T10:32:00+07:00"`
 	CreatedAt     time.Time     `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
 	ReturnNumber  string        `json:"return_number" example:"RJ/20261108/0001"`
 	RefundMethod  *string       `json:"refund_method" example:"cash"`
@@ -66,10 +68,17 @@ type ReturnCreate struct {
 	ID       *uuid.UUID
 	BranchID uuid.UUID
 	SaleID   uuid.UUID
-	Actor    Actor
 	At       time.Time
 	// ReceivedAt is when the server learned of it (At when empty).
 	ReceivedAt time.Time
+}
+
+// SavedAt is when the server stores the return.
+func (q *ReturnCreate) SavedAt() time.Time {
+	if q.ReceivedAt.IsZero() {
+		return q.At
+	}
+	return q.ReceivedAt
 }
 
 // ReturnFilter selects returns.

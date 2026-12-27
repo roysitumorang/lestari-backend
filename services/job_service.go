@@ -137,6 +137,7 @@ func (q *jobService) run(ctx context.Context, job *models.Job) error {
 
 // do runs the handler of a job and completes the job in the same transaction. A panic counts as a failure.
 func (q *jobService) do(parent context.Context, job *models.Job) (err error) {
+	parent = models.WithAuditor(parent, &models.Auditor{UserID: job.CreatedBy, StoreID: job.StoreID})
 	ctx, cancel := context.WithTimeout(parent, models.JobTimeout)
 	defer cancel()
 	defer func() {

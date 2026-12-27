@@ -40,6 +40,7 @@ type JobRepository interface {
 
 const jobColumns = `t.id
 	, t.store_id
+	, t.created_by
 	, t.kind
 	, t.payload
 	, t.attempts
@@ -65,8 +66,9 @@ func (q *jobRepository) CreateJob(ctx context.Context, request *models.Job) (uui
 		, payload
 		, run_at
 		, created_at
-	) VALUES ($1, $2, $3, $4::jsonb, $5, $5)
-	RETURNING id`, request.StoreID, request.Kind, models.JobStatusQueued, request.Payload, request.CreatedAt)
+		, created_by
+	) VALUES ($1, $2, $3, $4::jsonb, $5, $5, $6)
+	RETURNING id`, request.StoreID, request.Kind, models.JobStatusQueued, request.Payload, request.CreatedAt, by(ctx))
 }
 
 func (q *jobRepository) ClaimJobs(ctx context.Context, limit int, now time.Time) ([]*models.Job, error) {

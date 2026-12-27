@@ -87,12 +87,13 @@ func (q *Uploader) Save(c fiber.Ctx, field, purpose string) (*models.Upload, err
 		return nil, err
 	}
 	response, err := q.uploadService.CreateUpload(ctx, &models.Upload{
-		StoreID:  storeID,
-		Path:     path,
-		URL:      q.config.PublicURL + "/uploads/" + filepath.ToSlash(path),
-		MimeType: mimeType,
-		Size:     header.Size,
-		Purpose:  purpose,
+		StoreID:   storeID,
+		Path:      path,
+		URL:       q.config.PublicURL + "/uploads/" + filepath.ToSlash(path),
+		MimeType:  mimeType,
+		Size:      header.Size,
+		Purpose:   purpose,
+		CreatedAt: time.Now(),
 	})
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrCreateUpload")

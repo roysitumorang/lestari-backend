@@ -26,7 +26,7 @@ func (brokenQueue) Publish(context.Context, ...models.TopicPayload) error {
 	return errors.New("no brokers")
 }
 
-func jobPool(t *testing.T) (*pgxpool.Pool, uuid.UUID) {
+func jobPool(t *testing.T) (context.Context, *pgxpool.Pool, uuid.UUID) {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("set TEST_DATABASE_URL to run integration tests")
@@ -41,11 +41,15 @@ func jobPool(t *testing.T) (*pgxpool.Pool, uuid.UUID) {
 		t.Fatal(err)
 	}
 	repositories.SetDbWrite(pool)
-	var storeID uuid.UUID
-	if err = pool.QueryRow(ctx, "INSERT INTO stores (name) VALUES ('Jobs') RETURNING id").Scan(&storeID); err != nil {
+	storeID, userID := uuid.NewV7(), uuid.NewV7()
+	if _, err = pool.Exec(ctx, `WITH store AS (
+		INSERT INTO stores (id, name, created_by, created_at, updated_by, updated_at) VALUES ($1, 'Jobs', $2, now(), $2, now())
+	)
+	INSERT INTO users (id, store_id, name, email, password_hash, role, created_by, created_at, updated_by, updated_at)
+	VALUES ($2, $1, 'Jobs', $2::text || '@example.com', '-', 'owner', $2, now(), $2, now())`, storeID, userID); err != nil {
 		t.Fatal(err)
 	}
-	return pool, storeID
+	return models.WithAuditor(ctx, &models.Auditor{UserID: userID, StoreID: storeID}), pool, storeID
 }
 
 type jobRow struct {
@@ -68,8 +72,7 @@ func readJob(t *testing.T, pool *pgxpool.Pool, id uuid.UUID) (row jobRow) {
 
 // TestIntegrationJobs covers one run, the retries, a stopped server and a queue that is away.
 func TestIntegrationJobs(t *testing.T) {
-	pool, storeID := jobPool(t)
-	ctx := context.Background()
+	ctx, pool, storeID := jobPool(t)
 	repository := repositories.NewJobRepository(pool, pool)
 	q := services.NewJobService(repository, nil)
 	var runs atomic.Int32

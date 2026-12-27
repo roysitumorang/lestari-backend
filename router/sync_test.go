@@ -86,16 +86,16 @@ func TestIntegrationSync(t *testing.T) {
 	drawer := full["cash_drawers"].([]any)[0].(map[string]any)["id"]
 	shift, entry, second, sale, ret := newID(), newID(), newID(), newID(), newID()
 	opening := []any{map[string]any{"value": 50000, "quantity": 2}}
-	ice := map[string]any{"id": entry, "created_at": stamp(-200), "amount": 15000, "description": "Ice"}
+	ice := map[string]any{"id": entry, "spent_at": stamp(-200), "amount": 15000, "description": "Ice"}
 	phoneShift := func(expenses ...any) map[string]any {
 		return map[string]any{"id": shift, "cash_drawer_id": drawer, "opened_at": stamp(-300), "opening_cash": 100000, "opening_denominations": opening, "expenses": expenses}
 	}
 	body := map[string]any{
 		"shifts": []any{phoneShift(ice)},
-		"sales": []any{map[string]any{"id": sale, "receipt_number": "S/OFF/A1-0001", "created_at": stamp(-250), "shift_id": shift, "payment_method": "cash",
+		"sales": []any{map[string]any{"id": sale, "receipt_number": "S/OFF/A1-0001", "sold_at": stamp(-250), "shift_id": shift, "payment_method": "cash",
 			"items":          []any{map[string]any{"product_id": pid, "product_name": "Sync probe", "quantity": 3, "unit_price": 9500, "discount_amount": 500}},
 			"discount_total": 1000, "fees": []any{map[string]any{"fee_name": "Bag", "amount": 500}}, "grand_total": 27500, "paid_amount": 30000}},
-		"returns": []any{map[string]any{"id": ret, "sale_id": sale, "shift_id": shift, "created_at": stamp(-240), "reason": "damaged", "items": []any{map[string]any{"product_id": pid, "quantity": 1}}}},
+		"returns": []any{map[string]any{"id": ret, "sale_id": sale, "shift_id": shift, "returned_at": stamp(-240), "reason": "damaged", "items": []any{map[string]any{"product_id": pid, "quantity": 1}}}},
 	}
 	status, message := h.upload(body)
 	for _, id := range []string{shift, sale, ret} {
@@ -129,7 +129,7 @@ func TestIntegrationSync(t *testing.T) {
 	h.signIn("kasir@lestari.id")
 
 	// before closing, the phone corrects an expense and adds one
-	water := map[string]any{"id": second, "created_at": stamp(-100), "amount": 5000, "description": "Water"}
+	water := map[string]any{"id": second, "spent_at": stamp(-100), "amount": 5000, "description": "Water"}
 	ice["amount"] = 12000
 	if status, message = h.upload(map[string]any{"shifts": []any{phoneShift(ice, water)}}); status[shift] != "created" {
 		t.Errorf("changed expenses: %v %v", status, message)
@@ -171,10 +171,10 @@ func TestIntegrationSync(t *testing.T) {
 		return []any{map[string]any{"product_id": id, "quantity": q, "unit_price": 10000}}
 	}
 	status, message = h.upload(map[string]any{"sales": []any{
-		map[string]any{"id": wrong, "receipt_number": "S/OFF/A1-0002", "created_at": stamp(-5), "payment_method": "cash", "items": line(pid, 1), "grand_total": 5000, "paid_amount": 5000},
-		map[string]any{"id": unknown, "receipt_number": "S/OFF/A1-0003", "created_at": stamp(-5), "payment_method": "cash", "items": line(newID(), 1), "grand_total": 10000, "paid_amount": 10000},
-		map[string]any{"id": future, "receipt_number": "S/OFF/A1-0004", "created_at": stamp(60 * 24 * 40), "payment_method": "cash", "items": line(pid, 1), "grand_total": 10000, "paid_amount": 10000},
-		map[string]any{"id": oversold, "receipt_number": "S/OFF/A1-0005", "created_at": stamp(-4), "payment_method": "qris", "items": line(pid, 7), "grand_total": 70000, "paid_amount": 70000},
+		map[string]any{"id": wrong, "receipt_number": "S/OFF/A1-0002", "sold_at": stamp(-5), "payment_method": "cash", "items": line(pid, 1), "grand_total": 5000, "paid_amount": 5000},
+		map[string]any{"id": unknown, "receipt_number": "S/OFF/A1-0003", "sold_at": stamp(-5), "payment_method": "cash", "items": line(newID(), 1), "grand_total": 10000, "paid_amount": 10000},
+		map[string]any{"id": future, "receipt_number": "S/OFF/A1-0004", "sold_at": stamp(60 * 24 * 40), "payment_method": "cash", "items": line(pid, 1), "grand_total": 10000, "paid_amount": 10000},
+		map[string]any{"id": oversold, "receipt_number": "S/OFF/A1-0005", "sold_at": stamp(-4), "payment_method": "qris", "items": line(pid, 7), "grand_total": 70000, "paid_amount": 70000},
 	}})
 	if status[wrong] != "failed" || message[wrong] == "" || status[unknown] != "failed" || status[future] != "failed" || status[oversold] != "created" {
 		t.Fatalf("mixed upload: %v %v", status, message)
@@ -190,7 +190,7 @@ func TestIntegrationSync(t *testing.T) {
 	// the next download brings only what changed, although the sales happened before the last one
 	h.token = owner
 	other := dataOf(h.json("POST", "/products", map[string]any{"name": "Sync gone", "selling_price": 1000}, 201))["id"].(string)
-	h.json("DELETE", "/products/"+other, nil, 204)
+	h.json("DELETE", "/products/"+other, why, 204)
 	h.signIn("kasir@lestari.id")
 	// move the clock of the last download past the overlap
 	later, err := time.Parse(time.RFC3339Nano, since)

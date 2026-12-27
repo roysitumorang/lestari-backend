@@ -19,16 +19,22 @@ func init() {
 				`CREATE TABLE activity_logs (
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, store_id UUID NOT NULL REFERENCES stores (id) ON UPDATE CASCADE ON DELETE CASCADE
-					, user_id UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE SET NULL
 					, action text NOT NULL
+					-- what was changed: a table, its row, and {column: [old, new]}
+					, entity text
+					, entity_id UUID
+					, changes jsonb NOT NULL DEFAULT '{}'
+					, reason text
 					, description text NOT NULL DEFAULT ''
 					, ip_address text NOT NULL DEFAULT ''
 					, user_agent text NOT NULL DEFAULT ''
 					-- the values of the {placeholders} in description, which is English and translated when read
 					, params jsonb NOT NULL DEFAULT '{}'
-					, created_at timestamptz NOT NULL DEFAULT now()
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, created_at timestamptz NOT NULL
 				)`,
-				"CREATE INDEX activity_logs_user_id_created_at_idx ON activity_logs (user_id, created_at DESC)",
+				"CREATE INDEX activity_logs_created_by_created_at_idx ON activity_logs (created_by, created_at DESC)",
+				"CREATE INDEX activity_logs_entity_id_created_at_idx ON activity_logs (entity_id, created_at DESC) WHERE entity_id IS NOT NULL",
 			} {
 				if _, err = tx.Exec(ctx, query); err != nil {
 					helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

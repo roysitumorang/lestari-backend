@@ -33,6 +33,7 @@ type TaxService interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.TaxFilter,
+		deletion *models.Deletion,
 	) error
 }
 
@@ -88,8 +89,9 @@ func (q *taxService) DeleteTaxes(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.TaxFilter,
+	deletion *models.Deletion,
 ) error {
-	deleted, err := q.taxRepository.DeleteTaxes(ctx, tx, request)
+	deleted, err := q.taxRepository.DeleteTaxes(ctx, tx, request, deletion)
 	if err != nil {
 		return err
 	}

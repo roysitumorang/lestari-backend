@@ -82,7 +82,7 @@ func (q *syncController) V1Upload(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidateSyncUpload")
 		return err
 	}
-	sender := &models.SyncContext{StoreID: currentStoreID(c), BranchID: currentBranchID(c), Actor: currentActor(c), At: time.Now()}
+	sender := &models.SyncContext{StoreID: currentStoreID(c), BranchID: currentBranchID(c), At: time.Now()}
 	response := &models.SyncUploadResponse{Results: []*models.SyncResult{}}
 	save := func(kind string, id uuid.UUID, fn func(tx pgx.Tx) (string, error)) {
 		result := &models.SyncResult{Kind: kind, ID: id}

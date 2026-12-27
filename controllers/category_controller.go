@@ -179,9 +179,15 @@ func (q *categoryController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidateCategory")
 		return err
 	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
+		return err
+	}
+	defer rollback(ctx, tx, ctxt)
 	category, err := q.categoryService.FindCategory(
 		ctx,
-		nil,
+		tx,
 		models.NewCategoryFilter().
 			WithStoreIDs(currentStoreID(c)).
 			WithCategoryIDs(categoryID),
@@ -190,12 +196,6 @@ func (q *categoryController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrFindCategory")
 		return categoryError(err)
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
-		return err
-	}
-	defer rollback(ctx, tx, ctxt)
 	request.Apply(category).UpdatedAt = time.Now()
 	response, err := q.categoryService.UpdateCategory(ctx, tx, category)
 	if err != nil {
@@ -214,7 +214,8 @@ func (q *categoryController) V1Update(c fiber.Ctx) error {
 //	@Summary		Delete a category
 //	@Description	A category that other records still use cannot be deleted (409).
 //	@Tags			Categories
-//	@Param			id	path	string	true	"category id (UUID)"
+//	@Param			id		path	string					true	"category id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404	{object}	helper.Response{data=helper.ErrorData}
@@ -226,6 +227,11 @@ func (q *categoryController) V1Delete(c fiber.Ctx) error {
 	categoryID, err := sanitizers.ParamID(c, "id", "Category")
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -240,6 +246,7 @@ func (q *categoryController) V1Delete(c fiber.Ctx) error {
 		models.NewCategoryFilter().
 			WithStoreIDs(currentStoreID(c)).
 			WithCategoryIDs(categoryID),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteCategories")
 		return categoryError(err)
@@ -266,7 +273,7 @@ func (q *categoryController) V1Delete(c fiber.Ctx) error {
 func (q *categoryController) V1BulkDelete(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "CategoryController-V1BulkDelete"
-	categoryIDs, err := sanitizers.BulkDeleteIDs(c)
+	categoryIDs, deletion, err := sanitizers.BulkDeletion(c, time.Now())
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrBulkDeleteIDs")
 		return err
@@ -283,6 +290,7 @@ func (q *categoryController) V1BulkDelete(c fiber.Ctx) error {
 		models.NewCategoryFilter().
 			WithStoreIDs(currentStoreID(c)).
 			WithCategoryIDs(categoryIDs...),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteCategories")
 		return categoryError(err)

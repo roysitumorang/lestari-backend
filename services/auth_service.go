@@ -162,10 +162,15 @@ func (q *authService) ChangePassword(ctx context.Context, tx pgx.Tx, userID uuid
 func (q *authService) Provision(ctx context.Context, tx pgx.Tx, request *models.Provision) (userID, storeID uuid.UUID, err error) {
 	ctxt := "AuthService-Provision"
 	storeName, ownerName := strings.TrimSpace(request.StoreName), strings.TrimSpace(request.OwnerName)
+	// the owner creates the store, and themselves
+	auditor := *models.AuditorOf(ctx)
+	auditor.UserID = uuid.NewV7()
+	ctx = models.WithAuditor(ctx, &auditor)
 	if storeID, err = q.storeRepository.CreateStore(ctx, tx, storeName, request.At); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrCreateStore")
 		return
 	}
+	auditor.StoreID = storeID
 	branchID, err := q.storeRepository.CreateHeadOffice(ctx, tx, storeID, storeName, request.Phone, request.Email, request.At)
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrCreateHeadOffice")

@@ -151,9 +151,15 @@ func (q *branchProductController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidateBranchProduct")
 		return err
 	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
+		return err
+	}
+	defer rollback(ctx, tx, ctxt)
 	branchProduct, err := q.branchProductService.FindBranchProduct(
 		ctx,
-		nil,
+		tx,
 		models.NewBranchProductFilter().
 			WithStoreIDs(currentStoreID(c)).
 			WithBranchProductIDs(branchProductID),
@@ -162,12 +168,6 @@ func (q *branchProductController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrFindBranchProduct")
 		return branchProductError(err)
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
-		return err
-	}
-	defer rollback(ctx, tx, ctxt)
 	request.Apply(branchProduct).UpdatedAt = time.Now()
 	response, err := q.branchProductService.UpdateBranchProduct(ctx, tx, branchProduct)
 	if err != nil {

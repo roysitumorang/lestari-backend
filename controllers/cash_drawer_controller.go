@@ -178,9 +178,15 @@ func (q *cashDrawerController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidateCashDrawer")
 		return err
 	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
+		return err
+	}
+	defer rollback(ctx, tx, ctxt)
 	cashDrawer, err := q.cashDrawerService.FindCashDrawer(
 		ctx,
-		nil,
+		tx,
 		models.NewCashDrawerFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithCashDrawerIDs(cashDrawerID),
@@ -189,12 +195,6 @@ func (q *cashDrawerController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrFindCashDrawer")
 		return cashDrawerError(err)
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
-		return err
-	}
-	defer rollback(ctx, tx, ctxt)
 	request.Apply(cashDrawer).UpdatedAt = time.Now()
 	response, err := q.cashDrawerService.UpdateCashDrawer(ctx, tx, cashDrawer)
 	if err != nil {
@@ -213,7 +213,8 @@ func (q *cashDrawerController) V1Update(c fiber.Ctx) error {
 //	@Summary		Delete a cash drawer
 //	@Description	A cash drawer that other records still use cannot be deleted (409).
 //	@Tags			Cash drawers
-//	@Param			id	path	string	true	"cash drawer id (UUID)"
+//	@Param			id		path	string					true	"cash drawer id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404	{object}	helper.Response{data=helper.ErrorData}
@@ -225,6 +226,11 @@ func (q *cashDrawerController) V1Delete(c fiber.Ctx) error {
 	cashDrawerID, err := sanitizers.ParamID(c, "id", "Cash drawer")
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -239,6 +245,7 @@ func (q *cashDrawerController) V1Delete(c fiber.Ctx) error {
 		models.NewCashDrawerFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithCashDrawerIDs(cashDrawerID),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteCashDrawers")
 		return cashDrawerError(err)

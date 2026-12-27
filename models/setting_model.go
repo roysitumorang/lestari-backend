@@ -125,39 +125,16 @@ type SettingUpdate struct {
 	At    time.Time
 }
 
-// ResetDataRequest is the body of POST /settings/reset-data.
-type ResetDataRequest struct {
-	DataTypes []string `json:"data_types" example:"sales,shifts"`
-	// all, or only one year or month of the dated data
-	Scope string `json:"scope" example:"month" enums:"all,year,month"`
-	Year  int    `json:"year" example:"2026"`
-	Month int    `json:"month" example:"10"`
-	OTP   string `json:"otp" example:"123456"`
-}
-
-// ResetDataTypes are the kinds of data a reset can delete.
-var ResetDataTypes = []string{"images", "products", "sales", "staff", "taxes", "discounts", "categories",
-	"fees", "shifts", "held_transactions"}
-
-// DataReset is a validated reset of one branch. StartDate and EndDate (YYYY-MM-DD) bound the dated data.
-type DataReset struct {
-	StoreID   uuid.UUID `json:"store_id"`
-	BranchID  uuid.UUID `json:"branch_id"`
-	DataTypes []string  `json:"data_types"`
-	StartDate string    `json:"start_date"`
-	EndDate   string    `json:"end_date"`
-	At        time.Time `json:"at"`
-}
-
 // Upload is a stored file.
 type Upload struct {
-	ID       uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	StoreID  uuid.UUID `json:"-"`
-	Path     string    `json:"-"`
-	URL      string    `json:"url" example:"https://backoffice.example.com/uploads/019a…/3f9c1d.jpg"`
-	MimeType string    `json:"mime_type" example:"image/jpeg"`
-	Size     int64     `json:"size" example:"48213"`
-	Purpose  string    `json:"-"`
+	CreatedAt time.Time `json:"-"`
+	ID        uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	StoreID   uuid.UUID `json:"-"`
+	Path      string    `json:"-"`
+	URL       string    `json:"url" example:"https://backoffice.example.com/uploads/019a…/3f9c1d.jpg"`
+	MimeType  string    `json:"mime_type" example:"image/jpeg"`
+	Size      int64     `json:"size" example:"48213"`
+	Purpose   string    `json:"-"`
 }
 
 // Region is a province or a city.

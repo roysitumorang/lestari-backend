@@ -33,6 +33,7 @@ type FeeService interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.FeeFilter,
+		deletion *models.Deletion,
 	) error
 }
 
@@ -94,8 +95,9 @@ func (q *feeService) DeleteFees(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.FeeFilter,
+	deletion *models.Deletion,
 ) error {
-	deleted, err := q.feeRepository.DeleteFees(ctx, tx, request)
+	deleted, err := q.feeRepository.DeleteFees(ctx, tx, request, deletion)
 	if err != nil {
 		return err
 	}

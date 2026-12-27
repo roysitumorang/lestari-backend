@@ -43,7 +43,6 @@ func (q *stockOpnameController) decide(c fiber.Ctx, ctxt, status, reason string)
 		BranchID:      currentBranchID(c),
 		Status:        status,
 		Reason:        reason,
-		Actor:         currentActor(c),
 		At:            time.Now(),
 	}); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDecideStockOpname")

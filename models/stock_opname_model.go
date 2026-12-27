@@ -124,7 +124,6 @@ type StockOpnameDecision struct {
 	BranchID uuid.UUID
 	Status string
 	Reason string
-	Actor  Actor
 	At     time.Time
 }
 

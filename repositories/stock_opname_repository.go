@@ -66,6 +66,7 @@ type StockOpnameRepository interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.StockOpnameFilter,
+		deletion *models.Deletion,
 	) (int64, error)
 }
 
@@ -204,6 +205,7 @@ func (q *stockOpnameRepository) FindStockOpname(
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT %s FROM stock_opnames t %s LIMIT 1", stockOpnameColumns, condition)
+	_, _ = sb.WriteString(lockRow(tx))
 	var row pgx.Row
 	if tx != nil {
 		row = tx.QueryRow(ctx, sb.String(), params...)
@@ -240,7 +242,9 @@ func (q *stockOpnameRepository) CreateStockOpname(
 		, note
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, $9)
+		, created_by
+		, updated_by
+	) VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, $10)
 	RETURNING id`)
 	var id uuid.UUID
 	err := tx.QueryRow(
@@ -255,12 +259,16 @@ func (q *stockOpnameRepository) CreateStockOpname(
 		request.Note,
 		request.CreatedAt,
 		request.UpdatedAt,
+		by(ctx),
 	).Scan(&id)
 	if err != nil {
 		if err = writeError(err, models.ErrStockOpnameConflict); !errors.Is(err, models.ErrStockOpnameConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 			err = helper.Unexpected(err)
 		}
+		return nil, err
+	}
+	if err = auditNew(ctx, tx, ctxt, "stock_opnames", request.CreatedAt, id); err != nil {
 		return nil, err
 	}
 	return q.FindStockOpname(ctx, tx, models.NewStockOpnameFilter().WithStockOpnameIDs(id))
@@ -271,29 +279,17 @@ func (q *stockOpnameRepository) DeleteStockOpnames(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.StockOpnameFilter,
+	deletion *models.Deletion,
 ) (int64, error) {
 	ctxt := "StockOpnameRepository-DeleteStockOpnames"
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	condition, params := q.buildCondition(request, sb)
-	if condition == "" {
-		return 0, errors.New("stock opname: refusing to delete without a condition")
-	}
-	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "DELETE FROM stock_opnames t %s", condition)
-	tag, err := tx.Exec(ctx, sb.String(), params...)
-	if IsForeignKeyViolation(err) {
-		return 0, models.ErrStockOpnameInUse
-	}
-	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, helper.Unexpected(err)
-	}
-	return tag.RowsAffected(), nil
+	return deleteRows(ctx, tx, ctxt, "stock_opnames", condition, params, deletion)
 }
 
 func (q *stockOpnameRepository) buildCondition(request *models.StockOpnameFilter, sb *strings.Builder) (condition string, params []any) {
-	var conds []string
+	conds := []string{"t.deleted_at IS NULL"}
 	if len(request.StockOpnameIDs) > 0 {
 		params = append(params, request.StockOpnameIDs)
 		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))
@@ -460,6 +456,7 @@ func (q *stockOpnameRepository) LockStockOpname(
 	FROM stock_opnames t
 	WHERE t.id = $1
 		AND t.branch_id = $2
+		AND t.deleted_at IS NULL
 	FOR NO KEY UPDATE`)
 	response := &models.StockOpname{ID: stockOpnameID, BranchID: branchID}
 	err := tx.QueryRow(ctx, sb.String(), stockOpnameID, branchID).Scan(&response.Code, &response.Status)
@@ -487,8 +484,12 @@ func (q *stockOpnameRepository) DecideStockOpname(
 		, reject_reason = NULLIF($3, '')
 		, decided_at = $4
 		, updated_at = $4
+		, updated_by = $5
 	WHERE id = $1`)
-	_, err := tx.Exec(ctx, sb.String(), request.StockOpnameID, request.Status, request.Reason, request.At)
+	err := audit(ctx, tx, ctxt, auditUpdated, "stock_opnames", "", request.At, func() error {
+		_, err := tx.Exec(ctx, sb.String(), request.StockOpnameID, request.Status, request.Reason, request.At, by(ctx))
+		return err
+	}, request.StockOpnameID)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 		err = helper.Unexpected(err)

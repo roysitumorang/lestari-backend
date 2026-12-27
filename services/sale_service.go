@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"math"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -21,7 +20,7 @@ type SaleService interface {
 	// rounding) and takes the stock.
 	CreateSale(ctx context.Context, tx pgx.Tx, request *models.SaleCreate) (*models.Sale, error)
 	// DeleteSale voids a sale: the stock goes back. It returns the receipt number.
-	DeleteSale(ctx context.Context, tx pgx.Tx, branchID, saleID uuid.UUID, actor models.Actor, at time.Time) (string, error)
+	DeleteSale(ctx context.Context, tx pgx.Tx, branchID, saleID uuid.UUID, deletion *models.Deletion) (string, error)
 }
 
 type saleService struct {
@@ -212,8 +211,7 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 			return nil, err
 		}
 	}
-	record.CreatedAt = request.At
-	record.CashierID, record.CashierName = &request.Actor.ID, request.Actor.Name
+	record.SoldAt, record.CreatedAt = request.At, request.ReceivedAt
 	record.PaymentMethod = request.PaymentMethod
 	record.Subtotal, record.DiscountTotal, record.GrandTotal = subtotal, discount, total
 	record.PaidAmount = total
@@ -238,7 +236,6 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 			Change:     -line.request.Quantity,
 			Type:       models.StockMovementTypeSale,
 			Reference:  record.ReceiptNumber,
-			Actor:      request.Actor,
 			At:         request.At,
 			ReceivedAt: request.ReceivedAt,
 		}); err != nil {
@@ -254,7 +251,7 @@ func (q *saleService) CreateSale(ctx context.Context, tx pgx.Tx, request *models
 	return response, err
 }
 
-func (q *saleService) DeleteSale(ctx context.Context, tx pgx.Tx, branchID, saleID uuid.UUID, actor models.Actor, at time.Time) (string, error) {
+func (q *saleService) DeleteSale(ctx context.Context, tx pgx.Tx, branchID, saleID uuid.UUID, deletion *models.Deletion) (string, error) {
 	ctxt := "SaleService-DeleteSale"
 	sale, err := q.saleRepository.LockSale(ctx, tx, branchID, saleID)
 	if err != nil {
@@ -277,13 +274,12 @@ func (q *saleService) DeleteSale(ctx context.Context, tx pgx.Tx, branchID, saleI
 			Change:    item.Quantity,
 			Type:      models.StockMovementTypeVoid,
 			Reference: sale.ReceiptNumber,
-			Actor:     actor,
-			At:        at,
+			At:        deletion.At,
 		}); err != nil {
 			return "", err
 		}
 	}
-	if err = q.saleRepository.DeleteSale(ctx, tx, saleID); err != nil {
+	if err = q.saleRepository.DeleteSale(ctx, tx, saleID, deletion); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteSale")
 	}
 	return sale.ReceiptNumber, err

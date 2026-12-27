@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -232,13 +233,11 @@ func (q *branchProductRepository) SyncPrices(
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
-	params := []any{request.HeadOfficeID, request.BranchIDs, request.StoreID, request.At}
-	_, _ = sb.WriteString(`UPDATE branch_products t SET
-		selling_price = hq.selling_price
-		, updated_at = $4
-	FROM branch_products hq
+	params := []any{request.HeadOfficeID, request.BranchIDs, request.StoreID}
+	_, _ = sb.WriteString(`SELECT COALESCE(ARRAY_AGG(t.id ORDER BY t.id), '{}')
+	FROM branch_products t
+	JOIN branch_products hq ON hq.product_id = t.product_id
 	WHERE hq.branch_id = $1
-		AND t.product_id = hq.product_id
 		AND t.branch_id = ANY($2)
 		AND t.branch_id IN (SELECT r.id FROM branches r WHERE r.store_id = $3)
 		AND t.branch_id <> $1
@@ -247,7 +246,24 @@ func (q *branchProductRepository) SyncPrices(
 		params = append(params, request.ProductIDs)
 		_, _ = fmt.Fprintf(sb, " AND t.product_id IN (SELECT p.id FROM products p WHERE p.id = ANY($%d) OR p.parent_id = ANY($%d))", len(params), len(params))
 	}
-	return execute(ctx, tx, ctxt, sb.String(), params...)
+	keys, err := queryValue[[]uuid.UUID](ctx, tx, ctxt, sb.String(), params...)
+	if err != nil || len(keys) == 0 {
+		return 0, err
+	}
+	var synced int64
+	err = audit(ctx, tx, ctxt, auditUpdated, "branch_products", "", request.At, func() (err error) {
+		synced, err = execute(ctx, tx, ctxt, `UPDATE branch_products t SET
+			selling_price = hq.selling_price
+			, updated_at = $3
+			, updated_by = $4
+		FROM branch_products hq
+		WHERE t.id = ANY($1)
+			AND hq.branch_id = $2
+			AND hq.product_id = t.product_id
+			AND t.selling_price <> hq.selling_price`, keys, request.HeadOfficeID, request.At, by(ctx))
+		return
+	}, keys...)
+	return synced, err
 }
 
 func (q *branchProductRepository) buildCondition(request *models.BranchProductFilter, sb *strings.Builder) (condition string, params []any) {

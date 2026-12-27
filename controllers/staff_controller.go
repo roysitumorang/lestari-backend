@@ -180,13 +180,13 @@ func (q *staffController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidateStaff")
 		return err
 	}
-	staff, err := q.staffService.FindStaff(ctx, nil, filter)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrFindStaff")
-		return staffError(err)
-	}
 	var response *models.Staff
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
+		staff, err := q.staffService.FindStaff(ctx, tx, filter)
+		if err != nil {
+			helper.LogError(ctx, err, ctxt, "ErrFindStaff")
+			return staffError(err)
+		}
 		request.Apply(staff).UpdatedAt = time.Now()
 		if response, err = q.staffService.UpdateStaff(ctx, tx, staff); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrUpdateStaff")
@@ -199,7 +199,7 @@ func (q *staffController) V1Update(c fiber.Ctx) error {
 }
 
 // deleteStaffs deletes staff members after the checks both delete endpoints share.
-func (q *staffController) deleteStaffs(c fiber.Ctx, ctxt string, staffIDs []uuid.UUID) error {
+func (q *staffController) deleteStaffs(c fiber.Ctx, ctxt string, staffIDs []uuid.UUID, deletion *models.Deletion) error {
 	ctx := c.Context()
 	if slices.Contains(staffIDs, currentUserID(c)) {
 		err := helper.Conflict("You cannot delete your own account.")
@@ -207,7 +207,7 @@ func (q *staffController) deleteStaffs(c fiber.Ctx, ctxt string, staffIDs []uuid
 		return err
 	}
 	return inTx(c, ctxt, func(tx pgx.Tx) error {
-		err := q.staffService.DeleteStaffs(ctx, tx, currentStoreID(c), staffIDs, time.Now())
+		err := q.staffService.DeleteStaffs(ctx, tx, currentStoreID(c), staffIDs, deletion)
 		if err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrDeleteStaffs")
 		}
@@ -220,7 +220,8 @@ func (q *staffController) deleteStaffs(c fiber.Ctx, ctxt string, staffIDs []uuid
 //	@Summary		Delete a staff member
 //	@Description	Not your own account. The sessions of the staff member end.
 //	@Tags			Staff
-//	@Param			id	path	string	true	"staff id (UUID)"
+//	@Param			id		path	string					true	"staff id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		403	{object}	helper.Response{data=helper.ErrorData}
@@ -233,7 +234,12 @@ func (q *staffController) V1Delete(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err = q.deleteStaffs(c, ctxt, []uuid.UUID{staffID}); err != nil {
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(c.Context(), err, ctxt, "ErrDeletion")
+		return err
+	}
+	if err = q.deleteStaffs(c, ctxt, []uuid.UUID{staffID}, deletion); err != nil {
 		return err
 	}
 	return helper.NoContent(c)
@@ -254,12 +260,12 @@ func (q *staffController) V1Delete(c fiber.Ctx) error {
 //	@Router			/staff/bulk-delete [post]
 func (q *staffController) V1BulkDelete(c fiber.Ctx) error {
 	ctxt := "StaffController-V1BulkDelete"
-	staffIDs, err := sanitizers.BulkDeleteIDs(c)
+	staffIDs, deletion, err := sanitizers.BulkDeletion(c, time.Now())
 	if err != nil {
 		helper.LogError(c.Context(), err, ctxt, "ErrBulkDeleteIDs")
 		return err
 	}
-	if err = q.deleteStaffs(c, ctxt, staffIDs); err != nil {
+	if err = q.deleteStaffs(c, ctxt, staffIDs, deletion); err != nil {
 		return err
 	}
 	return helper.OK(c, models.DeletedResponse{Deleted: len(staffIDs)})

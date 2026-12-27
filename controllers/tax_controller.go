@@ -180,9 +180,15 @@ func (q *taxController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidateTax")
 		return err
 	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
+		return err
+	}
+	defer rollback(ctx, tx, ctxt)
 	tax, err := q.taxService.FindTax(
 		ctx,
-		nil,
+		tx,
 		models.NewTaxFilter().
 			WithStoreIDs(currentStoreID(c)).
 			WithTaxIDs(taxID),
@@ -191,12 +197,6 @@ func (q *taxController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrFindTax")
 		return taxError(err)
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
-		return err
-	}
-	defer rollback(ctx, tx, ctxt)
 	request.Apply(tax).UpdatedAt = time.Now()
 	response, err := q.taxService.UpdateTax(ctx, tx, tax)
 	if err != nil {
@@ -215,7 +215,8 @@ func (q *taxController) V1Update(c fiber.Ctx) error {
 //	@Summary		Delete a tax
 //	@Description	A tax that other records still use cannot be deleted (409).
 //	@Tags			Taxes
-//	@Param			id	path	string	true	"tax id (UUID)"
+//	@Param			id		path	string					true	"tax id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404	{object}	helper.Response{data=helper.ErrorData}
@@ -227,6 +228,11 @@ func (q *taxController) V1Delete(c fiber.Ctx) error {
 	taxID, err := sanitizers.ParamID(c, "id", "Tax")
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -241,6 +247,7 @@ func (q *taxController) V1Delete(c fiber.Ctx) error {
 		models.NewTaxFilter().
 			WithStoreIDs(currentStoreID(c)).
 			WithTaxIDs(taxID),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteTaxes")
 		return taxError(err)
@@ -267,7 +274,7 @@ func (q *taxController) V1Delete(c fiber.Ctx) error {
 func (q *taxController) V1BulkDelete(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "TaxController-V1BulkDelete"
-	taxIDs, err := sanitizers.BulkDeleteIDs(c)
+	taxIDs, deletion, err := sanitizers.BulkDeletion(c, time.Now())
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrBulkDeleteIDs")
 		return err
@@ -284,6 +291,7 @@ func (q *taxController) V1BulkDelete(c fiber.Ctx) error {
 		models.NewTaxFilter().
 			WithStoreIDs(currentStoreID(c)).
 			WithTaxIDs(taxIDs...),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteTaxes")
 		return taxError(err)

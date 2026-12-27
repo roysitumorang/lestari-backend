@@ -78,6 +78,7 @@ type StockTransferRepository interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.StockTransferFilter,
+		deletion *models.Deletion,
 	) (int64, error)
 }
 
@@ -231,6 +232,7 @@ func (q *stockTransferRepository) FindStockTransfer(
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT %s FROM stock_transfers t %s LIMIT 1", stockTransferColumns, condition)
+	_, _ = sb.WriteString(lockRow(tx))
 	var row pgx.Row
 	if tx != nil {
 		row = tx.QueryRow(ctx, sb.String(), params...)
@@ -291,7 +293,9 @@ func (q *stockTransferRepository) CreateStockTransfer(
 		, note
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10)
+		, created_by
+		, updated_by
+	) VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $11)
 	RETURNING id`)
 	var id uuid.UUID
 	err := tx.QueryRow(
@@ -307,6 +311,7 @@ func (q *stockTransferRepository) CreateStockTransfer(
 		request.Note,
 		request.CreatedAt,
 		request.UpdatedAt,
+		by(ctx),
 	).Scan(&id)
 	if err != nil {
 		if IsForeignKeyViolation(err) {
@@ -314,6 +319,9 @@ func (q *stockTransferRepository) CreateStockTransfer(
 		}
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 		return nil, helper.Unexpected(err)
+	}
+	if err = auditNew(ctx, tx, ctxt, "stock_transfers", request.CreatedAt, id); err != nil {
+		return nil, err
 	}
 	return q.FindStockTransfer(ctx, tx, models.NewStockTransferFilter().WithStockTransferIDs(id))
 }
@@ -429,6 +437,7 @@ func (q *stockTransferRepository) LockStockTransfer(
 	FROM stock_transfers t
 	WHERE t.id = $1
 		AND t.store_id = $2
+		AND t.deleted_at IS NULL
 	FOR NO KEY UPDATE`)
 	response := &models.StockTransfer{ID: stockTransferID, StoreID: storeID}
 	err := tx.QueryRow(ctx, sb.String(), stockTransferID, storeID).Scan(
@@ -483,8 +492,8 @@ func (q *stockTransferRepository) UpdateStockTransferStatus(
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
-	params := []any{stockTransferID, status, updatedAt}
-	_, _ = sb.WriteString("UPDATE stock_transfers SET status = $2, updated_at = $3")
+	params := []any{stockTransferID, status, updatedAt, by(ctx)}
+	_, _ = sb.WriteString("UPDATE stock_transfers SET status = $2, updated_at = $3, updated_by = $4")
 	if note != "" {
 		params = append(params, note)
 		_, _ = fmt.Fprintf(sb, ", note = $%d", len(params))
@@ -494,7 +503,10 @@ func (q *stockTransferRepository) UpdateStockTransferStatus(
 		_, _ = fmt.Fprintf(sb, ", reject_reason = $%d", len(params))
 	}
 	_, _ = sb.WriteString(" WHERE id = $1")
-	_, err := tx.Exec(ctx, sb.String(), params...)
+	err := audit(ctx, tx, ctxt, auditUpdated, "stock_transfers", "", updatedAt, func() error {
+		_, err := tx.Exec(ctx, sb.String(), params...)
+		return err
+	}, stockTransferID)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 		err = helper.Unexpected(err)
@@ -507,26 +519,17 @@ func (q *stockTransferRepository) DeleteStockTransfers(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.StockTransferFilter,
+	deletion *models.Deletion,
 ) (int64, error) {
 	ctxt := "StockTransferRepository-DeleteStockTransfers"
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	condition, params := q.buildCondition(request, sb)
-	if condition == "" {
-		return 0, errors.New("stock transfer: refusing to delete without a condition")
-	}
-	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "DELETE FROM stock_transfers t %s", condition)
-	tag, err := tx.Exec(ctx, sb.String(), params...)
-	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, helper.Unexpected(err)
-	}
-	return tag.RowsAffected(), nil
+	return deleteRows(ctx, tx, ctxt, "stock_transfers", condition, params, deletion)
 }
 
 func (q *stockTransferRepository) buildCondition(request *models.StockTransferFilter, sb *strings.Builder) (condition string, params []any) {
-	var conds []string
+	conds := []string{"t.deleted_at IS NULL"}
 	if len(request.StockTransferIDs) > 0 {
 		params = append(params, request.StockTransferIDs)
 		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))

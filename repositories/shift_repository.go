@@ -19,13 +19,13 @@ type ShiftRepository interface {
 	// LockCashDrawer locks a cash drawer of the branch until the transaction ends and tells whether there is one.
 	LockCashDrawer(ctx context.Context, tx pgx.Tx, branchID, cashDrawerID uuid.UUID) (bool, error)
 	HasOpenShift(ctx context.Context, tx pgx.Tx, cashDrawerID uuid.UUID) (bool, error)
-	CreateShift(ctx context.Context, tx pgx.Tx, branchID, cashierID uuid.UUID, request *models.ShiftOpenRequest, at time.Time) (uuid.UUID, error)
+	CreateShift(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, request *models.ShiftOpenRequest, at time.Time) (uuid.UUID, error)
 	// LockOpenShift locks a shift until the transaction ends: ErrShiftNotFound without one, ErrShiftClosed when it is
 	// already closed.
 	LockOpenShift(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID) error
 	CreateExpense(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID, entryDate string, request *models.ShiftExpenseRequest, at time.Time) error
 	// DeleteExpense tells whether the shift had this expense.
-	DeleteExpense(ctx context.Context, tx pgx.Tx, shiftID, expenseID uuid.UUID) (bool, error)
+	DeleteExpense(ctx context.Context, tx pgx.Tx, shiftID, expenseID uuid.UUID, deletion *models.Deletion) (bool, error)
 	CloseShift(ctx context.Context, tx pgx.Tx, shiftID uuid.UUID, request *models.ShiftCloseRequest, at time.Time) error
 }
 
@@ -45,7 +45,7 @@ const (
 		, t.opened_at
 		, t.closed_at
 		, t.cash_drawer_id
-		, t.cashier_id
+		, t.created_by AS cashier_id
 		, d.name AS cash_drawer_name
 		, u.name AS cashier_name
 		, t.opening_cash
@@ -61,11 +61,11 @@ const (
 	shiftFrom = `
 	FROM shifts t
 	LEFT JOIN cash_drawers d ON d.id = t.cash_drawer_id
-	LEFT JOIN users u ON u.id = t.cashier_id
+	JOIN users u ON u.id = t.created_by
 	CROSS JOIN LATERAL (
-		SELECT COALESCE((SELECT SUM(s.grand_total) FROM sales s WHERE s.shift_id = t.id AND s.payment_method = 'cash'), 0) AS sales
-			, COALESCE((SELECT SUM(r.refund_amount) FROM returns r WHERE r.shift_id = t.id AND r.refund_method = 'cash'), 0) AS refunds
-			, COALESCE((SELECT SUM(f.amount) FROM finance_entries f WHERE f.shift_id = t.id), 0) AS expenses
+		SELECT COALESCE((SELECT SUM(s.grand_total) FROM sales s WHERE s.shift_id = t.id AND s.deleted_at IS NULL AND s.payment_method = 'cash'), 0) AS sales
+			, COALESCE((SELECT SUM(r.refund_amount) FROM returns r WHERE r.shift_id = t.id AND r.deleted_at IS NULL AND r.refund_method = 'cash'), 0) AS refunds
+			, COALESCE((SELECT SUM(f.amount) FROM finance_entries f WHERE f.shift_id = t.id AND f.deleted_at IS NULL), 0) AS expenses
 	) c `
 )
 
@@ -76,7 +76,7 @@ func LockShiftForRecord(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.U
 }
 
 func lockShift(ctx context.Context, tx pgx.Tx, ctxt, strength string, branchID, shiftID uuid.UUID) error {
-	open, err := queryValue[bool](ctx, tx, ctxt, "SELECT t.closed_at IS NULL FROM shifts t WHERE t.id = $1 AND t.branch_id = $2 FOR "+strength, shiftID, branchID)
+	open, err := queryValue[bool](ctx, tx, ctxt, "SELECT t.closed_at IS NULL FROM shifts t WHERE t.id = $1 AND t.branch_id = $2 AND t.deleted_at IS NULL FOR "+strength, shiftID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return models.ErrShiftNotFound
 	}
@@ -90,13 +90,14 @@ func (q *shiftRepository) FindShifts(ctx context.Context, request *models.ShiftF
 	ctxt := "ShiftRepository-FindShifts"
 	var cond conditions
 	cond.add("t.branch_id = $%d", request.BranchID)
+	cond.raw("t.deleted_at IS NULL")
 	cond.add("t.opened_at::date >= $%d::date", request.StartDate)
 	cond.add("t.opened_at::date <= $%d::date", request.EndDate)
 	if request.CashDrawerID != nil {
 		cond.add("t.cash_drawer_id = $%d", *request.CashDrawerID)
 	}
 	if request.CashierID != nil {
-		cond.add("t.cashier_id = $%d", *request.CashierID)
+		cond.add("t.created_by = $%d", *request.CashierID)
 	}
 	where := cond.where()
 	total, err := queryValue[int64](ctx, q.dbRead, ctxt, "SELECT COUNT(1) FROM shifts t "+where, cond.params...)
@@ -113,12 +114,13 @@ func (q *shiftRepository) FindShift(ctx context.Context, tx pgx.Tx, branchID, sh
 		, COALESCE((
 			SELECT JSON_AGG(JSON_BUILD_OBJECT(
 				'id', f.id
-				, 'created_at', f.created_at
+				, 'spent_at', f.spent_at
 				, 'amount', f.amount
 				, 'description', COALESCE(f.description, '')
-			) ORDER BY f.created_at, f.id)
+			) ORDER BY f.spent_at, f.id)
 			FROM finance_entries f
 			WHERE f.shift_id = t.id
+				AND f.deleted_at IS NULL
 		), '[]') AS expenses
 		, COALESCE((
 			SELECT JSON_AGG(x)
@@ -128,12 +130,14 @@ func (q *shiftRepository) FindShift(ctx context.Context, tx pgx.Tx, branchID, sh
 					, SUM(s.grand_total) AS amount
 				FROM sales s
 				WHERE s.shift_id = t.id
+					AND s.deleted_at IS NULL
 				GROUP BY 1
 				ORDER BY 1
 			) x
 		), '[]') AS payments`+shiftFrom+`
 	WHERE t.id = $1
-		AND t.branch_id = $2`, shiftID, branchID)
+		AND t.branch_id = $2
+		AND t.deleted_at IS NULL`, shiftID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrShiftNotFound
 	}
@@ -142,7 +146,7 @@ func (q *shiftRepository) FindShift(ctx context.Context, tx pgx.Tx, branchID, sh
 
 func (q *shiftRepository) LockCashDrawer(ctx context.Context, tx pgx.Tx, branchID, cashDrawerID uuid.UUID) (bool, error) {
 	ctxt := "ShiftRepository-LockCashDrawer"
-	_, err := queryValue[uuid.UUID](ctx, tx, ctxt, "SELECT t.id FROM cash_drawers t WHERE t.id = $1 AND t.branch_id = $2 FOR NO KEY UPDATE", cashDrawerID, branchID)
+	_, err := queryValue[uuid.UUID](ctx, tx, ctxt, "SELECT t.id FROM cash_drawers t WHERE t.id = $1 AND t.branch_id = $2 AND t.deleted_at IS NULL FOR NO KEY UPDATE", cashDrawerID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -151,20 +155,27 @@ func (q *shiftRepository) LockCashDrawer(ctx context.Context, tx pgx.Tx, branchI
 
 func (q *shiftRepository) HasOpenShift(ctx context.Context, tx pgx.Tx, cashDrawerID uuid.UUID) (bool, error) {
 	ctxt := "ShiftRepository-HasOpenShift"
-	return queryValue[bool](ctx, tx, ctxt, "SELECT EXISTS(SELECT 1 FROM shifts t WHERE t.cash_drawer_id = $1 AND t.closed_at IS NULL)", cashDrawerID)
+	return queryValue[bool](ctx, tx, ctxt, "SELECT EXISTS(SELECT 1 FROM shifts t WHERE t.cash_drawer_id = $1 AND t.closed_at IS NULL AND t.deleted_at IS NULL)", cashDrawerID)
 }
 
-func (q *shiftRepository) CreateShift(ctx context.Context, tx pgx.Tx, branchID, cashierID uuid.UUID, request *models.ShiftOpenRequest, at time.Time) (uuid.UUID, error) {
+func (q *shiftRepository) CreateShift(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, request *models.ShiftOpenRequest, at time.Time) (uuid.UUID, error) {
 	ctxt := "ShiftRepository-CreateShift"
-	return queryValue[uuid.UUID](ctx, tx, ctxt, `INSERT INTO shifts (
+	response, err := queryValue[uuid.UUID](ctx, tx, ctxt, `INSERT INTO shifts (
 		branch_id
 		, cash_drawer_id
-		, cashier_id
 		, opening_cash
 		, opening_denominations
 		, opened_at
-	) VALUES ($1, $2, $3, $4, $5, $6)
-	RETURNING id`, branchID, request.CashDrawerID, nullID(cashierID), request.OpeningCash, request.OpeningDenominations, at)
+		, created_by
+		, created_at
+		, updated_by
+		, updated_at
+	) VALUES ($1, $2, $3, $4, $5, $6, $5, $6, $5)
+	RETURNING id`, branchID, request.CashDrawerID, request.OpeningCash, request.OpeningDenominations, at, by(ctx))
+	if err != nil {
+		return response, err
+	}
+	return response, auditNew(ctx, tx, ctxt, "shifts", at, response)
 }
 
 func (q *shiftRepository) LockOpenShift(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID) error {
@@ -173,48 +184,66 @@ func (q *shiftRepository) LockOpenShift(ctx context.Context, tx pgx.Tx, branchID
 
 func (q *shiftRepository) CreateExpense(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID, entryDate string, request *models.ShiftExpenseRequest, at time.Time) error {
 	ctxt := "ShiftRepository-CreateExpense"
-	_, err := execute(ctx, tx, ctxt, `INSERT INTO finance_entries (
+	id, err := queryValue[uuid.UUID](ctx, tx, ctxt, `INSERT INTO finance_entries (
 		branch_id
 		, shift_id
 		, cash_drawer_id
 		, entry_date
+		, spent_at
 		, type
 		, category
 		, amount
 		, payment_method
 		, description
+		, created_by
 		, created_at
+		, updated_by
 		, updated_at
 	)
 	SELECT $1
 		, t.id
 		, t.cash_drawer_id
 		, $3::date
+		, $7
 		, 'expense'
 		, $4
 		, $5
 		, 'cash'
 		, $6
+		, $8
 		, $7
+		, $8
 		, $7
 	FROM shifts t
-	WHERE t.id = $2`, branchID, shiftID, entryDate, models.ShiftExpenseCategory, request.Amount, request.Description, at)
-	return err
+	WHERE t.id = $2
+	RETURNING id`, branchID, shiftID, entryDate, models.ShiftExpenseCategory, request.Amount, request.Description, at, by(ctx))
+	if err != nil {
+		return err
+	}
+	return auditNew(ctx, tx, ctxt, "finance_entries", at, id)
 }
 
-func (q *shiftRepository) DeleteExpense(ctx context.Context, tx pgx.Tx, shiftID, expenseID uuid.UUID) (bool, error) {
+func (q *shiftRepository) DeleteExpense(ctx context.Context, tx pgx.Tx, shiftID, expenseID uuid.UUID, deletion *models.Deletion) (bool, error) {
 	ctxt := "ShiftRepository-DeleteExpense"
-	rowsAffected, err := execute(ctx, tx, ctxt, "DELETE FROM finance_entries WHERE id = $1 AND shift_id = $2", expenseID, shiftID)
-	return rowsAffected > 0, err
+	deleted, err := deleteRows(ctx, tx, ctxt, "finance_entries", "WHERE t.id = $1 AND t.shift_id = $2 AND t.deleted_at IS NULL", []any{expenseID, shiftID}, deletion)
+	return deleted > 0, err
 }
 
 func (q *shiftRepository) CloseShift(ctx context.Context, tx pgx.Tx, shiftID uuid.UUID, request *models.ShiftCloseRequest, at time.Time) error {
-	ctxt := "ShiftRepository-CloseShift"
-	_, err := execute(ctx, tx, ctxt, `UPDATE shifts SET
-		closed_at = $2
-		, actual_cash = $3
-		, closing_denominations = $4
-		, difference_reason = NULLIF($5, '')
-	WHERE id = $1`, shiftID, at, request.ActualCash, request.ClosingDenominations, request.DifferenceReason)
-	return err
+	return closeShift(ctx, tx, "ShiftRepository-CloseShift", shiftID, at, at, request.ActualCash, request.ClosingDenominations, request.DifferenceReason)
+}
+
+// closeShift writes how a shift ended. savedAt is later than closedAt for a shift closed offline.
+func closeShift(ctx context.Context, tx pgx.Tx, ctxt string, shiftID uuid.UUID, closedAt, savedAt time.Time, actualCash float64, denominations []*models.Denomination, reason string) error {
+	return audit(ctx, tx, ctxt, auditUpdated, "shifts", "", savedAt, func() error {
+		_, err := execute(ctx, tx, ctxt, `UPDATE shifts SET
+			closed_at = $2
+			, actual_cash = $3
+			, closing_denominations = $4
+			, difference_reason = NULLIF($5, '')
+			, updated_at = $6
+			, updated_by = $7
+		WHERE id = $1`, shiftID, closedAt, actualCash, denominations, reason, savedAt, by(ctx))
+		return err
+	}, shiftID)
 }

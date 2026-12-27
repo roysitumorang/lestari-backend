@@ -67,7 +67,7 @@ var (
 		{Key: "profit", Label: "Profit", Format: "money"},
 	}
 	salesTransactionsColumns = []export.Column{
-		{Key: "created_at", Label: "Date", Format: "datetime"},
+		{Key: "sold_at", Label: "Date", Format: "datetime"},
 		{Key: "receipt_number", Label: "Receipt"},
 		{Key: "cashier_name", Label: "Cashier"},
 		{Key: "payment_method", Label: "Method"},
@@ -106,7 +106,7 @@ var (
 		{Key: "capital_value", Label: "Capital", Format: "money"},
 	}
 	saleFeesColumns = []export.Column{
-		{Key: "created_at", Label: "Date", Format: "datetime"},
+		{Key: "sold_at", Label: "Date", Format: "datetime"},
 		{Key: "receipt_number", Label: "Receipt"},
 		{Key: "cashier_name", Label: "Cashier"},
 		{Key: "fee_name", Label: "Fee"},

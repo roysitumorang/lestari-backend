@@ -33,6 +33,7 @@ type CategoryService interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.CategoryFilter,
+		deletion *models.Deletion,
 	) error
 }
 
@@ -88,8 +89,9 @@ func (q *categoryService) DeleteCategories(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.CategoryFilter,
+	deletion *models.Deletion,
 ) error {
-	deleted, err := q.categoryRepository.DeleteCategories(ctx, tx, request)
+	deleted, err := q.categoryRepository.DeleteCategories(ctx, tx, request, deletion)
 	if err != nil {
 		return err
 	}

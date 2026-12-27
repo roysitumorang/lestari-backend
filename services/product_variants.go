@@ -114,7 +114,7 @@ func (q *productService) variantSKU(ctx context.Context, tx pgx.Tx, parent *mode
 
 // saveVariants makes the variants of a parent those of the request: it changes the ones with an id, adds the ones
 // without, and removes the rest.
-func (q *productService) saveVariants(ctx context.Context, tx pgx.Tx, parent *models.Product, request []*models.ProductVariantRequest, actor models.Actor, at time.Time) error {
+func (q *productService) saveVariants(ctx context.Context, tx pgx.Tx, parent *models.Product, request []*models.ProductVariantRequest, at time.Time) error {
 	existing := map[uuid.UUID]*models.ProductVariant{}
 	for _, variant := range parent.Variants {
 		existing[variant.ID] = variant
@@ -152,7 +152,7 @@ func (q *productService) saveVariants(ctx context.Context, tx pgx.Tx, parent *mo
 		if err := q.checkRemovable(ctx, tx, removed...); err != nil {
 			return err
 		}
-		if _, err := q.productRepository.DeleteProducts(ctx, tx, models.NewProductFilter().WithBranchIDs(parent.BranchID).WithProductIDs(removed...), at); err != nil {
+		if _, err := q.productRepository.DeleteProducts(ctx, tx, models.NewProductFilter().WithBranchIDs(parent.BranchID).WithProductIDs(removed...), &models.Deletion{At: at, Reason: models.VariantRemoved}); err != nil {
 			return err
 		}
 	}
@@ -163,7 +163,7 @@ func (q *productService) saveVariants(ctx context.Context, tx pgx.Tx, parent *mo
 	}
 	for _, item := range request {
 		if item.ID == nil {
-			variant := item.Apply(&models.Product{IsAvailable: true, Actor: actor, CreatedAt: at, UpdatedAt: at})
+			variant := item.Apply(&models.Product{IsAvailable: true, CreatedAt: at, UpdatedAt: at})
 			if _, err := q.insertVariant(ctx, tx, parent, variant); err != nil {
 				return err
 			}
@@ -174,7 +174,6 @@ func (q *productService) saveVariants(ctx context.Context, tx pgx.Tx, parent *mo
 			return err
 		}
 		item.Apply(variant).UpdatedAt = at
-		variant.Actor = actor
 		if err = q.setBarcode(ctx, tx, variant); err != nil {
 			return err
 		}

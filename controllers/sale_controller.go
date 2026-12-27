@@ -19,11 +19,10 @@ import (
 )
 
 type saleController struct {
-	authService     *middlewares.Service
-	saleService     services.SaleService
-	shiftService    services.ShiftService
-	settingService  services.SettingService
-	activityService services.ActivityService
+	authService    *middlewares.Service
+	saleService    services.SaleService
+	shiftService   services.ShiftService
+	settingService services.SettingService
 }
 
 func NewSaleController(
@@ -31,14 +30,12 @@ func NewSaleController(
 	saleService services.SaleService,
 	shiftService services.ShiftService,
 	settingService services.SettingService,
-	activityService services.ActivityService,
 ) *saleController {
 	return &saleController{
-		authService:     authService,
-		saleService:     saleService,
-		shiftService:    shiftService,
-		settingService:  settingService,
-		activityService: activityService,
+		authService:    authService,
+		saleService:    saleService,
+		shiftService:   shiftService,
+		settingService: settingService,
 	}
 }
 
@@ -93,7 +90,7 @@ const exportLimit = 50000
 //	@Param			payment_method	query		string	false	"only sales paid with this method"	Enums(cash, debit, credit_card, qris, e_wallet, bank_transfer, other)
 //	@Param			start_date		query		string	false	"sales on or after this date (YYYY-MM-DD)"
 //	@Param			end_date		query		string	false	"sales on or before this date (YYYY-MM-DD)"
-//	@Param			sort			query		string	false	"sort field"		Enums(created_at, receipt_number, cashier_name, payment_method, subtotal, discount_total, tax_total, grand_total, paid_amount, profit)
+//	@Param			sort			query		string	false	"sort field"		Enums(sold_at, created_at, receipt_number, cashier_name, payment_method, subtotal, discount_total, tax_total, grand_total, paid_amount, profit)
 //	@Param			order			query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
 //	@Param			page			query		int		false	"page, from 1"		default(1)
 //	@Param			per_page		query		int		false	"rows per page"		default(25)	maximum(1000)
@@ -132,7 +129,7 @@ var saleExportColumns = []export.Column{
 	{Key: "profit", Label: "profit", Format: "number"},
 	{Key: "label", Label: "label"},
 	{Key: "note", Label: "note"},
-	{Key: "created_at", Label: "created_at", Format: "datetime"},
+	{Key: "sold_at", Label: "sold_at", Format: "datetime"},
 }
 
 // V1Export godoc
@@ -188,7 +185,6 @@ func (q *saleController) V1Create(c fiber.Ctx) error {
 		if response, err = q.saleService.CreateSale(ctx, tx, &models.SaleCreate{
 			SaleRequest: request,
 			BranchID:    currentBranchID(c),
-			Actor:       currentActor(c),
 			At:          at,
 			ReceivedAt:  now,
 		}); err != nil {
@@ -251,7 +247,8 @@ func (q *saleController) V1Show(c fiber.Ctx) error {
 //	@Summary		Delete a sale
 //	@Description	Voids the sale: the stock goes back and the deletion is written to the activity log. Cashiers cannot delete sales.
 //	@Tags			Sales
-//	@Param			id	path	string	true	"sale id (UUID)"
+//	@Param			id		path	string					true	"sale id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		403	{object}	helper.Response{data=helper.ErrorData}
@@ -265,8 +262,13 @@ func (q *saleController) V1Delete(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
+		return err
+	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
-		_, err := q.saleService.DeleteSale(ctx, tx, currentBranchID(c), saleID, currentActor(c), time.Now())
+		_, err := q.saleService.DeleteSale(ctx, tx, currentBranchID(c), saleID, deletion)
 		if err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrDeleteSale")
 		}
@@ -274,7 +276,6 @@ func (q *saleController) V1Delete(c fiber.Ctx) error {
 	}); err != nil {
 		return err
 	}
-	record(c, q.activityService, "sale_deleted", i18n.Tr("Deleted sale"))
 	return helper.NoContent(c)
 }
 
@@ -344,7 +345,7 @@ func (q *saleController) V1Receipt(c fiber.Ctx) error {
 		document.Text(8, y-4, 7, false, tr("No")+": "+sale.ReceiptNumber)
 		y -= 10
 	}
-	document.Text(8, y-4, 7, false, formatTime(sale.CreatedAt)+"  ·  "+sale.CashierName)
+	document.Text(8, y-4, 7, false, formatTime(sale.SoldAt)+"  ·  "+sale.CashierName)
 	y -= 12
 	document.Line(8, y, 218)
 	y -= 10
@@ -423,7 +424,7 @@ func (q *saleController) V1DeliveryNote(c fiber.Ctx) error {
 	document.Text(40, 756, 9, false, address)
 	document.Text(40, 744, 9, false, phone)
 	document.Text(360, 790, 9, false, tr("No")+": "+sale.ReceiptNumber)
-	document.Text(360, 776, 9, false, tr("Date")+": "+formatTime(sale.CreatedAt))
+	document.Text(360, 776, 9, false, tr("Date")+": "+formatTime(sale.SoldAt))
 	document.Text(40, 712, 9, true, tr("Deliver to")+":")
 	y := 640.0
 	document.Rect(40, y-4, 515, 16, 0.92)
@@ -475,7 +476,7 @@ func (q *saleController) V1OpenShift(c fiber.Ctx) error {
 		return err
 	}
 	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
-		return q.shiftService.OpenShift(ctx, tx, currentBranchID(c), currentUserID(c), request, time.Now())
+		return q.shiftService.OpenShift(ctx, tx, currentBranchID(c), request, time.Now())
 	})
 	if err != nil {
 		return err
@@ -534,8 +535,9 @@ func (q *saleController) V1CreateShiftExpense(c fiber.Ctx) error {
 //	@Summary		Delete a shift expense
 //	@Description	Used by cashier apps. Only while the shift is open. Answers the shift with its totals.
 //	@Tags			Sales
-//	@Param			id			path		string	true	"shift id (UUID)"
-//	@Param			expense_id	path		string	true	"expense id (UUID)"
+//	@Param			id			path		string					true	"shift id (UUID)"
+//	@Param			expense_id	path		string					true	"expense id (UUID)"
+//	@Param			request		body		models.DeleteRequest	true	"why"
 //	@Success		200			{object}	helper.Response{data=models.Shift}
 //	@Failure		401			{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404			{object}	helper.Response{data=helper.ErrorData}
@@ -554,8 +556,13 @@ func (q *saleController) V1DeleteShiftExpense(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
+		return err
+	}
 	response, err := q.changeShift(c, ctxt, func(tx pgx.Tx) (*models.Shift, error) {
-		return q.shiftService.DeleteExpense(ctx, tx, currentBranchID(c), shiftID, expenseID)
+		return q.shiftService.DeleteExpense(ctx, tx, currentBranchID(c), shiftID, expenseID, deletion)
 	})
 	if err != nil {
 		return err

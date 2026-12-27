@@ -38,9 +38,15 @@ func init() {
 					, ingredients jsonb NOT NULL DEFAULT '[]'
 					, description text
 					, image_url text
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, created_at timestamptz NOT NULL
+					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, updated_at timestamptz NOT NULL
+					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, deleted_at timestamptz
-					, created_at timestamptz NOT NULL DEFAULT now()
-					, updated_at timestamptz NOT NULL DEFAULT now()
+					, deletion_reason text
+					-- a deleted row says who deleted it, when and why
+					, CONSTRAINT products_check_deleted CHECK (NUM_NONNULLS(deleted_by, deleted_at, NULLIF(TRIM(deletion_reason), '')) IN (0, 3))
 					, CONSTRAINT products_check_parent_id_variant_name CHECK ((parent_id IS NULL) = (variant_name IS NULL))
 					, CONSTRAINT products_check_parent_id_has_variants CHECK (parent_id IS NULL OR NOT has_variants)
 				)`,

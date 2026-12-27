@@ -52,9 +52,9 @@ func findReport[R, S any](
 }
 
 const reportSaleColumns = `s.id
-			, s.created_at
+			, s.sold_at
 			, s.receipt_number
-			, s.cashier_name
+			, (SELECT u.name FROM users u WHERE u.id = s.created_by) AS cashier_name
 			, s.payment_method
 			, s.profit
 			, s.grand_total
@@ -62,7 +62,7 @@ const reportSaleColumns = `s.id
 			, s.service_charge
 			, s.rounding
 			, s.label
-			, (SELECT email FROM users WHERE id = s.cashier_id) AS staff_email`
+			, (SELECT email FROM users WHERE id = s.created_by) AS staff_email`
 
 // reportDetails are the detail lists of the reports and the queries of the dashboard.
 type reportDetails interface {
@@ -79,19 +79,19 @@ func (q *reportRepository) FindSalesOfDay(ctx context.Context, branchID uuid.UUI
 	ctxt := "ReportRepository-FindSalesOfDay"
 	return queryRows[models.ReportSale](ctx, q.dbRead, ctxt, `SELECT `+reportSaleColumns+`
 		FROM sales s
-		WHERE s.branch_id = $1
-			AND s.created_at::date = $2::date
-		ORDER BY s.created_at`, branchID, day)
+		WHERE s.branch_id = $1 AND s.deleted_at IS NULL
+			AND s.sold_at::date = $2::date
+		ORDER BY s.sold_at`, branchID, day)
 }
 
 func (q *reportRepository) FindSalesOfProduct(ctx context.Context, f *models.ReportFilter, productID uuid.UUID) ([]*models.ReportSale, error) {
 	ctxt := "ReportRepository-FindSalesOfProduct"
 	return queryRows[models.ReportSale](ctx, q.dbRead, ctxt, `SELECT `+reportSaleColumns+`
 		FROM sales s
-		WHERE s.branch_id = $1
-			AND s.created_at::date BETWEEN $2::date AND $3::date
+		WHERE s.branch_id = $1 AND s.deleted_at IS NULL
+			AND s.sold_at::date BETWEEN $2::date AND $3::date
 			AND EXISTS (SELECT 1 FROM sale_items i WHERE i.sale_id = s.id AND i.product_id = $4)
-		ORDER BY s.created_at DESC
+		ORDER BY s.sold_at DESC
 		LIMIT 500`, f.BranchID, f.StartDate, f.EndDate, productID)
 }
 
@@ -103,7 +103,8 @@ func (q *reportRepository) FindDashboardTotals(ctx context.Context, f *models.Da
 		, COALESCE(ROUND(AVG(t.grand_total), 2), 0) AS average_basket
 	FROM sales t
 	WHERE t.branch_id = $1
-		AND t.created_at::date = $2::date`, f.BranchID, day)
+		AND t.deleted_at IS NULL
+		AND t.sold_at::date = $2::date`, f.BranchID, day)
 }
 
 func (q *reportRepository) FindDashboardHours(ctx context.Context, f *models.DashboardFilter) ([]*models.DashboardHour, error) {
@@ -114,7 +115,8 @@ func (q *reportRepository) FindDashboardHours(ctx context.Context, f *models.Das
 		, COALESCE(SUM(s.profit), 0) AS profit
 	FROM GENERATE_SERIES($2::date::timestamp, $2::date::timestamp + INTERVAL '23 hours', INTERVAL '1 hour') h
 	LEFT JOIN sales s ON s.branch_id = $1
-		AND DATE_TRUNC('hour', s.created_at::timestamp) = h
+		AND s.deleted_at IS NULL
+		AND DATE_TRUNC('hour', s.sold_at::timestamp) = h
 	GROUP BY h
 	ORDER BY h`, f.BranchID, f.Date)
 }
@@ -127,8 +129,8 @@ func (q *reportRepository) FindTopProducts(ctx context.Context, f *models.Dashbo
 		, SUM(i.subtotal) AS revenue
 	FROM sale_items i
 	JOIN sales s ON s.id = i.sale_id
-	WHERE s.branch_id = $1
-		AND s.created_at::date = $2::date
+	WHERE s.branch_id = $1 AND s.deleted_at IS NULL
+		AND s.sold_at::date = $2::date
 	GROUP BY i.product_id
 	ORDER BY revenue DESC
 	LIMIT 5`, f.BranchID, f.Date)

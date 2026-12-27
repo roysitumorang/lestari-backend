@@ -38,6 +38,7 @@ type StockOpnameService interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.StockOpnameFilter,
+		deletion *models.Deletion,
 	) error
 }
 
@@ -166,7 +167,6 @@ func (q *stockOpnameService) DecideStockOpname(
 				Change:    item.PhysicalStock - item.CurrentStock,
 				Type:      models.StockMovementTypeOpname,
 				Reference: stockOpname.Code,
-				Actor:     request.Actor,
 				Note:      "Stock opname",
 				At:        request.At,
 			}); err != nil {
@@ -186,6 +186,7 @@ func (q *stockOpnameService) DeleteStockOpnames(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.StockOpnameFilter,
+	deletion *models.Deletion,
 ) error {
 	for _, stockOpnameID := range request.StockOpnameIDs {
 		for _, branchID := range request.BranchIDs {
@@ -198,7 +199,7 @@ func (q *stockOpnameService) DeleteStockOpnames(
 			}
 		}
 	}
-	deleted, err := q.stockOpnameRepository.DeleteStockOpnames(ctx, tx, request)
+	deleted, err := q.stockOpnameRepository.DeleteStockOpnames(ctx, tx, request, deletion)
 	if err != nil {
 		return err
 	}

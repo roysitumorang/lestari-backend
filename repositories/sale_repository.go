@@ -34,9 +34,9 @@ type SaleRepository interface {
 	CreateSale(ctx context.Context, tx pgx.Tx, request *models.SaleRecord) error
 	CreateSaleItem(ctx context.Context, tx pgx.Tx, request *models.SaleItemRecord) error
 	CreateSaleFee(ctx context.Context, tx pgx.Tx, saleID uuid.UUID, request *models.SaleFee) error
-	// FindSoldQuantities lists the products and quantities of a sale.
+	// FindSoldQuantities is what the customer still has of a sale: sold, less what came back.
 	FindSoldQuantities(ctx context.Context, tx pgx.Tx, saleID uuid.UUID) ([]*models.SoldQuantity, error)
-	DeleteSale(ctx context.Context, tx pgx.Tx, saleID uuid.UUID) error
+	DeleteSale(ctx context.Context, tx pgx.Tx, saleID uuid.UUID, deletion *models.Deletion) error
 }
 
 type saleRepository struct {
@@ -52,11 +52,12 @@ func NewSaleRepository(
 
 const (
 	saleColumns = `t.id
+		, t.sold_at
 		, t.created_at
 		, t.updated_at
 		, t.receipt_number
-		, t.cashier_id
-		, t.cashier_name
+		, t.created_by AS cashier_id
+		, u.name AS cashier_name
 		, t.payment_method
 		, t.subtotal
 		, t.discount_total
@@ -72,11 +73,12 @@ const (
 		, t.label
 		, t.note`
 	saleFrom = `
-	FROM sales t `
+	FROM sales t
+	JOIN users u ON u.id = t.created_by `
 )
 
 var mapSaleSortExpressions = map[string]string{
-	"created_at": "t.created_at", "receipt_number": "t.receipt_number", "cashier_name": "t.cashier_name",
+	"sold_at": "t.sold_at", "created_at": "t.created_at", "receipt_number": "t.receipt_number", "cashier_name": "u.name",
 	"payment_method": "t.payment_method", "subtotal": "t.subtotal", "discount_total": "t.discount_total",
 	"tax_total": "t.tax_total", "grand_total": "t.grand_total", "paid_amount": "t.paid_amount", "profit": "t.profit",
 }
@@ -85,20 +87,21 @@ func (q *saleRepository) FindSales(ctx context.Context, request *models.SaleFilt
 	ctxt := "SaleRepository-FindSales"
 	var cond conditions
 	cond.add("t.branch_id = $%d", request.BranchID)
+	cond.raw("t.deleted_at IS NULL")
 	if request.Keyword != "" {
 		cond.add("(t.receipt_number ILIKE $%d OR t.label ILIKE $%d)", "%"+request.Keyword+"%")
 	}
 	if request.CashierID != nil {
-		cond.add("t.cashier_id = $%d", *request.CashierID)
+		cond.add("t.created_by = $%d", *request.CashierID)
 	}
 	if request.PaymentMethod != "" {
 		cond.add("t.payment_method = $%d", request.PaymentMethod)
 	}
 	if request.StartDate != "" {
-		cond.add("t.created_at::date >= $%d::date", request.StartDate)
+		cond.add("t.sold_at::date >= $%d::date", request.StartDate)
 	}
 	if request.EndDate != "" {
-		cond.add("t.created_at::date <= $%d::date", request.EndDate)
+		cond.add("t.sold_at::date <= $%d::date", request.EndDate)
 	}
 	where := cond.where()
 	total, err := queryValue[int64](ctx, q.dbRead, ctxt, "SELECT COUNT(1)"+saleFrom+where, cond.params...)
@@ -112,7 +115,7 @@ func (q *saleRepository) FindSales(ctx context.Context, request *models.SaleFilt
 	_, _ = sb.WriteString(saleColumns)
 	_, _ = sb.WriteString(saleFrom)
 	_, _ = sb.WriteString(where)
-	_, _ = sb.WriteString(orderBy(request.Sortings, mapSaleSortExpressions, "t.created_at DESC, t.id DESC"))
+	_, _ = sb.WriteString(orderBy(request.Sortings, mapSaleSortExpressions, "t.sold_at DESC, t.id DESC"))
 	_, _ = sb.WriteString(paginate(request.Limit, request.Page))
 	response, err := queryRows[models.Sale](ctx, q.dbRead, ctxt, sb.String(), cond.params...)
 	return response, total, err
@@ -141,7 +144,8 @@ func (q *saleRepository) FindSale(ctx context.Context, tx pgx.Tx, branchID, sale
 			WHERE f.sale_id = t.id
 		), '[]') AS fees`+saleFrom+`
 	WHERE t.id = $1
-		AND t.branch_id = $2`, saleID, branchID)
+		AND t.branch_id = $2
+		AND t.deleted_at IS NULL`, saleID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrSaleNotFound
 	}
@@ -155,6 +159,7 @@ func (q *saleRepository) LockSale(ctx context.Context, tx pgx.Tx, branchID, sale
 	FROM sales t
 	WHERE t.id = $1
 		AND t.branch_id = $2
+		AND t.deleted_at IS NULL
 	FOR UPDATE`, saleID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrSaleNotFound
@@ -221,7 +226,8 @@ func (q *saleRepository) FindSaleTax(ctx context.Context, tx pgx.Tx, branchID, t
 		, t.is_inclusive
 	FROM taxes t
 	WHERE t.id = $1
-		AND t.store_id = (SELECT b.store_id FROM branches b WHERE b.id = $2)`, taxID, branchID)
+		AND t.store_id = (SELECT b.store_id FROM branches b WHERE b.id = $2)
+		AND t.deleted_at IS NULL`, taxID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrTaxNotFound
 	}
@@ -235,7 +241,8 @@ func (q *saleRepository) FindSaleFee(ctx context.Context, tx pgx.Tx, branchID, f
 		, t.amount
 	FROM fees t
 	WHERE t.id = $1
-		AND t.branch_id = $2`, feeID, branchID)
+		AND t.branch_id = $2
+		AND t.deleted_at IS NULL`, feeID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrFeeNotFound
 	}
@@ -250,6 +257,7 @@ func (q *saleRepository) FindMDR(ctx context.Context, tx pgx.Tx, branchID uuid.U
 	WHERE t.branch_id = $1
 		AND t.type = $2
 		AND t.is_active
+		AND t.deleted_at IS NULL
 	ORDER BY t.id
 	LIMIT 1`, branchID, paymentMethod)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -264,8 +272,8 @@ func (q *saleRepository) CreateSale(ctx context.Context, tx pgx.Tx, request *mod
 		id
 		, branch_id
 		, receipt_number
-		, cashier_id
-		, cashier_name
+		, sold_at
+		, created_by
 		, shift_id
 		, payment_method
 		, subtotal
@@ -288,10 +296,11 @@ func (q *saleRepository) CreateSale(ctx context.Context, tx pgx.Tx, request *mod
 		, note
 		, created_at
 		, updated_at
+		, updated_by
 	) VALUES (COALESCE($26, uuidv7()), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23,
-		$24, $25, $25)
+		$24, $25, $25, $4)
 	RETURNING id`,
-		request.BranchID, request.ReceiptNumber, request.CashierID, request.CashierName, request.ShiftID, request.PaymentMethod,
+		request.BranchID, request.ReceiptNumber, request.SoldAt, by(ctx), request.ShiftID, request.PaymentMethod,
 		request.Subtotal, request.DiscountTotal, request.TaxID, request.TaxName, request.TaxRate, request.TaxTotal, request.ServiceCharge,
 		request.FeeTotal, request.Rounding, request.GrandTotal, request.PaidAmount, request.ChangeAmount, request.CostTotal, request.Profit,
 		request.MDRRate, request.MDRAmount, request.Label, request.Note, request.CreatedAt, nullID(request.ID))
@@ -301,7 +310,10 @@ func (q *saleRepository) CreateSale(ctx context.Context, tx pgx.Tx, request *mod
 	if IsForeignKeyViolation(err) {
 		return models.ErrReferenceNotFound
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return auditNew(ctx, tx, ctxt, "sales", request.CreatedAt, request.ID)
 }
 
 func (q *saleRepository) CreateSaleItem(ctx context.Context, tx pgx.Tx, request *models.SaleItemRecord) error {
@@ -331,17 +343,35 @@ func (q *saleRepository) CreateSaleFee(ctx context.Context, tx pgx.Tx, saleID uu
 
 func (q *saleRepository) FindSoldQuantities(ctx context.Context, tx pgx.Tx, saleID uuid.UUID) ([]*models.SoldQuantity, error) {
 	ctxt := "SaleRepository-FindSoldQuantities"
-	return queryRows[models.SoldQuantity](ctx, q.reader(tx), ctxt, `SELECT t.product_id
-		, t.product_name
-		, t.quantity
-	FROM sale_items t
-	WHERE t.sale_id = $1
-		AND t.product_id IS NOT NULL
-	ORDER BY t.id`, saleID)
+	return queryRows[models.SoldQuantity](ctx, q.reader(tx), ctxt, `SELECT x.product_id
+		, x.product_name
+		, x.quantity
+	FROM (
+		SELECT t.product_id
+			, MAX(t.product_name) AS product_name
+			, SUM(t.quantity) - COALESCE((
+				SELECT SUM(ri.quantity)
+				FROM return_items ri
+				JOIN returns r ON r.id = ri.return_id
+				WHERE r.sale_id = $1
+					AND r.deleted_at IS NULL
+					AND ri.product_id = t.product_id
+			), 0) AS quantity
+		FROM sale_items t
+		WHERE t.sale_id = $1
+			AND t.product_id IS NOT NULL
+		GROUP BY t.product_id
+	) x
+	WHERE x.quantity > 0
+	ORDER BY x.product_id`, saleID)
 }
 
-func (q *saleRepository) DeleteSale(ctx context.Context, tx pgx.Tx, saleID uuid.UUID) error {
+func (q *saleRepository) DeleteSale(ctx context.Context, tx pgx.Tx, saleID uuid.UUID, deletion *models.Deletion) error {
 	ctxt := "SaleRepository-DeleteSale"
-	_, err := execute(ctx, tx, ctxt, "DELETE FROM sales WHERE id = $1", saleID)
+	// the money it brought in is gone, and so is what was refunded of it
+	if _, err := deleteRows(ctx, tx, ctxt, "returns", "WHERE t.sale_id = $1 AND t.deleted_at IS NULL", []any{saleID}, deletion); err != nil {
+		return err
+	}
+	_, err := deleteRows(ctx, tx, ctxt, "sales", "WHERE t.id = $1 AND t.deleted_at IS NULL", []any{saleID}, deletion)
 	return err
 }

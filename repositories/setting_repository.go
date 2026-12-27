@@ -44,16 +44,33 @@ func (q *settingRepository) FindSetting(ctx context.Context, tx pgx.Tx, branchID
 
 func (q *settingRepository) SaveSetting(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, key string, value json.RawMessage, updatedAt time.Time) error {
 	ctxt := "SettingRepository-SaveSetting"
-	_, err := execute(ctx, q.writer(tx), ctxt, `INSERT INTO settings (
+	before, err := queryValue[json.RawMessage](ctx, tx, ctxt, "SELECT t.value FROM settings t WHERE t.branch_id = $1 AND t.key = $2 FOR NO KEY UPDATE", branchID, key)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if _, err = execute(ctx, tx, ctxt, `INSERT INTO settings (
 		branch_id
 		, key
 		, value
+		, created_by
+		, created_at
+		, updated_by
 		, updated_at
-	) VALUES ($1, $2, $3::jsonb, $4)
+	) VALUES ($1, $2, $3::jsonb, $5, $4, $5, $4)
 	ON CONFLICT (branch_id, key) DO UPDATE SET
 		value = EXCLUDED.value
-		, updated_at = EXCLUDED.updated_at`, branchID, key, value, updatedAt)
-	return err
+		, updated_at = EXCLUDED.updated_at
+		, updated_by = EXCLUDED.updated_by`, branchID, key, value, updatedAt, by(ctx)); err != nil {
+		return err
+	}
+	var old, current map[string]any
+	_ = json.Unmarshal(before, &old)
+	_ = json.Unmarshal(value, &current)
+	changed := changedAttributes(old, current)
+	if len(changed) == 0 {
+		return nil
+	}
+	return logChange(ctx, tx, ctxt, auditUpdated, "settings", "", updatedAt, &auditRow{ID: branchID, Document: map[string]any{"name": key}}, changed)
 }
 
 func (q *settingRepository) SyncBranchProfile(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, name, phone, address string, updatedAt time.Time) error {
@@ -63,12 +80,13 @@ func (q *settingRepository) SyncBranchProfile(ctx context.Context, tx pgx.Tx, br
 		, phone = COALESCE(NULLIF($3, ''), phone)
 		, address = COALESCE(NULLIF($4, ''), address)
 		, updated_at = $5
-	WHERE id = $1`, branchID, name, phone, address, updatedAt)
+		, updated_by = $6
+	WHERE id = $1`, branchID, name, phone, address, updatedAt, by(ctx))
 	return err
 }
 
 func (q *settingRepository) SyncStoreName(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, name string, updatedAt time.Time) error {
 	ctxt := "SettingRepository-SyncStoreName"
-	_, err := execute(ctx, tx, ctxt, "UPDATE stores SET name = $2, updated_at = $3 WHERE id = $1 AND name <> $2", storeID, name, updatedAt)
+	_, err := execute(ctx, tx, ctxt, "UPDATE stores SET name = $2, updated_at = $3, updated_by = $4 WHERE id = $1 AND name <> $2", storeID, name, updatedAt, by(ctx))
 	return err
 }

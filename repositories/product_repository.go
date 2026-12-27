@@ -41,7 +41,7 @@ type ProductRepository interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.ProductFilter,
-		deletedAt time.Time,
+		deletion *models.Deletion,
 	) (int64, error)
 	// NextSKU is the next free automatic SKU (P000001, P000002 …) of the store of a branch; with a nil tx the read pool is used.
 	NextSKU(
@@ -324,6 +324,7 @@ func (q *productRepository) FindProduct(
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT %s FROM product_details t %s LIMIT 1", productColumns, condition)
+	_, _ = sb.WriteString(lockRow(tx))
 	var row pgx.Row
 	if tx != nil {
 		row = tx.QueryRow(ctx, sb.String(), params...)
@@ -371,7 +372,9 @@ func (q *productRepository) CreateProduct(
 		, updated_at
 		, parent_id
 		, variant_name
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18)
+		, created_by
+		, updated_by
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19, $19)
 	RETURNING id`)
 	id, err := queryValue[uuid.UUID](ctx, tx, ctxt, sb.String(),
 		request.StoreID,
@@ -392,6 +395,7 @@ func (q *productRepository) CreateProduct(
 		request.UpdatedAt,
 		request.ParentID,
 		request.VariantName,
+		by(ctx),
 	)
 	if err != nil {
 		return nil, writeError(err, models.ErrProductConflict)
@@ -413,6 +417,8 @@ func (q *productRepository) CreateProduct(
 		, shelf_location
 		, created_at
 		, updated_at
+		, created_by
+		, updated_by
 	)
 	SELECT b.id
 		, $3
@@ -429,6 +435,8 @@ func (q *productRepository) CreateProduct(
 		, CASE WHEN b.id = $2 THEN $14 END
 		, $15
 		, $16
+		, $17
+		, $17
 	FROM branches b
 	WHERE b.store_id = $1`)
 	if _, err = execute(ctx, tx, ctxt, sb.String(),
@@ -448,7 +456,15 @@ func (q *productRepository) CreateProduct(
 		request.ShelfLocation,
 		request.CreatedAt,
 		request.UpdatedAt,
+		by(ctx),
 	); err != nil {
+		return nil, err
+	}
+	key, err := queryValue[uuid.UUID](ctx, tx, ctxt, "SELECT t.id FROM branch_products t WHERE t.branch_id = $1 AND t.product_id = $2", request.BranchID, id)
+	if err != nil {
+		return nil, err
+	}
+	if err = auditNew(ctx, tx, ctxt, "branch_products", request.CreatedAt, key); err != nil {
 		return nil, err
 	}
 	return q.FindProduct(ctx, tx, models.NewProductFilter().WithBranchIDs(request.BranchID).WithProductIDs(id))
@@ -507,51 +523,37 @@ func (q *productRepository) UpdateProduct(
 	branch.set(current.IsAvailable != request.IsAvailable, "is_available", request.IsAvailable)
 	branch.set(!equalPtr(current.MinimumStock, request.MinimumStock), "minimum_stock", request.MinimumStock)
 	branch.set(!equalPtr(current.ShelfLocation, request.ShelfLocation), "shelf_location", request.ShelfLocation)
-	if err = shared.apply(ctx, tx, ctxt, "products", current.ID, request.UpdatedAt); err != nil {
-		return nil, writeError(err, models.ErrProductConflict)
-	}
-	if err = branch.apply(ctx, tx, ctxt, "branch_products", current.BranchProductID, request.UpdatedAt); err != nil {
-		return nil, err
+	if len(shared.sets)+len(branch.sets) > 0 {
+		// one entry of the activity log for both rows
+		if err = audit(ctx, tx, ctxt, auditUpdated, "branch_products", "", request.UpdatedAt, func() error {
+			if err := shared.write(ctx, tx, ctxt, "products", current.ID, request.UpdatedAt); err != nil {
+				return err
+			}
+			return branch.write(ctx, tx, ctxt, "branch_products", current.BranchProductID, request.UpdatedAt)
+		}, current.BranchProductID); err != nil {
+			return nil, writeError(err, models.ErrProductConflict)
+		}
 	}
 	return q.FindProduct(ctx, tx, models.NewProductFilter().WithBranchIDs(request.BranchID).WithProductIDs(request.ID))
 }
 
-// DeleteProducts marks as deleted, for every branch of the store, (deleted_at, the caller's time.Now()) the products of the filter with their variants, and returns how many of the filter went.
+// DeleteProducts marks the products of the filter and their variants as deleted, for every branch of the store, and
+// returns how many of the filter went.
 func (q *productRepository) DeleteProducts(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.ProductFilter,
-	deletedAt time.Time,
+	deletion *models.Deletion,
 ) (int64, error) {
 	ctxt := "ProductRepository-DeleteProducts"
-	sb := pools.BuilderPool.Get()
-	defer pools.BuilderPool.Put(sb)
-	if len(request.ProductIDs) == 0 {
-		return 0, errors.New("product: refusing to delete without a condition")
-	}
-	sb.Reset()
-	_, _ = sb.WriteString(`WITH deleted AS (
-		UPDATE products t SET
-			deleted_at = $3
-			, updated_at = $3
-		WHERE (t.id = ANY($1) OR t.parent_id = ANY($1))
-			AND t.store_id IN (SELECT b.store_id FROM branches b WHERE b.id = ANY($2))
-			AND t.deleted_at IS NULL
-		RETURNING t.id
-	)
-	SELECT COUNT(1)
-	FROM deleted t
-	WHERE t.id = ANY($1)`)
-	var deleted int64
-	err := tx.QueryRow(ctx, sb.String(), request.ProductIDs, request.BranchIDs, deletedAt).Scan(&deleted)
-	if IsForeignKeyViolation(err) {
-		return 0, models.ErrProductInUse
-	}
+	params := []any{request.ProductIDs, request.BranchIDs}
+	const condition = "t.store_id IN (SELECT b.store_id FROM branches b WHERE b.id = ANY($2)) AND t.deleted_at IS NULL"
+	deleted, err := deleteRows(ctx, tx, ctxt, "products", "WHERE t.id = ANY($1) AND "+condition, params, deletion)
 	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, helper.Unexpected(err)
+		return 0, err
 	}
-	return deleted, nil
+	_, err = deleteRows(ctx, tx, ctxt, "products", "WHERE t.parent_id = ANY($1) AND "+condition, params, deletion)
+	return deleted, err
 }
 
 func (q *productRepository) buildCondition(request *models.ProductFilter, sb *strings.Builder) (condition string, params []any) {
@@ -699,34 +701,35 @@ func (q *productRepository) SetHasVariants(ctx context.Context, tx pgx.Tx, updat
 	_, err := execute(ctx, tx, ctxt, `UPDATE products t SET
 		has_variants = NOT t.has_variants
 		, updated_at = $2
+		, updated_by = $3
 	WHERE t.id = ANY($1)
-		AND t.has_variants <> EXISTS(SELECT 1 FROM products v WHERE v.parent_id = t.id AND v.deleted_at IS NULL)`, productIDs, updatedAt)
+		AND t.has_variants <> EXISTS(SELECT 1 FROM products v WHERE v.parent_id = t.id AND v.deleted_at IS NULL)`, productIDs, updatedAt, by(ctx))
 	return err
 }
 
 func (q *productRepository) UpdateInherited(ctx context.Context, tx pgx.Tx, parentID, branchID uuid.UUID, updatedAt time.Time) error {
 	ctxt := "ProductRepository-UpdateInherited"
 	if _, err := execute(ctx, tx, ctxt, `UPDATE products t SET
-		(name, item_type, category_id, unit, tax_id, track_stock, weight_grams, track_imei, ingredients, description, image_url, updated_at)
-			= (p.name, p.item_type, p.category_id, p.unit, p.tax_id, p.track_stock, p.weight_grams, p.track_imei, p.ingredients, p.description, p.image_url, $2)
+		(name, item_type, category_id, unit, tax_id, track_stock, weight_grams, track_imei, ingredients, description, image_url, updated_at, updated_by)
+			= (p.name, p.item_type, p.category_id, p.unit, p.tax_id, p.track_stock, p.weight_grams, p.track_imei, p.ingredients, p.description, p.image_url, $2, $3)
 	FROM products p
 	WHERE p.id = $1
 		AND t.parent_id = p.id
 		AND t.deleted_at IS NULL
 		AND (t.name, t.item_type, t.category_id, t.unit, t.tax_id, t.track_stock, t.weight_grams, t.track_imei, t.ingredients, t.description, t.image_url)
-			IS DISTINCT FROM (p.name, p.item_type, p.category_id, p.unit, p.tax_id, p.track_stock, p.weight_grams, p.track_imei, p.ingredients, p.description, p.image_url)`, parentID, updatedAt); err != nil {
+			IS DISTINCT FROM (p.name, p.item_type, p.category_id, p.unit, p.tax_id, p.track_stock, p.weight_grams, p.track_imei, p.ingredients, p.description, p.image_url)`, parentID, updatedAt, by(ctx)); err != nil {
 		return err
 	}
 	_, err := execute(ctx, tx, ctxt, `UPDATE branch_products t SET
-		(price_type, wholesale_prices, discount_type, discount_value, shelf_location, updated_at)
-			= (p.price_type, p.wholesale_prices, p.discount_type, p.discount_value, p.shelf_location, $3)
+		(price_type, wholesale_prices, discount_type, discount_value, shelf_location, updated_at, updated_by)
+			= (p.price_type, p.wholesale_prices, p.discount_type, p.discount_value, p.shelf_location, $3, $4)
 	FROM branch_products p
 	WHERE p.product_id = $1
 		AND p.branch_id = $2
 		AND t.branch_id = p.branch_id
 		AND t.product_id IN (SELECT v.id FROM products v WHERE v.parent_id = $1 AND v.deleted_at IS NULL)
 		AND (t.price_type, t.wholesale_prices, t.discount_type, t.discount_value, t.shelf_location)
-			IS DISTINCT FROM (p.price_type, p.wholesale_prices, p.discount_type, p.discount_value, p.shelf_location)`, parentID, branchID, updatedAt)
+			IS DISTINCT FROM (p.price_type, p.wholesale_prices, p.discount_type, p.discount_value, p.shelf_location)`, parentID, branchID, updatedAt, by(ctx))
 	return err
 }
 

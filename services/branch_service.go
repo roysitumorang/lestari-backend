@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -21,7 +20,7 @@ type BranchService interface {
 	// UpdateBranch saves a branch.
 	UpdateBranch(ctx context.Context, tx pgx.Tx, request *models.Branch) (*models.Branch, error)
 	// DeleteBranch deletes a branch with its users; the head office cannot be deleted.
-	DeleteBranch(ctx context.Context, tx pgx.Tx, storeID, branchID uuid.UUID, at time.Time) error
+	DeleteBranch(ctx context.Context, tx pgx.Tx, storeID, branchID uuid.UUID, deletion *models.Deletion) error
 	// CountBranches counts the branches of a store among branchIDs.
 	CountBranches(ctx context.Context, storeID uuid.UUID, branchIDs []uuid.UUID) (int64, error)
 }
@@ -70,7 +69,7 @@ func (q *branchService) UpdateBranch(ctx context.Context, tx pgx.Tx, request *mo
 	return response, nil
 }
 
-func (q *branchService) DeleteBranch(ctx context.Context, tx pgx.Tx, storeID, branchID uuid.UUID, at time.Time) error {
+func (q *branchService) DeleteBranch(ctx context.Context, tx pgx.Tx, storeID, branchID uuid.UUID, deletion *models.Deletion) error {
 	ctxt := "BranchService-DeleteBranch"
 	branch, err := q.FindBranch(ctx, tx, models.NewBranchFilter().WithStoreIDs(storeID).WithBranchIDs(branchID))
 	if err != nil {
@@ -79,7 +78,7 @@ func (q *branchService) DeleteBranch(ctx context.Context, tx pgx.Tx, storeID, br
 	if branch.IsHeadOffice {
 		return helper.Conflict("The head office cannot be deleted.")
 	}
-	if err = q.branchRepository.DeleteBranch(ctx, tx, branchID, at); err != nil {
+	if err = q.branchRepository.DeleteBranch(ctx, tx, branchID, deletion); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteBranch")
 	}
 	return err

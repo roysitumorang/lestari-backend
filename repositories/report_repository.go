@@ -41,13 +41,13 @@ func (q *reportRepository) FindProfitLoss(ctx context.Context, f *models.ReportF
 	ctxt := "ReportRepository-FindProfitLoss"
 	base := `WITH d AS (SELECT GENERATE_SERIES($2::date, $3::date, INTERVAL '1 day')::date AS date),
 		sa AS (
-			SELECT s.created_at::date AS date
+			SELECT s.sold_at::date AS date
 				, SUM(s.subtotal) AS gross_sales
 				, SUM(s.discount_total) AS discounts
 				, SUM(s.cost_total) AS cogs
 				, SUM(s.mdr_amount) AS mdr
 			FROM sales s
-			WHERE s.branch_id = $1 AND s.created_at::date BETWEEN $2::date AND $3::date
+			WHERE s.branch_id = $1 AND s.deleted_at IS NULL AND s.sold_at::date BETWEEN $2::date AND $3::date
 			GROUP BY 1
 		),
 		fe AS (
@@ -56,6 +56,7 @@ func (q *reportRepository) FindProfitLoss(ctx context.Context, f *models.ReportF
 				, SUM(amount) FILTER (WHERE type = 'expense') AS expense
 			FROM finance_entries
 			WHERE branch_id = $1
+				AND deleted_at IS NULL
 				AND entry_date BETWEEN $2::date AND $3::date
 			GROUP BY 1
 		)
@@ -91,17 +92,17 @@ func (q *reportRepository) FindCashFlow(ctx context.Context, f *models.ReportFil
 			, x.description
 			, x.amount
 		FROM (
-			SELECT s.created_at AS date, 'income' AS type, 'sale' AS source, s.payment_method AS category, 'Sale ' || s.receipt_number AS description, s.paid_amount AS amount
+			SELECT s.sold_at AS date, 'income' AS type, 'sale' AS source, s.payment_method AS category, 'Sale ' || s.receipt_number AS description, s.paid_amount AS amount
 			FROM sales s
-			WHERE s.branch_id = $1 AND s.created_at::date BETWEEN $2::date AND $3::date AND s.paid_amount > 0
+			WHERE s.branch_id = $1 AND s.deleted_at IS NULL AND s.sold_at::date BETWEEN $2::date AND $3::date AND s.paid_amount > 0
 			UNION ALL
 			SELECT f.entry_date::timestamptz, f.type, 'cash_entry', f.category, COALESCE(f.description, f.category), f.amount
 			FROM finance_entries f
-			WHERE f.branch_id = $1 AND f.entry_date BETWEEN $2::date AND $3::date
+			WHERE f.branch_id = $1 AND f.deleted_at IS NULL AND f.entry_date BETWEEN $2::date AND $3::date
 			UNION ALL
-			SELECT r.created_at, 'expense', 'refund', COALESCE(r.refund_method, 'cash'), 'Refund ' || r.return_number, r.refund_amount
+			SELECT r.returned_at, 'expense', 'refund', COALESCE(r.refund_method, 'cash'), 'Refund ' || r.return_number, r.refund_amount
 			FROM returns r
-			WHERE r.branch_id = $1 AND r.created_at::date BETWEEN $2::date AND $3::date AND r.refund_amount > 0
+			WHERE r.branch_id = $1 AND r.deleted_at IS NULL AND r.returned_at::date BETWEEN $2::date AND $3::date AND r.refund_amount > 0
 		) x
 		WHERE ($4 = '' OR x.type = $4)
 			AND ($5 = '' OR x.description ILIKE '%' || $5 || '%' OR x.category ILIKE '%' || $5 || '%')`
@@ -113,7 +114,7 @@ func (q *reportRepository) FindCashFlow(ctx context.Context, f *models.ReportFil
 
 func (q *reportRepository) FindDailySales(ctx context.Context, f *models.ReportFilter) ([]*models.DailySalesRow, *models.DailySalesSummary, int64, error) {
 	ctxt := "ReportRepository-FindDailySales"
-	base := `SELECT s.created_at::date::text AS date
+	base := `SELECT s.sold_at::date::text AS date
 			, COUNT(1) AS transaction_count
 			, SUM(s.subtotal) AS gross_sales
 			, SUM(s.discount_total) AS discounts
@@ -121,7 +122,7 @@ func (q *reportRepository) FindDailySales(ctx context.Context, f *models.ReportF
 			, SUM(s.subtotal - s.discount_total) AS net_sales
 			, SUM(s.profit) AS profit
 		FROM sales s
-		WHERE s.branch_id = $1 AND s.created_at::date BETWEEN $2::date AND $3::date
+		WHERE s.branch_id = $1 AND s.deleted_at IS NULL AND s.sold_at::date BETWEEN $2::date AND $3::date
 		GROUP BY 1`
 	return findReport[models.DailySalesRow, models.DailySalesSummary](ctx, q.dbRead, ctxt, f, false, base, "1", sprintf(`SELECT COALESCE(SUM(transaction_count), 0)::bigint AS transaction_count
 		, COALESCE(SUM(gross_sales), 0) AS gross_sales
@@ -136,11 +137,11 @@ func (q *reportRepository) FindSalesTransactions(ctx context.Context, f *models.
 	ctxt := "ReportRepository-FindSalesTransactions"
 	base := `SELECT ` + reportSaleColumns + `
 		FROM sales s
-		WHERE s.branch_id = $1 AND s.created_at::date BETWEEN $2::date AND $3::date
+		WHERE s.branch_id = $1 AND s.deleted_at IS NULL AND s.sold_at::date BETWEEN $2::date AND $3::date
 			AND ($4 = '' OR s.payment_method = $4)
-			AND ($5::uuid IS NULL OR s.cashier_id = $5::uuid)
+			AND ($5::uuid IS NULL OR s.created_by = $5::uuid)
 			AND ($6 = '' OR s.receipt_number ILIKE '%' || $6 || '%')`
-	return findReport[models.ReportSale, models.SalesTransactionsSummary](ctx, q.dbRead, ctxt, f, true, base, "s.created_at DESC", sprintf(`SELECT COUNT(1) AS transaction_count
+	return findReport[models.ReportSale, models.SalesTransactionsSummary](ctx, q.dbRead, ctxt, f, true, base, "s.sold_at DESC", sprintf(`SELECT COUNT(1) AS transaction_count
 		, COALESCE(SUM(grand_total), 0) AS grand_total
 		, COALESCE(SUM(profit), 0) AS profit
 	FROM (%s) t`, base), f.BranchID, f.StartDate, f.EndDate, f.PaymentMethod, f.CashierID, f.Keyword)
@@ -166,7 +167,7 @@ func (q *reportRepository) FindSalesByProduct(ctx context.Context, f *models.Rep
 		FROM sale_items i JOIN sales s ON s.id = i.sale_id
 		LEFT JOIN products p ON p.id = i.product_id
 		LEFT JOIN categories c ON c.id = COALESCE(i.category_id, p.category_id)
-		WHERE s.branch_id = $1 AND s.created_at::date BETWEEN $2::date AND $3::date
+		WHERE s.branch_id = $1 AND s.deleted_at IS NULL AND s.sold_at::date BETWEEN $2::date AND $3::date
 			AND ($4::uuid IS NULL OR COALESCE(i.category_id, p.category_id) = $4::uuid)
 			AND ($5 = '' OR CONCAT_WS(' / ', i.product_name, i.variant_name) ILIKE '%%' || $5 || '%%' OR p.sku ILIKE '%%' || $5 || '%%')
 		GROUP BY 1`, id, name, sku)
@@ -187,7 +188,7 @@ func (q *reportRepository) FindSalesByCategory(ctx context.Context, f *models.Re
 		FROM sale_items i JOIN sales s ON s.id = i.sale_id
 		LEFT JOIN products p ON p.id = i.product_id
 		LEFT JOIN categories c ON c.id = COALESCE(i.category_id, p.category_id)
-		WHERE s.branch_id = $1 AND s.created_at::date BETWEEN $2::date AND $3::date
+		WHERE s.branch_id = $1 AND s.deleted_at IS NULL AND s.sold_at::date BETWEEN $2::date AND $3::date
 			AND ($4 = '' OR c.name ILIKE '%' || $4 || '%')
 		GROUP BY 1`
 	return findReport[models.SalesByCategoryRow, models.SalesByCategorySummary](ctx, q.dbRead, ctxt, f, false, base, "net_sales DESC", sprintf(`SELECT COALESCE(SUM(quantity_sold), 0) AS quantity_sold
@@ -221,32 +222,32 @@ func (q *reportRepository) FindCapital(ctx context.Context, f *models.ReportFilt
 
 func (q *reportRepository) FindSaleFees(ctx context.Context, f *models.ReportFilter) ([]*models.FeeRow, *models.FeeSummary, int64, error) {
 	ctxt := "ReportRepository-FindSaleFees"
-	base := `SELECT s.created_at
+	base := `SELECT s.sold_at
 			, s.receipt_number
-			, s.cashier_name
+			, (SELECT u.name FROM users u WHERE u.id = s.created_by) AS cashier_name
 			, f.fee_name
 			, f.amount
 		FROM sale_fees f
 		JOIN sales s ON s.id = f.sale_id
-		WHERE s.branch_id = $1 AND s.created_at::date BETWEEN $2::date AND $3::date
-			AND ($4::uuid IS NULL OR s.cashier_id = $4::uuid)
+		WHERE s.branch_id = $1 AND s.deleted_at IS NULL AND s.sold_at::date BETWEEN $2::date AND $3::date
+			AND ($4::uuid IS NULL OR s.created_by = $4::uuid)
 			AND ($5 = '' OR s.payment_method = $5)
 			AND ($6 = '' OR s.receipt_number ILIKE '%' || $6 || '%')`
-	return findReport[models.FeeRow, models.FeeSummary](ctx, q.dbRead, ctxt, f, true, base, "s.created_at DESC", sprintf(`SELECT COALESCE(SUM(amount), 0) AS total_amount
+	return findReport[models.FeeRow, models.FeeSummary](ctx, q.dbRead, ctxt, f, true, base, "s.sold_at DESC", sprintf(`SELECT COALESCE(SUM(amount), 0) AS total_amount
 		, COUNT(DISTINCT receipt_number) AS transaction_count
 	FROM (%s) t`, base), f.BranchID, f.StartDate, f.EndDate, f.CashierID, f.PaymentMethod, f.Keyword)
 }
 
 func (q *reportRepository) FindTaxes(ctx context.Context, f *models.ReportFilter) ([]*models.TaxReportRow, *models.TaxReportSummary, int64, error) {
 	ctxt := "ReportRepository-FindTaxes"
-	base := `SELECT s.created_at::date::text AS date
+	base := `SELECT s.sold_at::date::text AS date
 			, COALESCE(s.tax_name, 'Tax') AS tax_name
 			, s.tax_rate AS rate
 			, COUNT(1) AS transaction_count
 			, SUM(s.subtotal - s.discount_total + s.service_charge) AS taxable_amount
 			, SUM(s.tax_total) AS tax_amount
 		FROM sales s
-		WHERE s.branch_id = $1 AND s.created_at::date BETWEEN $2::date AND $3::date
+		WHERE s.branch_id = $1 AND s.deleted_at IS NULL AND s.sold_at::date BETWEEN $2::date AND $3::date
 			AND s.tax_total > 0
 		GROUP BY 1, 2, 3`
 	return findReport[models.TaxReportRow, models.TaxReportSummary](ctx, q.dbRead, ctxt, f, true, base, "date DESC, tax_name", sprintf(`SELECT COALESCE(SUM(taxable_amount), 0) AS taxable_amount
@@ -264,7 +265,8 @@ func (q *reportRepository) FindBranches(ctx context.Context, f *models.ReportFil
 			, COALESCE(ROUND(AVG(s.grand_total), 2), 0) AS average_basket
 		FROM branches b
 		LEFT JOIN sales s ON s.branch_id = b.id
-			AND s.created_at::date BETWEEN $2::date AND $3::date
+			AND s.deleted_at IS NULL
+			AND s.sold_at::date BETWEEN $2::date AND $3::date
 		WHERE b.store_id = $1
 			AND b.deleted_at IS NULL
 		GROUP BY b.id`
@@ -289,6 +291,7 @@ func (q *reportRepository) FindStockTransfers(ctx context.Context, f *models.Rep
 		JOIN branches fb ON fb.id = t.from_branch_id
 		JOIN branches tb ON tb.id = t.to_branch_id
 		WHERE t.store_id = $1
+			AND t.deleted_at IS NULL
 			AND (t.from_branch_id = $2 OR t.to_branch_id = $2)
 			AND t.transfer_date BETWEEN $3::date AND $4::date
 			AND ($5 = '' OR ($5 = 'out' AND t.from_branch_id = $2) OR ($5 = 'in' AND t.to_branch_id = $2))
@@ -312,6 +315,7 @@ func (q *reportRepository) FindStockTransferConfirmations(ctx context.Context, f
 		JOIN branches fb ON fb.id = t.from_branch_id
 		JOIN branches tb ON tb.id = t.to_branch_id
 		WHERE t.store_id = $1
+			AND t.deleted_at IS NULL
 			AND (t.from_branch_id = $2 OR t.to_branch_id = $2)
 			AND t.transfer_date BETWEEN $3::date AND $4::date
 			AND ($5 = '' OR ($5 = 'out' AND t.from_branch_id = $2) OR ($5 = 'in' AND t.to_branch_id = $2))

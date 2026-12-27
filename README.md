@@ -168,6 +168,21 @@ explicit handler documented with a Swagger example (178 operations). The convent
 - Stock changes only in `StockRepository.ChangeStock`, which writes its history line; a product with ingredients moves the stock of its ingredients.
 - JSON attribute names are lower-case `snake_case` everywhere.
 
+### Who changed what
+
+- Every business table has `created_by`, `created_at`, `updated_by`, `updated_at`, `deleted_by`, `deleted_at` and
+  `deletion_reason`. Times come from Go. Rows that never change (stock history, uploads, the activity log) only have the first
+  two; the lines of a sale, return, opname or transfer follow their document.
+- Nothing is really deleted. Every delete endpoint needs `{"deletion_reason": "…"}`, and the database refuses a deleted row
+  without a user, a time and a reason. A new query on such a table needs `deleted_at IS NULL`.
+- The signed-in user travels in the context (`models.WithAuditor`); repositories read it with `by(ctx)`.
+- `repositories/audit.go` writes the activity log: `audit` locks the rows (`FOR NO KEY UPDATE`), runs the write, and stores what
+  changed as `{attribute: [old, new]}` in the same transaction; `auditNew` and `deleteRows` do the same for new and deleted rows.
+  Passwords, tokens and codes never get into it.
+- A record read inside a transaction is locked, so an update reads, compares and writes without anyone in between.
+- `cashier_name` and `actor_name` in answers are the current name of the user. Product, tax and fee names stay on a sale as they
+  were. `sold_at` and `returned_at` are when it happened; `created_at` is when the server stored it, later for offline records.
+
 The reports are defined once each (row, summary, SQL, export columns) and share one runner
 (`repositories/report_details.go`), so a list, its summary and its export always agree.
 
@@ -260,7 +275,7 @@ or when a message is built with `+` / `fmt.Sprintf` instead of a template. Termi
   row with `parent_sku` and `variant_name` adds a variant to the product with that SKU, which must come first.
 - **Barcodes:** a product or variant without one gets the next EAN-13 starting with `200`, a range GS1 keeps for use inside
   a shop. Manufacturers' barcodes are stored as scanned. A barcode is unique in the store.
-- **Background jobs** (stock recalculation, data reset, daily sales rebuild, invitations) are rows of the `jobs`
+- **Background jobs** (stock recalculation, daily sales rebuild, invitations) are rows of the `jobs`
   table; Kafka tells the server which one to run. See [Background jobs](#background-jobs).
 
 ### Endpoints beyond the back-office contract

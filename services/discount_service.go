@@ -33,6 +33,7 @@ type DiscountService interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.DiscountFilter,
+		deletion *models.Deletion,
 	) error
 }
 
@@ -94,8 +95,9 @@ func (q *discountService) DeleteDiscounts(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.DiscountFilter,
+	deletion *models.Deletion,
 ) error {
-	deleted, err := q.discountRepository.DeleteDiscounts(ctx, tx, request)
+	deleted, err := q.discountRepository.DeleteDiscounts(ctx, tx, request, deletion)
 	if err != nil {
 		return err
 	}

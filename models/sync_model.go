@@ -160,7 +160,7 @@ type SyncSale struct {
 	ID uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74"`
 	// unique in the branch; give every phone its own prefix
 	ReceiptNumber string          `json:"receipt_number" example:"S/20261108/A7K2-0001"`
-	CreatedAt     time.Time       `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
+	SoldAt        time.Time       `json:"sold_at" example:"2026-11-08T10:32:00+07:00"`
 	ShiftID       *uuid.UUID      `json:"shift_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"`
 	PaymentMethod string          `json:"payment_method" example:"cash" enums:"cash,debit,credit_card,qris,e_wallet,bank_transfer,other"`
 	Items         []*SyncSaleItem `json:"items"`
@@ -183,9 +183,9 @@ type SyncSale struct {
 
 // SyncReturn is goods a customer returned to a phone; the refund is worked out from what was paid for them.
 type SyncReturn struct {
-	ID        uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d75"`
-	SaleID    uuid.UUID `json:"sale_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74"`
-	CreatedAt time.Time `json:"created_at" example:"2026-11-08T11:05:00+07:00"`
+	ID         uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d75"`
+	SaleID     uuid.UUID `json:"sale_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74"`
+	ReturnedAt time.Time `json:"returned_at" example:"2026-11-08T11:05:00+07:00"`
 	// the shift whose drawer paid the refund
 	ShiftID      *uuid.UUID           `json:"shift_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"`
 	RefundMethod string               `json:"refund_method" example:"cash"`
@@ -218,6 +218,5 @@ type SyncUploadResponse struct {
 type SyncContext struct {
 	StoreID,
 	BranchID uuid.UUID
-	Actor Actor
-	At    time.Time
+	At time.Time
 }

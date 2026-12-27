@@ -88,17 +88,33 @@ definitions:
       action:
         example: settings_updated
         type: string
+      changes:
+        description: Changes holds the old and the new value of every attribute that
+          changed
+        type: object
       created_at:
         example: "2026-11-08T10:32:00+07:00"
         type: string
       description:
         example: Updated store settings
         type: string
+      entity:
+        description: Entity and EntityID name the record that was changed; empty for
+          a sign-in
+        example: products
+        type: string
+      entity_id:
+        example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b
+        type: string
       id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a
         type: string
       ip_address:
         example: 203.0.113.7
+        type: string
+      reason:
+        description: Reason is why something was deleted
+        example: Entered twice
         type: string
       user_agent:
         example: Mozilla/5.0
@@ -272,6 +288,9 @@ definitions:
     type: object
   models.BulkDeleteRequest:
     properties:
+      deletion_reason:
+        example: Entered twice
+        type: string
       ids:
         example:
         - 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a
@@ -607,6 +626,12 @@ definitions:
         minimum: 0
         type: number
     type: object
+  models.DeleteRequest:
+    properties:
+      deletion_reason:
+        example: Entered twice
+        type: string
+    type: object
   models.DeletedResponse:
     properties:
       deleted:
@@ -754,14 +779,14 @@ definitions:
       cashier_name:
         example: Abigael Lestari
         type: string
-      created_at:
-        example: "2026-11-08T10:32:00+07:00"
-        type: string
       fee_name:
         example: Packaging
         type: string
       receipt_number:
         example: S/20261108/0007
+        type: string
+      sold_at:
+        example: "2026-11-08T10:32:00+07:00"
         type: string
     type: object
   models.FeeSummary:
@@ -958,16 +983,6 @@ definitions:
         type: string
       title:
         example: Transfer accepted
-        type: string
-    type: object
-  models.OTPSentResponse:
-    properties:
-      expires_in:
-        example: 300
-        type: integer
-      sent_to:
-        description: where the code went, masked; only for the data-reset code
-        example: d***@lestari.id
         type: string
     type: object
   models.PasswordConfirmRequest:
@@ -1609,9 +1624,6 @@ definitions:
       cashier_name:
         example: Abigael Lestari
         type: string
-      created_at:
-        example: "2026-11-08T10:32:00+07:00"
-        type: string
       grand_total:
         example: 163000
         type: number
@@ -1639,6 +1651,9 @@ definitions:
       service_charge:
         example: 0
         type: number
+      sold_at:
+        example: "2026-11-08T10:32:00+07:00"
+        type: string
       staff_email:
         example: abigael@lestari.id
         type: string
@@ -1652,33 +1667,6 @@ definitions:
         items:
           $ref: '#/definitions/models.ReportSale'
         type: array
-    type: object
-  models.ResetDataRequest:
-    properties:
-      data_types:
-        example:
-        - sales
-        - shifts
-        items:
-          type: string
-        type: array
-      month:
-        example: 10
-        type: integer
-      otp:
-        example: "123456"
-        type: string
-      scope:
-        description: all, or only one year or month of the dated data
-        enum:
-        - all
-        - year
-        - month
-        example: month
-        type: string
-      year:
-        example: 2026
-        type: integer
     type: object
   models.Return:
     properties:
@@ -1712,6 +1700,11 @@ definitions:
         type: string
       return_number:
         example: RJ/20261108/0001
+        type: string
+      returned_at:
+        description: when the goods came back; created_at is later for a return made
+          offline
+        example: "2026-11-08T10:32:00+07:00"
         type: string
       sale_id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a
@@ -1859,6 +1852,10 @@ definitions:
       service_charge:
         example: 0
         type: number
+      sold_at:
+        description: when the customer paid; created_at is later for a sale made offline
+        example: "2026-11-08T10:32:00+07:00"
+        type: string
       subtotal:
         example: 150000
         type: number
@@ -1928,11 +1925,6 @@ definitions:
     type: object
   models.SaleRequest:
     properties:
-      created_at:
-        description: when the sale happened (ISO 8601); now when empty, for sales
-          made offline
-        example: "2026-11-08T10:32:00+07:00"
-        type: string
       discount_total:
         description: manual discount on the whole sale
         example: 5000
@@ -1974,6 +1966,11 @@ definitions:
         type: string
       shift_id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f
+        type: string
+      sold_at:
+        description: when the sale happened (ISO 8601); now when empty, for sales
+          made offline
+        example: "2026-11-08T10:32:00+07:00"
         type: string
       tax_id:
         description: the default tax of the branch applies when empty
@@ -2195,14 +2192,14 @@ definitions:
       amount:
         example: 15000
         type: number
-      created_at:
-        example: "2026-11-08T12:10:00+07:00"
-        type: string
       description:
         example: Ice
         type: string
       id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d73
+        type: string
+      spent_at:
+        example: "2026-11-08T12:10:00+07:00"
         type: string
     type: object
   models.ShiftExpenseRequest:
@@ -3041,9 +3038,6 @@ definitions:
     type: object
   models.SyncReturn:
     properties:
-      created_at:
-        example: "2026-11-08T11:05:00+07:00"
-        type: string
       id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d75
         type: string
@@ -3057,6 +3051,9 @@ definitions:
       refund_method:
         example: cash
         type: string
+      returned_at:
+        example: "2026-11-08T11:05:00+07:00"
+        type: string
       sale_id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d74
         type: string
@@ -3067,9 +3064,6 @@ definitions:
     type: object
   models.SyncSale:
     properties:
-      created_at:
-        example: "2026-11-08T10:32:00+07:00"
-        type: string
       discount_total:
         description: discount on the whole sale
         example: 1000
@@ -3121,6 +3115,9 @@ definitions:
         type: number
       shift_id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f
+        type: string
+      sold_at:
+        example: "2026-11-08T10:32:00+07:00"
         type: string
       tax_id:
         example: 019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6c
@@ -4302,6 +4299,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -4568,6 +4571,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -4829,6 +4838,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -5194,6 +5209,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -5513,6 +5534,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -5793,6 +5820,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -6707,6 +6740,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -7013,6 +7052,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -9555,6 +9600,7 @@ paths:
         type: string
       - description: sort field
         enum:
+        - sold_at
         - created_at
         - receipt_number
         - cashier_name
@@ -9687,6 +9733,7 @@ paths:
         type: string
       - description: sort field
         enum:
+        - returned_at
         - created_at
         - return_number
         - refund_method
@@ -9840,6 +9887,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -10326,111 +10379,6 @@ paths:
       summary: Update the settings of the receipt
       tags:
       - Settings
-  /settings/reset-data:
-    post:
-      description: Deletes the chosen kinds of data of the active branch in a background
-        job, after the owner confirms with the code of POST /settings/reset-data/otp.
-        Dated data (sales, shifts) can be limited to a year or a month. This cannot
-        be undone.
-      parameters:
-      - description: what to delete
-        in: body
-        name: request
-        required: true
-        schema:
-          $ref: '#/definitions/models.ResetDataRequest'
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/models.JobResponse'
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "403":
-          description: Forbidden
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "422":
-          description: Unprocessable Entity
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Reset data
-      tags:
-      - Settings
-  /settings/reset-data/otp:
-    post:
-      description: Only the owner can reset data. The code goes to the owner's email.
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/models.OTPSentResponse'
-              type: object
-        "401":
-          description: Unauthorized
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "403":
-          description: Forbidden
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "429":
-          description: Too Many Requests
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-        "502":
-          description: Bad Gateway
-          schema:
-            allOf:
-            - $ref: '#/definitions/helper.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/helper.ErrorData'
-              type: object
-      summary: Send the data-reset code
-      tags:
-      - Settings
   /settings/rounding:
     get:
       responses:
@@ -10856,6 +10804,12 @@ paths:
         name: expense_id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "200":
           description: OK
@@ -11045,6 +10999,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -11490,6 +11450,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -12002,6 +11968,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content
@@ -12493,6 +12465,12 @@ paths:
         name: id
         required: true
         type: string
+      - description: why
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.DeleteRequest'
       responses:
         "204":
           description: No Content

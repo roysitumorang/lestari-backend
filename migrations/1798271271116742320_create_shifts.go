@@ -21,8 +21,7 @@ func init() {
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, branch_id UUID NOT NULL REFERENCES branches (id) ON UPDATE CASCADE ON DELETE CASCADE
 					, cash_drawer_id UUID REFERENCES cash_drawers (id) ON UPDATE CASCADE ON DELETE SET NULL
-					, cashier_id UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE SET NULL
-					, opened_at timestamptz NOT NULL DEFAULT now()
+					, opened_at timestamptz NOT NULL
 					, closed_at timestamptz
 					, opening_cash numeric(18,2) NOT NULL DEFAULT 0
 					, actual_cash numeric(18,2)
@@ -31,6 +30,15 @@ func init() {
 					, closing_denominations jsonb NOT NULL DEFAULT '[]'
 					-- required when actual_cash is not the expected cash
 					, difference_reason text
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, created_at timestamptz NOT NULL
+					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, updated_at timestamptz NOT NULL
+					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, deleted_at timestamptz
+					, deletion_reason text
+					-- a deleted row says who deleted it, when and why
+					, CONSTRAINT shifts_check_deleted CHECK (NUM_NONNULLS(deleted_by, deleted_at, NULLIF(TRIM(deletion_reason), '')) IN (0, 3))
 				)`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

@@ -3,7 +3,6 @@ package repositories
 import (
 	"context"
 	"errors"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -20,7 +19,7 @@ type BranchRepository interface {
 	// UpdateBranch writes only the attributes that differ from the stored ones.
 	UpdateBranch(ctx context.Context, tx pgx.Tx, request *models.Branch) (*models.Branch, error)
 	// DeleteBranch marks a branch and its users as deleted.
-	DeleteBranch(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, deletedAt time.Time) error
+	DeleteBranch(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, deletion *models.Deletion) error
 	// CountBranches counts the branches of a store among branchIDs.
 	CountBranches(ctx context.Context, storeID uuid.UUID, branchIDs []uuid.UUID) (int64, error)
 }
@@ -92,7 +91,7 @@ func (q *branchRepository) FindBranches(ctx context.Context, request *models.Bra
 func (q *branchRepository) FindBranch(ctx context.Context, tx pgx.Tx, request *models.BranchFilter) (*models.Branch, error) {
 	ctxt := "BranchRepository-FindBranch"
 	condition := q.buildCondition(request)
-	response, err := queryRow[models.Branch](ctx, q.reader(tx), ctxt, "SELECT "+branchColumns+" FROM branches t "+condition.where()+" LIMIT 1", condition.params...)
+	response, err := queryRow[models.Branch](ctx, q.reader(tx), ctxt, "SELECT "+branchColumns+" FROM branches t "+condition.where()+" LIMIT 1"+lockRow(tx), condition.params...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrBranchNotFound
 	}
@@ -111,7 +110,9 @@ func (q *branchRepository) CreateBranch(ctx context.Context, tx pgx.Tx, request 
 		, address
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		, created_by
+		, updated_by
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
 	RETURNING id`,
 		request.StoreID,
 		request.Name,
@@ -122,8 +123,12 @@ func (q *branchRepository) CreateBranch(ctx context.Context, tx pgx.Tx, request 
 		request.Address,
 		request.CreatedAt,
 		request.UpdatedAt,
+		by(ctx),
 	)
 	if err != nil {
+		return nil, err
+	}
+	if err = auditNew(ctx, tx, ctxt, "branches", request.CreatedAt, id); err != nil {
 		return nil, err
 	}
 	return q.FindBranch(ctx, tx, models.NewBranchFilter().WithBranchIDs(id))
@@ -161,12 +166,12 @@ func (q *branchRepository) UpdateBranch(ctx context.Context, tx pgx.Tx, request 
 	return q.FindBranch(ctx, tx, models.NewBranchFilter().WithBranchIDs(request.ID))
 }
 
-func (q *branchRepository) DeleteBranch(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, deletedAt time.Time) error {
+func (q *branchRepository) DeleteBranch(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, deletion *models.Deletion) error {
 	ctxt := "BranchRepository-DeleteBranch"
-	if _, err := execute(ctx, tx, ctxt, "UPDATE users SET deleted_at = $2 WHERE branch_id = $1 AND deleted_at IS NULL", branchID, deletedAt); err != nil {
+	if _, err := deleteRows(ctx, tx, ctxt, "users", "WHERE t.branch_id = $1 AND t.deleted_at IS NULL", []any{branchID}, deletion); err != nil {
 		return err
 	}
-	_, err := execute(ctx, tx, ctxt, "UPDATE branches SET deleted_at = $2, updated_at = $2 WHERE id = $1 AND deleted_at IS NULL", branchID, deletedAt)
+	_, err := deleteRows(ctx, tx, ctxt, "branches", "WHERE t.id = $1 AND t.deleted_at IS NULL", []any{branchID}, deletion)
 	return err
 }
 

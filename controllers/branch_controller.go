@@ -164,13 +164,13 @@ func (q *branchController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidateBranch")
 		return err
 	}
-	branch, err := q.branchService.FindBranch(ctx, nil, filter)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrFindBranch")
-		return branchError(err)
-	}
 	var response *models.Branch
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
+		branch, err := q.branchService.FindBranch(ctx, tx, filter)
+		if err != nil {
+			helper.LogError(ctx, err, ctxt, "ErrFindBranch")
+			return branchError(err)
+		}
 		request.Apply(branch).UpdatedAt = time.Now()
 		if response, err = q.branchService.UpdateBranch(ctx, tx, branch); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrUpdateBranch")
@@ -187,7 +187,8 @@ func (q *branchController) V1Update(c fiber.Ctx) error {
 //	@Summary		Delete a branch
 //	@Description	Only the owner. The users of the branch are deleted with it; the head office cannot be deleted.
 //	@Tags			Branches
-//	@Param			id	path	string	true	"branch id (UUID)"
+//	@Param			id		path	string					true	"branch id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		403	{object}	helper.Response{data=helper.ErrorData}
@@ -202,8 +203,13 @@ func (q *branchController) V1Delete(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
 		return err
 	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
+		return err
+	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
-		err := q.branchService.DeleteBranch(ctx, tx, currentStoreID(c), branchID, time.Now())
+		err := q.branchService.DeleteBranch(ctx, tx, currentStoreID(c), branchID, deletion)
 		if err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrDeleteBranch")
 		}

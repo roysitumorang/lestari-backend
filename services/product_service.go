@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"slices"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -37,7 +36,7 @@ type ProductService interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.ProductFilter,
-		deletedAt time.Time,
+		deletion *models.Deletion,
 	) error
 	// NextSKU is the SKU a new product gets when none is sent.
 	NextSKU(
@@ -137,7 +136,7 @@ func (q *productService) CreateProduct(
 	if len(request.VariantRequests) == 0 {
 		return response, q.afterCreate(ctx, tx, request, response)
 	}
-	if err = q.saveVariants(ctx, tx, response, request.VariantRequests, request.Actor, request.UpdatedAt); err != nil {
+	if err = q.saveVariants(ctx, tx, response, request.VariantRequests, request.UpdatedAt); err != nil {
 		return nil, err
 	}
 	return q.FindProduct(ctx, tx, models.NewProductFilter().WithBranchIDs(request.BranchID).WithProductIDs(response.ID))
@@ -182,7 +181,7 @@ func (q *productService) UpdateProduct(
 	if request.VariantRequests == nil {
 		return response, nil
 	}
-	if err = q.saveVariants(ctx, tx, response, request.VariantRequests, request.Actor, request.UpdatedAt); err != nil {
+	if err = q.saveVariants(ctx, tx, response, request.VariantRequests, request.UpdatedAt); err != nil {
 		return nil, err
 	}
 	return q.FindProduct(ctx, tx, filter.WithProductIDs(response.ID))
@@ -194,7 +193,7 @@ func (q *productService) DeleteProducts(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.ProductFilter,
-	deletedAt time.Time,
+	deletion *models.Deletion,
 ) error {
 	var variantIDs, parentIDs []uuid.UUID
 	for _, productID := range request.ProductIDs {
@@ -211,7 +210,7 @@ func (q *productService) DeleteProducts(
 			return err
 		}
 	}
-	deleted, err := q.productRepository.DeleteProducts(ctx, tx, request, deletedAt)
+	deleted, err := q.productRepository.DeleteProducts(ctx, tx, request, deletion)
 	if err != nil {
 		return err
 	}
@@ -221,5 +220,5 @@ func (q *productService) DeleteProducts(
 	if len(parentIDs) == 0 {
 		return nil
 	}
-	return q.productRepository.SetHasVariants(ctx, tx, deletedAt, parentIDs...)
+	return q.productRepository.SetHasVariants(ctx, tx, deletion.At, parentIDs...)
 }

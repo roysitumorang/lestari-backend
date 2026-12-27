@@ -34,6 +34,15 @@ func (q *base) reader(tx pgx.Tx) Querier {
 	return q.dbRead
 }
 
+// lockRow ends the query of one record t. What a transaction reads it may change, so nobody else changes it before the
+// transaction ends; a read outside a transaction locks nothing.
+func lockRow(tx pgx.Tx) string {
+	if tx == nil {
+		return ""
+	}
+	return " FOR NO KEY UPDATE OF t"
+}
+
 // writer runs a write inside tx when there is one, otherwise directly on the write pool.
 func (q *base) writer(tx pgx.Tx) Querier {
 	if tx != nil {
@@ -129,18 +138,28 @@ func (q *changes) set(differs bool, column string, value any, cast ...string) {
 	q.sets = append(q.sets, helper.Sprintf("%s = $%d%s", column, len(q.params), strings.Join(cast, "")))
 }
 
-// apply executes the UPDATE of the row with this id, adding updated_at (the caller's time.Now()). Without any
-// difference nothing is executed and updated_at stays as it was.
-func (q *changes) apply(ctx context.Context, db Querier, ctxt, table string, id uuid.UUID, updatedAt time.Time) error {
+// apply executes the UPDATE of the row with this id and logs it, adding updated_at (the caller's time.Now()) and
+// updated_by. Without any difference nothing is executed and both stay as they were.
+func (q *changes) apply(ctx context.Context, tx pgx.Tx, ctxt, table string, id uuid.UUID, updatedAt time.Time) error {
+	if len(q.sets) == 0 {
+		return nil
+	}
+	return audit(ctx, tx, ctxt, auditUpdated, table, "", updatedAt, func() error {
+		return q.write(ctx, tx, ctxt, table, id, updatedAt)
+	}, id)
+}
+
+// write executes the UPDATE without logging it.
+func (q *changes) write(ctx context.Context, db Querier, ctxt, table string, id uuid.UUID, updatedAt time.Time) error {
 	if len(q.sets) == 0 {
 		return nil
 	}
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
-	params := slices.Concat(q.params, []any{updatedAt, id})
+	params := slices.Concat(q.params, []any{updatedAt, by(ctx), id})
 	n := len(params)
-	_, _ = fmt.Fprintf(sb, "UPDATE %s SET %s, updated_at = $%d WHERE id = $%d", table, strings.Join(q.sets, ", "), n-1, n)
+	_, _ = fmt.Fprintf(sb, "UPDATE %s SET %s, updated_at = $%d, updated_by = $%d WHERE id = $%d", table, strings.Join(q.sets, ", "), n-2, n-1, n)
 	_, err := execute(ctx, db, ctxt, sb.String(), params...)
 	return err
 }

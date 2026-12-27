@@ -180,9 +180,15 @@ func (q *discountController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidateDiscount")
 		return err
 	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
+		return err
+	}
+	defer rollback(ctx, tx, ctxt)
 	discount, err := q.discountService.FindDiscount(
 		ctx,
-		nil,
+		tx,
 		models.NewDiscountFilter().
 			WithStoreIDs(currentStoreID(c)).
 			WithDiscountIDs(discountID),
@@ -191,12 +197,6 @@ func (q *discountController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrFindDiscount")
 		return discountError(err)
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
-		return err
-	}
-	defer rollback(ctx, tx, ctxt)
 	request.Apply(discount).UpdatedAt = time.Now()
 	response, err := q.discountService.UpdateDiscount(ctx, tx, discount)
 	if err != nil {
@@ -215,7 +215,8 @@ func (q *discountController) V1Update(c fiber.Ctx) error {
 //	@Summary		Delete a discount
 //	@Description	A discount that other records still use cannot be deleted (409).
 //	@Tags			Discounts
-//	@Param			id	path	string	true	"discount id (UUID)"
+//	@Param			id		path	string					true	"discount id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404	{object}	helper.Response{data=helper.ErrorData}
@@ -227,6 +228,11 @@ func (q *discountController) V1Delete(c fiber.Ctx) error {
 	discountID, err := sanitizers.ParamID(c, "id", "Discount")
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -241,6 +247,7 @@ func (q *discountController) V1Delete(c fiber.Ctx) error {
 		models.NewDiscountFilter().
 			WithStoreIDs(currentStoreID(c)).
 			WithDiscountIDs(discountID),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteDiscounts")
 		return discountError(err)
@@ -267,7 +274,7 @@ func (q *discountController) V1Delete(c fiber.Ctx) error {
 func (q *discountController) V1BulkDelete(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "DiscountController-V1BulkDelete"
-	discountIDs, err := sanitizers.BulkDeleteIDs(c)
+	discountIDs, deletion, err := sanitizers.BulkDeletion(c, time.Now())
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrBulkDeleteIDs")
 		return err
@@ -284,6 +291,7 @@ func (q *discountController) V1BulkDelete(c fiber.Ctx) error {
 		models.NewDiscountFilter().
 			WithStoreIDs(currentStoreID(c)).
 			WithDiscountIDs(discountIDs...),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteDiscounts")
 		return discountError(err)

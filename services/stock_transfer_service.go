@@ -158,7 +158,6 @@ func (q *stockTransferService) CreateStockTransfer(
 			Change:    -item.Quantity,
 			Type:      models.StockMovementTypeTransferOut,
 			Reference: request.TransferNumber,
-			Actor:     request.Actor,
 			At:        request.CreatedAt,
 		}); err != nil {
 			return nil, err
@@ -171,7 +170,7 @@ func (q *stockTransferService) CreateStockTransfer(
 			productID: product.ID,
 			quantity:  item.Quantity,
 			reference: request.TransferNumber,
-			decision:  &models.StockTransferDecision{Actor: request.Actor, At: request.CreatedAt},
+			decision:  &models.StockTransferDecision{At: request.CreatedAt},
 		}); err != nil {
 			return nil, err
 		}
@@ -211,7 +210,6 @@ func (q *stockTransferService) receive(ctx context.Context, tx pgx.Tx, request *
 		Change:    request.quantity,
 		Type:      models.StockMovementTypeTransferIn,
 		Reference: request.reference,
-		Actor:     request.decision.Actor,
 		At:        request.decision.At,
 	}); err != nil {
 		return err
@@ -227,7 +225,6 @@ func (q *stockTransferService) giveBack(ctx context.Context, tx pgx.Tx, branchID
 		Change:    quantity,
 		Type:      models.StockMovementTypeTransferIn,
 		Reference: reference,
-		Actor:     request.Actor,
 		At:        request.At,
 	})
 	return err
@@ -369,6 +366,7 @@ func (q *stockTransferService) DeleteStockTransfer(
 		models.NewStockTransferFilter().
 			WithStoreIDs(request.StoreID).
 			WithStockTransferIDs(stockTransfer.ID),
+		&models.Deletion{At: request.At, Reason: request.Reason},
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteStockTransfers")
 	}

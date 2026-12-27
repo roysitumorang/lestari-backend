@@ -33,6 +33,8 @@ func (q *uploadRepository) CreateUpload(ctx context.Context, request *models.Upl
 		, mime_type
 		, size
 		, purpose
-	) VALUES ($1, $2, $3, $4, $5, $6)
-	RETURNING id`, request.StoreID, request.Path, request.URL, request.MimeType, request.Size, request.Purpose)
+		, created_by
+		, created_at
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	RETURNING id`, request.StoreID, request.Path, request.URL, request.MimeType, request.Size, request.Purpose, by(ctx), request.CreatedAt)
 }

@@ -54,7 +54,7 @@ func returnError(err error) error {
 var returnExportColumns = []export.Column{
 	{Key: "id", Label: "id"},
 	{Key: "return_number", Label: "return_number"},
-	{Key: "created_at", Label: "created_at", Format: "datetime"},
+	{Key: "returned_at", Label: "returned_at", Format: "datetime"},
 	{Key: "refund_method", Label: "refund_method"},
 	{Key: "refund_amount", Label: "refund_amount", Format: "number"},
 	{Key: "reason", Label: "reason"},
@@ -72,7 +72,7 @@ var returnExportColumns = []export.Column{
 //	@Param			q			query		string	false	"search in return number, sale number"
 //	@Param			start_date	query		string	false	"returns on or after this date (YYYY-MM-DD)"
 //	@Param			end_date	query		string	false	"returns on or before this date (YYYY-MM-DD)"
-//	@Param			sort		query		string	false	"sort field"		Enums(created_at, return_number, refund_method, refund_amount, cashier_name, item_count)
+//	@Param			sort		query		string	false	"sort field"		Enums(returned_at, created_at, return_number, refund_method, refund_amount, cashier_name, item_count)
 //	@Param			order		query		string	false	"sort direction"	Enums(asc, desc)	default(asc)
 //	@Param			page		query		int		false	"page, from 1"		default(1)
 //	@Param			per_page	query		int		false	"rows per page"		default(25)	maximum(1000)
@@ -174,7 +174,6 @@ func (q *returnController) V1CreateSalesReturn(c fiber.Ctx) error {
 			ReturnRequest: request,
 			BranchID:      currentBranchID(c),
 			SaleID:        saleID,
-			Actor:         currentActor(c),
 			At:            time.Now(),
 		}); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrCreateReturn")

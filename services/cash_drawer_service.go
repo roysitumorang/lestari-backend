@@ -33,6 +33,7 @@ type CashDrawerService interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.CashDrawerFilter,
+		deletion *models.Deletion,
 	) error
 }
 
@@ -88,8 +89,9 @@ func (q *cashDrawerService) DeleteCashDrawers(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.CashDrawerFilter,
+	deletion *models.Deletion,
 ) error {
-	deleted, err := q.cashDrawerRepository.DeleteCashDrawers(ctx, tx, request)
+	deleted, err := q.cashDrawerRepository.DeleteCashDrawers(ctx, tx, request, deletion)
 	if err != nil {
 		return err
 	}

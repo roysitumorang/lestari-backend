@@ -38,7 +38,7 @@ type ReportNoSummary struct{}
 // ReportSale is a sale as listed by the reports.
 type ReportSale struct {
 	ID            uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	CreatedAt     time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
+	SoldAt        time.Time `json:"sold_at" example:"2026-11-08T10:32:00+07:00"`
 	ReceiptNumber string    `json:"receipt_number" example:"S/20261108/0007"`
 	CashierName   string    `json:"cashier_name" example:"Abigael Lestari"`
 	PaymentMethod string    `json:"payment_method" example:"cash"`

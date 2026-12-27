@@ -39,7 +39,7 @@ func FindSales(c fiber.Ctx) *models.SaleFilter {
 	return response
 }
 
-// ValidateSale reads the body of POST /sales. The second value is when the sale happened: created_at, or now.
+// ValidateSale reads the body of POST /sales. The second value is when the sale happened: sold_at, or now.
 func ValidateSale(c fiber.Ctx, now time.Time) (*models.SaleRequest, time.Time, error) {
 	response, err := Decode[models.SaleRequest](c)
 	if err != nil {
@@ -60,9 +60,9 @@ func ValidateSale(c fiber.Ctx, now time.Time) (*models.SaleRequest, time.Time, e
 			v.Add("items", "Row {row}: quantity must be more than 0.", "row", i+1)
 		}
 	}
-	if response.CreatedAt != "" {
-		if now, err = time.Parse(time.RFC3339, response.CreatedAt); err != nil {
-			v.Add("created_at", "Use an ISO 8601 date-time.")
+	if response.SoldAt != "" {
+		if now, err = time.Parse(time.RFC3339, response.SoldAt); err != nil {
+			v.Add("sold_at", "Use an ISO 8601 date-time.")
 		}
 	}
 	return response, now, v.Err()

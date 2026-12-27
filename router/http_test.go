@@ -147,6 +147,9 @@ func upperKeys(v any, path string) []string {
 	return out
 }
 
+// why is the body of a deletion.
+var why = map[string]any{"deletion_reason": "Test"}
+
 // rows returns data.rows of a list response.
 func rows(m map[string]any) []any {
 	d, _ := m["data"].(map[string]any)
@@ -188,7 +191,7 @@ func setup(t *testing.T) *harness {
 		t.Fatalf("seed: %v", err)
 	}
 	var uid string
-	if err := pool.QueryRow(ctx, `SELECT id FROM users WHERE email=$1`, info.Email).Scan(&uid); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT id FROM users WHERE email=$1 AND deleted_at IS NULL`, info.Email).Scan(&uid); err != nil {
 		t.Fatal(err)
 	}
 	tok, err := a.Auth.Issue(ctx, uid, info.StoreID, true)
@@ -477,21 +480,21 @@ func TestIntegrationTaxes(t *testing.T) {
 	// deleting a tax a product uses clears it on the product
 	used := h.json("POST", "/taxes", map[string]any{"name": "Zz Used", "rate": 2}, 201)["data"].(map[string]any)["id"].(string)
 	prod := h.json("POST", "/products", map[string]any{"name": "Taxed item", "selling_price": 1000, "tax_id": used}, 201)["data"].(map[string]any)
-	h.json("DELETE", "/taxes/"+used, nil, 204)
+	h.json("DELETE", "/taxes/"+used, why, 204)
 	if got := h.json("GET", "/products/"+prod["id"].(string), nil, 200)["data"].(map[string]any); got["tax_id"] != nil {
 		t.Fatalf("product still points at the deleted tax: %v", got["tax_id"])
 	}
-	h.json("DELETE", "/products/"+prod["id"].(string), nil, 204)
+	h.json("DELETE", "/products/"+prod["id"].(string), why, 204)
 	// bulk delete is all or nothing
 	other := h.json("POST", "/taxes", map[string]any{"name": "Zz Temp", "rate": 1}, 201)["data"].(map[string]any)["id"].(string)
-	h.json("POST", "/taxes/bulk-delete", map[string]any{"ids": []any{id, "00000000-0000-7000-8000-000000000000"}}, 404)
+	h.json("POST", "/taxes/bulk-delete", map[string]any{"deletion_reason": "Test", "ids": []any{id, "00000000-0000-7000-8000-000000000000"}}, 404)
 	h.json("GET", "/taxes/"+id, nil, 200)
-	h.json("POST", "/taxes/bulk-delete", map[string]any{"ids": []any{}}, 422)
-	if d := h.json("POST", "/taxes/bulk-delete", map[string]any{"ids": []any{id, other}}, 200)["data"].(map[string]any); d["deleted"] != float64(2) {
+	h.json("POST", "/taxes/bulk-delete", map[string]any{"deletion_reason": "Test", "ids": []any{}}, 422)
+	if d := h.json("POST", "/taxes/bulk-delete", map[string]any{"deletion_reason": "Test", "ids": []any{id, other}}, 200)["data"].(map[string]any); d["deleted"] != float64(2) {
 		t.Fatalf("bulk delete: %v", d)
 	}
 	h.json("GET", "/taxes/"+id, nil, 404)
-	h.json("DELETE", "/taxes/"+other, nil, 404)
+	h.json("DELETE", "/taxes/"+other, why, 404)
 }
 
 // TestIntegrationLanguage checks that messages, notifications and files follow Accept-Language, then the
@@ -538,7 +541,7 @@ func TestIntegrationLanguage(t *testing.T) {
 	}
 	// notifications are stored untranslated and shown in the reader's language
 	var store string
-	if err := h.a.DB.QueryRow(t.Context(), `SELECT store_id FROM users WHERE email='demo@lestari.id'`).Scan(&store); err != nil {
+	if err := h.a.DB.QueryRow(t.Context(), `SELECT store_id FROM users WHERE email='demo@lestari.id' AND deleted_at IS NULL`).Scan(&store); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.a.DB.Exec(t.Context(), `INSERT INTO notifications (store_id, source, title, message, params) VALUES ($1,'back_office','Transfer accepted','Transfer {number} was received.','{"number":"TR-1"}')`, store); err != nil {
@@ -669,13 +672,13 @@ func TestIntegrationProductsAndStock(t *testing.T) {
 	if code, b, _ := h.call("GET", "/stock-opnames/"+aid+"/export?format=csv", nil); code != 200 || !strings.Contains(string(b), sku) {
 		t.Errorf("opname export: status %d", code)
 	}
-	h.json("DELETE", "/stock-opnames/"+aid, nil, 409)
-	h.json("POST", "/stock-opnames/bulk-delete", map[string]any{"ids": []any{rid, aid}}, 409)
-	h.json("DELETE", "/stock-opnames/"+rid, nil, 204)
+	h.json("DELETE", "/stock-opnames/"+aid, why, 409)
+	h.json("POST", "/stock-opnames/bulk-delete", map[string]any{"deletion_reason": "Test", "ids": []any{rid, aid}}, 409)
+	h.json("DELETE", "/stock-opnames/"+rid, why, 204)
 	h.json("GET", "/stock-opnames/"+rid, nil, 404)
 
 	// a deleted product disappears from the lists and frees its SKU
-	h.json("DELETE", "/products/"+pid, nil, 204)
+	h.json("DELETE", "/products/"+pid, why, 204)
 	h.json("GET", "/products/"+pid, nil, 404)
 	if data(h.json("GET", "/products/check-sku?sku="+sku, nil, 200))["available"] != true {
 		t.Error("the SKU of a deleted product should be free")
@@ -728,7 +731,7 @@ func TestIntegrationStockTransfers(t *testing.T) {
 	if items, _ := direct["items"].([]any); len(items) != 1 || items[0].(map[string]any)["received_quantity"].(float64) != 4 {
 		t.Errorf("direct transfer items: %v", direct["items"])
 	}
-	h.json("DELETE", "/stock-transfers/"+direct["id"].(string), nil, 409)
+	h.json("DELETE", "/stock-transfers/"+direct["id"].(string), why, 409)
 
 	// with confirmation: 6 sent, 4 received, 2 go back
 	pending := data(h.json("POST", "/stock-transfers", map[string]any{"to_branch_id": target, "transfer_date": today, "requires_confirmation": true, "note": "restock", "items": item(6)}, 201))
@@ -750,7 +753,7 @@ func TestIntegrationStockTransfers(t *testing.T) {
 	if seen := data(h.json("GET", "/stock-transfers/"+tid, nil, 200)); seen["direction"] != "in" || seen["from_branch_name"] == "" {
 		t.Errorf("transfer seen by the receiver: %v %v", seen["direction"], seen["from_branch_name"])
 	}
-	h.json("DELETE", "/stock-transfers/"+tid, nil, 403) // the receiver cannot delete
+	h.json("DELETE", "/stock-transfers/"+tid, why, 403) // the receiver cannot delete
 	h.json("POST", "/stock-transfers/"+tid+"/accept", map[string]any{"items": []any{map[string]any{"product_id": pid, "received_quantity": 7}}}, 422)
 	accepted := data(h.json("POST", "/stock-transfers/"+tid+"/accept", map[string]any{"items": []any{map[string]any{"product_id": pid, "received_quantity": 4}}, "note": "two missing"}, 200))
 	if accepted["status"] != "accepted" || accepted["note"] != "two missing" || accepted["items"].([]any)[0].(map[string]any)["received_quantity"].(float64) != 4 {
@@ -772,7 +775,7 @@ func TestIntegrationStockTransfers(t *testing.T) {
 	}
 
 	h.branch = ""
-	h.json("DELETE", "/stock-transfers/"+cancelled["id"].(string), nil, 204)
+	h.json("DELETE", "/stock-transfers/"+cancelled["id"].(string), why, 204)
 	h.json("GET", "/stock-transfers/"+cancelled["id"].(string), nil, 404)
 	// 20 - 4 (direct) - 6 + 2 (not received) - 3 + 3 (cancelled) - 2 + 2 (rejected)
 	if got := stockOf(sku); got != 12 {
@@ -848,9 +851,11 @@ func TestIntegrationSales(t *testing.T) {
 	h.json("GET", "/sales-returns/"+back["id"].(string), nil, 200)
 	// only one of the two is left to return
 	h.json("POST", "/sales/"+saleID+"/returns", map[string]any{"items": item(2)}, 422)
-	h.json("DELETE", "/sales/"+saleID, nil, 204)
+	h.json("DELETE", "/sales/"+saleID, why, 204)
 	h.json("GET", "/sales/"+saleID, nil, 404)
-	if stock(pid) != 12 {
+	h.json("GET", "/sales-returns/"+back["id"].(string), nil, 404) // its refund goes with it
+	// one of the two came back before, so one is given back now
+	if stock(pid) != 11 {
 		t.Errorf("stock after deleting the sale: %v", stock(pid))
 	}
 
@@ -884,14 +889,14 @@ func TestIntegrationSales(t *testing.T) {
 		t.Errorf("shift with expenses: %v", withExpenses)
 	}
 	expense := func(i int) string { return expenses[i].(map[string]any)["id"].(string) }
-	h.json("DELETE", path+"/expenses/"+expense(1), nil, 200)
-	h.json("DELETE", path+"/expenses/"+expense(1), nil, 404)
+	h.json("DELETE", path+"/expenses/"+expense(1), why, 200)
+	h.json("DELETE", path+"/expenses/"+expense(1), why, 404)
 	// outside the shift the expense can be read, not changed
 	if entry := data(h.json("GET", "/finance-entries/"+expense(0), nil, 200)); entry["shift_id"] != shift["id"] || entry["type"] != "expense" || num(entry, "amount") != 15000 {
 		t.Errorf("finance entry of the expense: %v", entry)
 	}
 	h.json("PUT", "/finance-entries/"+expense(0), map[string]any{"amount": 1}, 409)
-	h.json("DELETE", "/finance-entries/"+expense(0), nil, 409)
+	h.json("DELETE", "/finance-entries/"+expense(0), why, 409)
 	// 100000 + 3 × 10000 - 10000 refund - 15000 ice = 105000
 	h.json("POST", path+"/close", map[string]any{"actual_cash": 104000, "closing_denominations": notes(100000, 1)}, 422)
 	h.json("POST", path+"/close", map[string]any{"actual_cash": 104000, "closing_denominations": notes(100000, 1, 2000, 2)}, 422)
@@ -906,7 +911,7 @@ func TestIntegrationSales(t *testing.T) {
 	// nothing is added to a closed shift
 	h.json("POST", path+"/close", map[string]any{"actual_cash": 0}, 409)
 	h.json("POST", path+"/expenses", map[string]any{"amount": 1000, "description": "Late"}, 409)
-	h.json("DELETE", path+"/expenses/"+expense(0), nil, 409)
+	h.json("DELETE", path+"/expenses/"+expense(0), why, 409)
 	h.json("POST", "/sales", map[string]any{"items": item(1), "shift_id": shift["id"]}, 422)
 	h.json("GET", "/reports"+path, nil, 200)
 	if code, _, _ := h.call("GET", "/reports"+path+"/export", nil); code != 200 {
@@ -915,7 +920,7 @@ func TestIntegrationSales(t *testing.T) {
 	// a shift that balances needs no reason
 	even := data(open(500, notes(200, 2, 100, 1), 201))
 	h.json("POST", "/shifts/"+even["id"].(string)+"/close", map[string]any{"actual_cash": 500, "closing_denominations": notes(500, 1)}, 200)
-	h.json("DELETE", "/sales/"+in["id"].(string), nil, 204)
+	h.json("DELETE", "/sales/"+in["id"].(string), why, 204)
 
 	// reports: summaries, totals rows and details
 	daily := data(h.json("GET", "/reports/daily-sales?start_date="+today+"&end_date="+today, nil, 200))

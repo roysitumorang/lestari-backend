@@ -143,7 +143,6 @@ func (q *productController) V1Create(c fiber.Ctx) error {
 		ParentID:  request.ParentID,
 		StoreID:   currentStoreID(c),
 		BranchID:  currentBranchID(c),
-		Actor:     currentActor(c),
 		CreatedAt: now,
 		UpdatedAt: now,
 	})
@@ -191,9 +190,15 @@ func (q *productController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidateProduct")
 		return err
 	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
+		return err
+	}
+	defer rollback(ctx, tx, ctxt)
 	product, err := q.productService.FindProduct(
 		ctx,
-		nil,
+		tx,
 		models.NewProductFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithProductIDs(productID),
@@ -202,14 +207,7 @@ func (q *productController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrFindProduct")
 		return productError(err)
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
-		return err
-	}
-	defer rollback(ctx, tx, ctxt)
 	request.Apply(product).UpdatedAt = time.Now()
-	product.Actor = currentActor(c)
 	response, err := q.productService.UpdateProduct(ctx, tx, product)
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrUpdateProduct")
@@ -227,7 +225,8 @@ func (q *productController) V1Update(c fiber.Ctx) error {
 //	@Summary		Delete a product
 //	@Description	A product that other records still use cannot be deleted (409).
 //	@Tags			Products
-//	@Param			id	path	string	true	"product id (UUID)"
+//	@Param			id		path	string					true	"product id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404	{object}	helper.Response{data=helper.ErrorData}
@@ -239,6 +238,11 @@ func (q *productController) V1Delete(c fiber.Ctx) error {
 	productID, err := sanitizers.ParamID(c, "id", "Product")
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -253,7 +257,7 @@ func (q *productController) V1Delete(c fiber.Ctx) error {
 		models.NewProductFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithProductIDs(productID),
-		time.Now(),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteProducts")
 		return productError(err)
@@ -280,7 +284,7 @@ func (q *productController) V1Delete(c fiber.Ctx) error {
 func (q *productController) V1BulkDelete(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "ProductController-V1BulkDelete"
-	productIDs, err := sanitizers.BulkDeleteIDs(c)
+	productIDs, deletion, err := sanitizers.BulkDeletion(c, time.Now())
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrBulkDeleteIDs")
 		return err
@@ -297,7 +301,7 @@ func (q *productController) V1BulkDelete(c fiber.Ctx) error {
 		models.NewProductFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithProductIDs(productIDs...),
-		time.Now(),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteProducts")
 		return productError(err)
@@ -509,10 +513,15 @@ func (q *productController) importRow(c fiber.Ctx, row map[string]any, update bo
 	ctx := c.Context()
 	ctxt := "ProductController-importRow"
 	now := time.Now()
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
+		return false, err
+	}
+	defer rollback(ctx, tx, ctxt)
 	product := &models.Product{
 		StoreID:   currentStoreID(c),
 		BranchID:  currentBranchID(c),
-		Actor:     currentActor(c),
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
@@ -523,7 +532,7 @@ func (q *productController) importRow(c fiber.Ctx, row map[string]any, update bo
 		}
 		if product, err = q.productService.FindProduct(
 			ctx,
-			nil,
+			tx,
 			models.NewProductFilter().
 				WithBranchIDs(currentBranchID(c)).
 				WithSKU(key),
@@ -534,10 +543,10 @@ func (q *productController) importRow(c fiber.Ctx, row map[string]any, update bo
 			}
 			return false, err
 		}
-		product.UpdatedAt, product.Actor = now, currentActor(c)
+		product.UpdatedAt = now
 	}
 	if key := helper.Str(row, "parent_sku"); key != "" && !update {
-		parent, err := q.productService.FindProduct(ctx, nil, models.NewProductFilter().WithBranchIDs(currentBranchID(c)).WithSKU(key))
+		parent, err := q.productService.FindProduct(ctx, tx, models.NewProductFilter().WithBranchIDs(currentBranchID(c)).WithSKU(key))
 		if err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrFindProduct")
 			if errors.Is(err, models.ErrProductNotFound) {
@@ -565,12 +574,6 @@ func (q *productController) importRow(c fiber.Ctx, row map[string]any, update bo
 	if !update {
 		product.ParentID = request.ParentID
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
-		return false, err
-	}
-	defer rollback(ctx, tx, ctxt)
 	if update {
 		_, err = q.productService.UpdateProduct(ctx, tx, product)
 	} else {

@@ -34,8 +34,8 @@ type AccountService interface {
 	CheckOTP(ctx context.Context, userID uuid.UUID, purpose, code, field string, at time.Time) error
 	// SetupTwoFactor creates the secret of an authenticator app; it takes effect once a code confirms it.
 	SetupTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, email string) (*models.TwoFactorSetup, error)
-	EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, code string) (*models.TwoFactorResponse, error)
-	DisableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, password string) error
+	EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, code string, at time.Time) (*models.TwoFactorResponse, error)
+	DisableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, password string, at time.Time) error
 	RequestDeactivation(ctx context.Context, tx pgx.Tx, storeID, userID uuid.UUID, at time.Time) (*models.DeactivationRequest, error)
 }
 
@@ -161,7 +161,7 @@ func qrSVG(modules [][]bool) string {
 	return sb.String()
 }
 
-func (q *accountService) EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, code string) (*models.TwoFactorResponse, error) {
+func (q *accountService) EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, code string, at time.Time) (*models.TwoFactorResponse, error) {
 	pending, err := q.userRepository.FindPendingTwoFactor(ctx, tx, userID)
 	if err != nil {
 		return nil, err
@@ -178,13 +178,13 @@ func (q *accountService) EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID 
 		response.RecoveryCodes[i] = middlewares.RandomToken(4)
 		hashes[i] = middlewares.SHA256(response.RecoveryCodes[i])
 	}
-	if err = q.userRepository.EnableTwoFactor(ctx, tx, userID, hashes); err != nil {
+	if err = q.userRepository.EnableTwoFactor(ctx, tx, userID, hashes, at); err != nil {
 		return nil, err
 	}
 	return response, nil
 }
 
-func (q *accountService) DisableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, password string) error {
+func (q *accountService) DisableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, password string, at time.Time) error {
 	ctxt := "AccountService-DisableTwoFactor"
 	correct, err := q.CheckPassword(ctx, userID, password)
 	if err != nil {
@@ -193,7 +193,7 @@ func (q *accountService) DisableTwoFactor(ctx context.Context, tx pgx.Tx, userID
 	if !correct {
 		return helper.Invalid("password", "Password is incorrect.")
 	}
-	if err = q.userRepository.DisableTwoFactor(ctx, tx, userID); err != nil {
+	if err = q.userRepository.DisableTwoFactor(ctx, tx, userID, at); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDisableTwoFactor")
 	}
 	return err

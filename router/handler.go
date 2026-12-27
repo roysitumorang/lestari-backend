@@ -59,7 +59,6 @@ type Service struct {
 	AccountService       services.AccountService
 	BranchService        services.BranchService
 	StaffService         services.StaffService
-	DataResetService     services.DataResetService
 	SaleService          services.SaleService
 	ReturnService        services.ReturnService
 	ShiftService         services.ShiftService
@@ -216,7 +215,6 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool, kafka *config.
 	accountService := services.NewAccountService(userRepository, otpService, sender)
 	branchService := services.NewBranchService(branchRepository, storeRepository)
 	staffService := services.NewStaffService(staffRepository, jobService, sender)
-	dataResetService := services.NewDataResetService(storeRepository, notificationRepository, jobService)
 	saleService := services.NewSaleService(saleRepository, stockRepository, settingService)
 	returnService := services.NewReturnService(returnRepository, saleRepository, stockRepository)
 	shiftService := services.NewShiftService(shiftRepository)
@@ -257,7 +255,6 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool, kafka *config.
 		AccountService:       accountService,
 		BranchService:        branchService,
 		StaffService:         staffService,
-		DataResetService:     dataResetService,
 		SaleService:          saleService,
 		ReturnService:        returnService,
 		ShiftService:         shiftService,

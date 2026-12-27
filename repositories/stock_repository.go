@@ -284,6 +284,7 @@ func (q *stockRepository) ChangeStock(
 	UPDATE branch_products t SET
 		stock = t.stock + $3
 		, updated_at = $4
+		, updated_by = $5
 	FROM p
 	WHERE p.id = t.product_id
 		AND t.branch_id = $2
@@ -306,6 +307,7 @@ func (q *stockRepository) ChangeStock(
 		request.BranchID,
 		request.Change,
 		updatedAt,
+		by(ctx),
 	).Scan(&stockAfter, &trackStock, &hasVariants)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, models.ErrProductNotFound
@@ -323,14 +325,12 @@ func (q *stockRepository) ChangeStock(
 	movement := &models.StockMovement{
 		BranchID:       request.BranchID,
 		ProductID:      request.ProductID,
-		Actor:          request.Actor,
-		CreatedAt:      request.At,
+		CreatedAt:      updatedAt,
 		Type:           request.Type,
 		Reference:      request.Reference,
 		QuantityChange: request.Change,
 		StockAfter:     stockAfter,
 		UnitCost:       request.UnitCost,
-		ActorName:      request.Actor.Name,
 	}
 	if request.Note != "" {
 		movement.Note = &request.Note
@@ -355,15 +355,10 @@ func (q *stockRepository) CreateStockMovement(
 		, quantity_change
 		, stock_after
 		, unit_cost
-		, actor_id
-		, actor_name
 		, note
+		, created_by
 		, created_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`)
-	var actorID *uuid.UUID
-	if request.Actor.ID != uuid.Nil() {
-		actorID = &request.Actor.ID
-	}
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`)
 	_, err := tx.Exec(
 		ctx,
 		sb.String(),
@@ -374,9 +369,8 @@ func (q *stockRepository) CreateStockMovement(
 		request.QuantityChange,
 		request.StockAfter,
 		request.UnitCost,
-		actorID,
-		request.ActorName,
 		request.Note,
+		by(ctx),
 		request.CreatedAt,
 	)
 	if err != nil {
@@ -405,9 +399,13 @@ func (q *stockRepository) AverageUnitCost(
 			ELSE $3::numeric
 		END
 		, updated_at = $5
+		, updated_by = $6
 	WHERE product_id = $1
 		AND branch_id = $4`)
-	_, err := tx.Exec(ctx, sb.String(), productID, received, unitCost, branchID, at)
+	err := auditProducts(ctx, tx, ctxt, branchID, at, func() error {
+		_, err := tx.Exec(ctx, sb.String(), productID, received, unitCost, branchID, at, by(ctx))
+		return err
+	}, productID)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 		err = helper.Unexpected(err)
@@ -427,8 +425,11 @@ func (q *stockRepository) SetUnitCost(
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
-	_, _ = sb.WriteString("UPDATE branch_products SET purchase_price = $2, updated_at = $4 WHERE product_id = $1 AND branch_id = $3 AND purchase_price <> $2")
-	_, err := tx.Exec(ctx, sb.String(), productID, unitCost, branchID, at)
+	_, _ = sb.WriteString("UPDATE branch_products SET purchase_price = $2, updated_at = $4, updated_by = $5 WHERE product_id = $1 AND branch_id = $3 AND purchase_price <> $2")
+	err := auditProducts(ctx, tx, ctxt, branchID, at, func() error {
+		_, err := tx.Exec(ctx, sb.String(), productID, unitCost, branchID, at, by(ctx))
+		return err
+	}, productID)
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 		err = helper.Unexpected(err)
@@ -475,7 +476,7 @@ func (q *stockRepository) FindStockMovements(
 		, t.quantity_change::float8
 		, t.stock_after::float8
 		, t.unit_cost::float8
-		, t.actor_name
+		, (SELECT u.name FROM users u WHERE u.id = t.created_by)
 		, t.note
 	FROM stock_movements t %s
 	ORDER BY t.id DESC`, condition)
@@ -526,6 +527,7 @@ func (q *stockRepository) RecalculateStocks(
 	_, _ = sb.WriteString(`UPDATE branch_products t SET
 		stock = s.total
 		, updated_at = $2
+		, updated_by = $3
 	FROM (
 		SELECT m.product_id
 			, SUM(m.quantity_change) AS total
@@ -538,7 +540,7 @@ func (q *stockRepository) RecalculateStocks(
 		AND t.branch_id = $1
 		AND p.track_stock
 		AND t.stock <> s.total`)
-	tag, err := tx.Exec(ctx, sb.String(), branchID, updatedAt)
+	tag, err := tx.Exec(ctx, sb.String(), branchID, updatedAt, by(ctx))
 	if err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 		return 0, helper.Unexpected(err)

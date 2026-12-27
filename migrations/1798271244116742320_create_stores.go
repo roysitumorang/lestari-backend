@@ -22,8 +22,15 @@ func init() {
 				`CREATE TABLE stores (
 					id UUID NOT NULL PRIMARY KEY DEFAULT uuidv7()
 					, name text NOT NULL
-					, created_at timestamptz NOT NULL DEFAULT now()
-					, updated_at timestamptz NOT NULL DEFAULT now()
+					, created_by UUID NOT NULL
+					, created_at timestamptz NOT NULL
+					, updated_by UUID NOT NULL
+					, updated_at timestamptz NOT NULL
+					, deleted_by UUID
+					, deleted_at timestamptz
+					, deletion_reason text
+					-- a deleted row says who deleted it, when and why
+					, CONSTRAINT stores_check_deleted CHECK (NUM_NONNULLS(deleted_by, deleted_at, NULLIF(TRIM(deletion_reason), '')) IN (0, 3))
 				)`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

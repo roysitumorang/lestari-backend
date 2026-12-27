@@ -85,12 +85,6 @@ func currentStoreID(c fiber.Ctx) uuid.UUID {
 }
 
 // currentActor is the signed-in user as recorded on stock movements and documents.
-func currentActor(c fiber.Ctx) models.Actor {
-	p := helper.P(c)
-	id, _ := uuid.Parse(p.UserID)
-	return models.Actor{ID: id, Name: p.Name}
-}
-
 // currentUserID is the signed-in user.
 func currentUserID(c fiber.Ctx) uuid.UUID {
 	id, _ := uuid.Parse(helper.P(c).UserID)
@@ -119,11 +113,6 @@ func inTx(c fiber.Ctx, ctxt string, fn func(tx pgx.Tx) error) error {
 // page turns the filter's limit and 1-based page into the meta of a list response.
 func page(limit, pageNo, total int64) helper.Meta {
 	return helper.NewMeta(helper.Page{Page: int(pageNo), PerPage: int(limit)}, int(total))
-}
-
-// joinComma joins values for a sentence.
-func joinComma(values []string) string {
-	return strings.Join(values, ", ")
 }
 
 // formatTime prints a time for documents, in the time zone of the application.

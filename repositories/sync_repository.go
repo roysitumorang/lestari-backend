@@ -29,12 +29,12 @@ type SyncRepository interface {
 	LockRecord(ctx context.Context, tx pgx.Tx, id uuid.UUID) error
 	// RecordExists tells whether a record of a kind (models.SyncKind…) with this id is already in the branch.
 	RecordExists(ctx context.Context, tx pgx.Tx, kind string, branchID, id uuid.UUID) (bool, error)
-	CreateShift(ctx context.Context, tx pgx.Tx, branchID, cashierID uuid.UUID, request *models.SyncShift) error
+	CreateShift(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, request *models.SyncShift, receivedAt time.Time) error
 	// LockOpenShift locks a shift until the transaction ends and tells whether it is still open.
 	LockOpenShift(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID) (bool, error)
 	// ReplaceExpenses makes the expenses of a shift those of the request and tells whether that changed anything.
 	ReplaceExpenses(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, request *models.SyncShift, receivedAt time.Time) (bool, error)
-	CloseShift(ctx context.Context, tx pgx.Tx, request *models.SyncShift) error
+	CloseShift(ctx context.Context, tx pgx.Tx, request *models.SyncShift, receivedAt time.Time) error
 }
 
 type syncRepository struct {
@@ -92,32 +92,32 @@ func (q *syncRepository) FindDeletedProductIDs(ctx context.Context, storeID uuid
 
 func (q *syncRepository) FindCategories(ctx context.Context, storeID uuid.UUID) ([]*models.SyncCategory, error) {
 	ctxt := "SyncRepository-FindCategories"
-	return queryRows[models.SyncCategory](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.color, t.sort_order FROM categories t WHERE t.store_id = $1 ORDER BY t.sort_order NULLS LAST, t.name", storeID)
+	return queryRows[models.SyncCategory](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.color, t.sort_order FROM categories t WHERE t.store_id = $1 AND t.deleted_at IS NULL ORDER BY t.sort_order NULLS LAST, t.name", storeID)
 }
 
 func (q *syncRepository) FindTaxes(ctx context.Context, storeID uuid.UUID) ([]*models.SyncTax, error) {
 	ctxt := "SyncRepository-FindTaxes"
-	return queryRows[models.SyncTax](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.rate, t.is_inclusive FROM taxes t WHERE t.store_id = $1 ORDER BY t.name", storeID)
+	return queryRows[models.SyncTax](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.rate, t.is_inclusive FROM taxes t WHERE t.store_id = $1 AND t.deleted_at IS NULL ORDER BY t.name", storeID)
 }
 
 func (q *syncRepository) FindDiscounts(ctx context.Context, storeID uuid.UUID) ([]*models.SyncDiscount, error) {
 	ctxt := "SyncRepository-FindDiscounts"
-	return queryRows[models.SyncDiscount](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.type, t.value FROM discounts t WHERE t.store_id = $1 ORDER BY t.name", storeID)
+	return queryRows[models.SyncDiscount](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.type, t.value FROM discounts t WHERE t.store_id = $1 AND t.deleted_at IS NULL ORDER BY t.name", storeID)
 }
 
 func (q *syncRepository) FindFees(ctx context.Context, branchID uuid.UUID) ([]*models.SyncFee, error) {
 	ctxt := "SyncRepository-FindFees"
-	return queryRows[models.SyncFee](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.amount_type, t.amount FROM fees t WHERE t.branch_id = $1 ORDER BY t.name", branchID)
+	return queryRows[models.SyncFee](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.amount_type, t.amount FROM fees t WHERE t.branch_id = $1 AND t.deleted_at IS NULL ORDER BY t.name", branchID)
 }
 
 func (q *syncRepository) FindPaymentMethods(ctx context.Context, branchID uuid.UUID) ([]*models.SyncPaymentMethod, error) {
 	ctxt := "SyncRepository-FindPaymentMethods"
-	return queryRows[models.SyncPaymentMethod](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.type FROM payment_methods t WHERE t.branch_id = $1 AND t.is_active ORDER BY t.id", branchID)
+	return queryRows[models.SyncPaymentMethod](ctx, q.dbRead, ctxt, "SELECT t.id, t.name, t.type FROM payment_methods t WHERE t.branch_id = $1 AND t.is_active AND t.deleted_at IS NULL ORDER BY t.id", branchID)
 }
 
 func (q *syncRepository) FindCashDrawers(ctx context.Context, branchID uuid.UUID) ([]*models.SyncCashDrawer, error) {
 	ctxt := "SyncRepository-FindCashDrawers"
-	return queryRows[models.SyncCashDrawer](ctx, q.dbRead, ctxt, "SELECT t.id, t.name FROM cash_drawers t WHERE t.branch_id = $1 ORDER BY t.id", branchID)
+	return queryRows[models.SyncCashDrawer](ctx, q.dbRead, ctxt, "SELECT t.id, t.name FROM cash_drawers t WHERE t.branch_id = $1 AND t.deleted_at IS NULL ORDER BY t.id", branchID)
 }
 
 func (q *syncRepository) LockRecord(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
@@ -138,16 +138,19 @@ func (q *syncRepository) RecordExists(ctx context.Context, tx pgx.Tx, kind strin
 	return queryValue[bool](ctx, tx, ctxt, sprintf("SELECT EXISTS(SELECT 1 FROM %s t WHERE t.id = $1 AND t.branch_id = $2)", syncTables[kind]), id, branchID)
 }
 
-func (q *syncRepository) CreateShift(ctx context.Context, tx pgx.Tx, branchID, cashierID uuid.UUID, request *models.SyncShift) error {
+func (q *syncRepository) CreateShift(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, request *models.SyncShift, receivedAt time.Time) error {
 	ctxt := "SyncRepository-CreateShift"
 	created, err := execute(ctx, tx, ctxt, `INSERT INTO shifts (
 		id
 		, branch_id
 		, cash_drawer_id
-		, cashier_id
+		, created_by
 		, opened_at
 		, opening_cash
 		, opening_denominations
+		, created_at
+		, updated_by
+		, updated_at
 	)
 	SELECT $1
 		, d.branch_id
@@ -156,16 +159,22 @@ func (q *syncRepository) CreateShift(ctx context.Context, tx pgx.Tx, branchID, c
 		, $5
 		, $6
 		, $7
+		, $8
+		, $4
+		, $8
 	FROM cash_drawers d
 	WHERE d.id = $3
-		AND d.branch_id = $2`, request.ID, branchID, request.CashDrawerID, nullID(cashierID), request.OpenedAt, request.OpeningCash, request.OpeningDenominations)
+		AND d.branch_id = $2`, request.ID, branchID, request.CashDrawerID, by(ctx), request.OpenedAt, request.OpeningCash, request.OpeningDenominations, receivedAt)
 	if IsUniqueViolation(err) {
 		return models.ErrSyncConflict
 	}
 	if err == nil && created == 0 {
 		return models.ErrReferenceNotFound
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return auditNew(ctx, tx, ctxt, "shifts", receivedAt, request.ID)
 }
 
 func (q *syncRepository) LockOpenShift(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID) (bool, error) {
@@ -182,53 +191,66 @@ func (q *syncRepository) ReplaceExpenses(ctx context.Context, tx pgx.Tx, branchI
 	for i, item := range request.Expenses {
 		ids[i] = item.ID
 	}
-	changed, err := execute(ctx, tx, ctxt, "DELETE FROM finance_entries WHERE shift_id = $1 AND id <> ALL($2)", request.ID, ids)
+	changed, err := deleteRows(ctx, tx, ctxt, "finance_entries", "WHERE t.shift_id = $1 AND t.id <> ALL($2) AND t.deleted_at IS NULL", []any{request.ID, ids},
+		&models.Deletion{At: receivedAt, Reason: models.ExpenseRemovedOffline})
 	if err != nil {
 		return false, err
 	}
 	for _, item := range request.Expenses {
-		// the last WHERE skips an expense that is already stored like this, and one of another shift
 		rowsAffected, err := execute(ctx, tx, ctxt, `INSERT INTO finance_entries (
 			id
 			, branch_id
 			, shift_id
 			, cash_drawer_id
 			, entry_date
+			, spent_at
 			, type
 			, category
 			, amount
 			, payment_method
 			, description
+			, created_by
 			, created_at
+			, updated_by
 			, updated_at
-		) VALUES ($1, $2, $3, $4, $5::date, 'expense', $6, $7, 'cash', $8, $9, $10)
-		ON CONFLICT (id) DO UPDATE SET
-			amount = EXCLUDED.amount
-			, description = EXCLUDED.description
-			, updated_at = EXCLUDED.updated_at
-		WHERE finance_entries.shift_id = EXCLUDED.shift_id
-			AND (finance_entries.amount, finance_entries.description) IS DISTINCT FROM (EXCLUDED.amount, EXCLUDED.description)`,
-			item.ID, branchID, request.ID, request.CashDrawerID, item.CreatedAt.In(helperLocation()).Format(time.DateOnly), models.ShiftExpenseCategory,
-			item.Amount, item.Description, item.CreatedAt, receivedAt)
+		) VALUES ($1, $2, $3, $4, $5::date, $9, 'expense', $6, $7, 'cash', $8, $10, $11, $10, $11)
+		ON CONFLICT (id) DO NOTHING`,
+			item.ID, branchID, request.ID, request.CashDrawerID, item.SpentAt.In(helperLocation()).Format(time.DateOnly), models.ShiftExpenseCategory,
+			item.Amount, item.Description, item.SpentAt, by(ctx), receivedAt)
 		if err != nil {
+			return false, err
+		}
+		if rowsAffected > 0 {
+			if err = auditNew(ctx, tx, ctxt, "finance_entries", receivedAt, item.ID); err != nil {
+				return false, err
+			}
+			changed++
+			continue
+		}
+		// it is stored already: only what the cashier changed since then, and only in this shift
+		if err = audit(ctx, tx, ctxt, auditUpdated, "finance_entries", "", receivedAt, func() (err error) {
+			rowsAffected, err = execute(ctx, tx, ctxt, `UPDATE finance_entries SET
+				amount = $3
+				, description = $4
+				, updated_at = $5
+				, updated_by = $6
+			WHERE id = $1
+				AND shift_id = $2
+				AND deleted_at IS NULL
+				AND (amount, description) IS DISTINCT FROM ($3, $4)`, item.ID, request.ID, item.Amount, item.Description, receivedAt, by(ctx))
+			return
+		}, item.ID); err != nil {
 			return false, err
 		}
 		changed += rowsAffected
 	}
-	stored, err := queryValue[int](ctx, tx, ctxt, "SELECT COUNT(1) FROM finance_entries t WHERE t.shift_id = $1", request.ID)
+	stored, err := queryValue[int](ctx, tx, ctxt, "SELECT COUNT(1) FROM finance_entries t WHERE t.shift_id = $1 AND t.deleted_at IS NULL", request.ID)
 	if err == nil && stored != len(request.Expenses) {
 		err = models.ErrSyncConflict
 	}
 	return changed > 0, err
 }
 
-func (q *syncRepository) CloseShift(ctx context.Context, tx pgx.Tx, request *models.SyncShift) error {
-	ctxt := "SyncRepository-CloseShift"
-	_, err := execute(ctx, tx, ctxt, `UPDATE shifts SET
-		closed_at = $2
-		, actual_cash = $3
-		, closing_denominations = $4
-		, difference_reason = NULLIF($5, '')
-	WHERE id = $1`, request.ID, request.ClosedAt, request.ActualCash, request.ClosingDenominations, request.DifferenceReason)
-	return err
+func (q *syncRepository) CloseShift(ctx context.Context, tx pgx.Tx, request *models.SyncShift, receivedAt time.Time) error {
+	return closeShift(ctx, tx, "SyncRepository-CloseShift", request.ID, *request.ClosedAt, receivedAt, request.ActualCash, request.ClosingDenominations, request.DifferenceReason)
 }
