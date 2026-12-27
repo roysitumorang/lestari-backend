@@ -252,24 +252,3 @@ func (q *settingController) V1Display(c fiber.Ctx) error {
 func (q *settingController) V1UpdateDisplay(c fiber.Ctx) error {
 	return updateSetting(c, "SettingController-V1UpdateDisplay", q.settingService, models.SettingDisplay)
 }
-
-// mask hides most of an email address or a phone number.
-func mask(value string) string {
-	for i, r := range value {
-		if r == '@' && i > 1 {
-			masked := []byte(value)
-			for j := 1; j < i; j++ {
-				masked[j] = '*'
-			}
-			return string(masked)
-		}
-	}
-	if len(value) > 4 {
-		masked := []byte(value)
-		for j := range len(value) - 4 {
-			masked[j] = '*'
-		}
-		return string(masked)
-	}
-	return value
-}

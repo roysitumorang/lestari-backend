@@ -166,8 +166,3 @@ func QueryID(c fiber.Ctx, key string) (*uuid.UUID, bool) {
 	}
 	return &id, true
 }
-
-// lastDayOfMonth is the last date of a month as YYYY-MM-DD.
-func lastDayOfMonth(year, month int) string {
-	return time.Date(year, time.Month(month)+1, 0, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
-}

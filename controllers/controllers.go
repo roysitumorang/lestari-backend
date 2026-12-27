@@ -115,11 +115,6 @@ func page(limit, pageNo, total int64) helper.Meta {
 	return helper.NewMeta(helper.Page{Page: int(pageNo), PerPage: int(limit)}, int(total))
 }
 
-// joinComma joins values for a sentence.
-func joinComma(values []string) string {
-	return strings.Join(values, ", ")
-}
-
 // formatTime prints a time for documents, in the time zone of the application.
 func formatTime(value time.Time) string {
 	return value.In(helper.Location).Format("02 Jan 2006 15:04")
