@@ -16,8 +16,6 @@ const (
 	UserStatusInvited  = "invited"
 	UserStatusDisabled = "disabled"
 
-	OTPPurposeResetData = "reset_data"
-
 	// OTPLifetime is how long a one-time code can be used, in seconds.
 	OTPLifetime = 300
 )

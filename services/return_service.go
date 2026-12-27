@@ -105,7 +105,6 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 			Change:     item.Quantity,
 			Type:       models.StockMovementTypeReturn,
 			Reference:  returnNumber,
-			Actor:      request.Actor,
 			At:         request.At,
 			ReceivedAt: request.ReceivedAt,
 		}
@@ -123,7 +122,7 @@ func (q *returnService) CreateReturn(ctx context.Context, tx pgx.Tx, request *mo
 	if added == 0 {
 		return nil, helper.Invalid("items", "Add at least one item to return.")
 	}
-	if err = q.returnRepository.SetRefundAmount(ctx, tx, returnID, total); err != nil {
+	if err = q.returnRepository.SetRefundAmount(ctx, tx, returnID, total, request.SavedAt()); err != nil {
 		return nil, err
 	}
 	response, err := q.returnRepository.FindReturn(ctx, tx, request.BranchID, returnID)

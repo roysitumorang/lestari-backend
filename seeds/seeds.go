@@ -103,9 +103,18 @@ type Deps struct {
 // Demo creates (or recreates) the demo store.
 func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 	info := Info{Email: DemoEmail, Password: DemoPassword}
-	// remove a previous demo store
-	if _, err := a.DB.Exec(ctx, `DELETE FROM stores WHERE id IN (SELECT store_id FROM users WHERE email = $1)`, DemoEmail); err != nil {
-		return info, err
+	// a previous demo store is deleted like everything else: it stays in the database, and nobody can sign in to it
+	for _, table := range []string{"stores", "users"} {
+		column := map[string]string{"stores": "id", "users": "store_id"}[table]
+		if _, err := a.DB.Exec(ctx, `UPDATE `+table+` SET
+			deleted_by = u.id
+			, deleted_at = $2
+			, deletion_reason = 'Replaced by a new demo store'
+		FROM (SELECT id, store_id FROM users WHERE LOWER(email) = $1 AND deleted_at IS NULL) u
+		WHERE `+table+`.`+column+` = u.store_id
+			AND `+table+`.deleted_at IS NULL`, DemoEmail, time.Now()); err != nil {
+			return info, err
+		}
 	}
 	var userID string
 	err := pgx.BeginFunc(ctx, a.DB, func(tx pgx.Tx) error {
@@ -225,7 +234,7 @@ func Demo(ctx context.Context, app *fiber.App, a Deps) (Info, error) {
 			if len(items) == 0 {
 				continue
 			}
-			body := map[string]any{"created_at": at.Format(time.RFC3339), "payment_method": methods[rng.Intn(len(methods))], "items": items}
+			body := map[string]any{"sold_at": at.Format(time.RFC3339), "payment_method": methods[rng.Intn(len(methods))], "items": items}
 			if rng.Intn(8) == 0 {
 				body["fee_ids"] = []any{packing}
 			}

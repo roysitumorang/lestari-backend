@@ -34,14 +34,12 @@ func (q *productService) afterCreate(ctx context.Context, tx pgx.Tx, request, re
 	err := q.stockRepository.CreateStockMovement(ctx, tx, &models.StockMovement{
 		BranchID:       response.BranchID,
 		ProductID:      response.ID,
-		Actor:          request.Actor,
 		CreatedAt:      request.CreatedAt,
 		Type:           models.StockMovementTypeAdjustment,
 		Reference:      models.StockReferenceOpening,
 		QuantityChange: response.Stock,
 		StockAfter:     response.Stock,
 		UnitCost:       &response.PurchasePrice,
-		ActorName:      request.Actor.Name,
 		Note:           &note,
 	})
 	return err
@@ -97,7 +95,6 @@ func (q *productService) update(ctx context.Context, tx pgx.Tx, request *models.
 		Type:      models.StockMovementTypeAdjustment,
 		Reference: stockReferenceProductEdit,
 		UnitCost:  &response.PurchasePrice,
-		Actor:     request.Actor,
 		At:        request.UpdatedAt,
 	}); err != nil {
 		return nil, err

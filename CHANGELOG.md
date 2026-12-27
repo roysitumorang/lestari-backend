@@ -20,20 +20,24 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 - **Barcodes:** a product or variant saved without one gets an EAN-13 for use in the shop, starting with 200. Two products cannot share a barcode, and the barcode sheet prints EAN-13 bars for such codes
 - **Product names are written the same way** whoever types them: `obh combi plus 60ML` is saved as `OBH Combi Plus 60ml`, also for variants and imports. A word typed with a capital keeps its letters
 - **`lestari seed products`:** adds the products of an .xlsx or .csv file to a store, with their categories and stock
-- **Kafka for background jobs:** stock recalculation, data reset, the daily sales rebuild and invitations are queued on `KAFKA_BROKERS`, which the server now needs to start. A failed job is tried 5 times. `JOB_QUEUE_DRIVER=postgres` does without Kafka
+- **Who changed what:** every record says who created, changed and deleted it, and when. The activity log holds every change with its old and new values, saved together with the change
+- **Nothing is really deleted.** A deletion needs a `deletion_reason`
+- **Kafka for background jobs:** stock recalculation, the daily sales rebuild and invitations are queued on `KAFKA_BROKERS`, which the server now needs to start. A failed job is tried 5 times. `JOB_QUEUE_DRIVER=postgres` does without Kafka
 - **`ERROR_REPORT_EMAIL`:** gets an email for errors of the server, with file, line and stack trace
 - **`REGISTRATION_ENABLED`:** `POST /auth/register` is closed unless it is `1`
 
 ### Fixed
 
+- Two people who edit the same record at the same time both keep their change
+- Deleting a sale gives back only the goods that had not been returned yet, and its refunds go with it
 - `make profile` works: the server serves pprof on `PORT_PROFILE`, on `127.0.0.1` only
 
 ### Changed
 
+- Sales and returns have `sold_at` and `returned_at`; `created_at` is when the server stored them. `POST /sync` and `POST /sales` take the new names, and expenses of a shift have `spent_at`
+- Cashier names come from the account, so a new name also shows on old receipts
 - **Makefile:** `make build` and `make run` make a debug build with the race detector; add `release` for the shop's server, as in `make run release`. `make stop` waits for running requests
 - `POST /staff/{id}/resend-invitation` answers before the email is sent; sending is tried again when it fails
-- Data reset deletes only what existed when it was requested
-- The data-reset code always goes to the owner's email
 - `SENTRY_ENABLED` and `SENTRY_DSN` are gone; they never did anything
 - **Build flags:** the name, commit and build time are now set in package `build` (`build.AppName`, `build.Commit`, `build.Time`), not `config`
 - **`SHUTDOWN_TIMEOUT`** sets how long a stop waits for running requests and jobs: 20 seconds by default, 15 before
@@ -50,6 +54,7 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 
 ### Removed
 
+- Data reset (`/settings/reset-data`)
 - **Purchases** and purchase returns, their reports, `purchase_total` in profit and loss, and `applies_to` of fees. `stock_valuation_method`, which was stored but never used, is gone too. The owner edits stock and prices of a product instead
 - **Customers and suppliers**, customer types, points, credit sales, payables and receivables
 - **Promotions, commissions, staff attendance, support access** and access rights

@@ -62,7 +62,6 @@ const (
 	JobStatusFailed    = "failed"
 
 	JobKindStockRecalculate  = "stock_recalculate"
-	JobKindResetData         = "reset_data"
 	JobKindRebuildDailySales = "rebuild_daily_sales"
 	JobKindSendInvitation    = "send_invitation"
 )
@@ -129,8 +128,10 @@ func JobRetryDelay(attempts int) time.Duration {
 
 // Job is a background task.
 type Job struct {
-	ID        uuid.UUID
-	StoreID   uuid.UUID
+	ID      uuid.UUID
+	StoreID uuid.UUID
+	// CreatedBy is who started the job; its changes are made in their name
+	CreatedBy uuid.UUID
 	Kind      string
 	Payload   json.RawMessage
 	Attempts  int

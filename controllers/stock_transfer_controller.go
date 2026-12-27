@@ -161,7 +161,6 @@ func (q *stockTransferController) V1Create(c fiber.Ctx) error {
 	now := time.Now()
 	stockTransfer.StoreID = currentStoreID(c)
 	stockTransfer.FromBranchID = currentBranchID(c)
-	stockTransfer.Actor = currentActor(c)
 	stockTransfer.CreatedAt = now
 	stockTransfer.UpdatedAt = now
 	tx, err := repositories.BeginTx(ctx)
@@ -193,7 +192,6 @@ func (q *stockTransferController) decision(c fiber.Ctx, ctxt string) (*models.St
 		StockTransferID: stockTransferID,
 		StoreID:         currentStoreID(c),
 		BranchID:        currentBranchID(c),
-		Actor:           currentActor(c),
 		At:              time.Now(),
 	}, nil
 }
@@ -288,7 +286,8 @@ func (q *stockTransferController) V1Reject(c fiber.Ctx) error {
 //	@Summary		Delete a stock transfer
 //	@Description	Only the sending branch can delete, and only while the transfer is pending. The stock goes back to the sender.
 //	@Tags			Stock transfers
-//	@Param			id	path	string	true	"stock transfer id (UUID)"
+//	@Param			id		path	string					true	"stock transfer id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		403	{object}	helper.Response{data=helper.ErrorData}
@@ -302,6 +301,12 @@ func (q *stockTransferController) V1Delete(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	deletion, err := sanitizers.Deletion(c, request.At)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
+		return err
+	}
+	request.Reason = deletion.Reason
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrBeginTx")

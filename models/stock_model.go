@@ -127,7 +127,6 @@ type StockMovement struct {
 	ID             uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
 	BranchID       uuid.UUID `json:"-"`
 	ProductID      uuid.UUID `json:"-"`
-	Actor          Actor     `json:"-"`
 	CreatedAt      time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
 	Type           string    `json:"type" example:"adjustment" enums:"adjustment,opname,sale,return,transfer_in,transfer_out"`
 	Reference      string    `json:"reference" example:"Manual adjustment"`
@@ -158,7 +157,6 @@ type StockChange struct {
 	Type,
 	Reference string
 	UnitCost *float64
-	Actor    Actor
 	Note     string
 	// At is when it happened; ReceivedAt when the server learned of it, for sales made offline (At when empty).
 	At,
@@ -205,8 +203,7 @@ type StockAdjustment struct {
 	StockAdjustmentRequest
 	BranchID,
 	ProductID uuid.UUID
-	Actor Actor
-	At    time.Time
+	At time.Time
 }
 
 // StockImportRow is one row of the stock import file: the stock of the product with this SKU becomes Stock.
@@ -221,7 +218,6 @@ type StockImportRow struct {
 type StockImport struct {
 	StockImportRow
 	BranchID uuid.UUID
-	Actor    Actor
 	At       time.Time
 }
 

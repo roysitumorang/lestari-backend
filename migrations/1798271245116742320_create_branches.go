@@ -27,9 +27,15 @@ func init() {
 					, address text
 					-- every store has one; new products and settings start there
 					, is_head_office boolean NOT NULL DEFAULT false
+					, created_by UUID NOT NULL
+					, created_at timestamptz NOT NULL
+					, updated_by UUID NOT NULL
+					, updated_at timestamptz NOT NULL
+					, deleted_by UUID
 					, deleted_at timestamptz
-					, created_at timestamptz NOT NULL DEFAULT now()
-					, updated_at timestamptz NOT NULL DEFAULT now()
+					, deletion_reason text
+					-- a deleted row says who deleted it, when and why
+					, CONSTRAINT branches_check_deleted CHECK (NUM_NONNULLS(deleted_by, deleted_at, NULLIF(TRIM(deletion_reason), '')) IN (0, 3))
 				)`,
 				"CREATE INDEX branches_store_id_idx ON branches (store_id)",
 			} {

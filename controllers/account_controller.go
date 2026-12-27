@@ -116,7 +116,6 @@ func (q *accountController) V1UpdateProfile(c fiber.Ctx) error {
 	}); err != nil {
 		return err
 	}
-	record(c, q.activityService, "profile_updated", i18n.Tr("Updated profile"))
 	return helper.OK(c, response)
 }
 
@@ -164,7 +163,7 @@ func (q *accountController) V1TwoFactorEnable(c fiber.Ctx) error {
 	}
 	var response *models.TwoFactorResponse
 	if err = inTx(c, ctxt, func(tx pgx.Tx) (err error) {
-		if response, err = q.accountService.EnableTwoFactor(ctx, tx, currentUserID(c), request.Code); err != nil {
+		if response, err = q.accountService.EnableTwoFactor(ctx, tx, currentUserID(c), request.Code, time.Now()); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrEnableTwoFactor")
 		}
 		return userError(err)
@@ -194,7 +193,7 @@ func (q *accountController) V1TwoFactorDisable(c fiber.Ctx) error {
 		return err
 	}
 	if err = inTx(c, ctxt, func(tx pgx.Tx) error {
-		err := q.accountService.DisableTwoFactor(ctx, tx, currentUserID(c), password)
+		err := q.accountService.DisableTwoFactor(ctx, tx, currentUserID(c), password, time.Now())
 		if err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrDisableTwoFactor")
 		}

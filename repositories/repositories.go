@@ -89,7 +89,7 @@ func ReferenceExists(ctx context.Context, tx pgx.Tx, table, scopeColumn string, 
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "SELECT EXISTS(SELECT 1 FROM %s WHERE id = $1 AND %s = $2)", table, scopeColumn)
+	_, _ = fmt.Fprintf(sb, "SELECT EXISTS(SELECT 1 FROM %s WHERE id = $1 AND %s = $2 AND deleted_at IS NULL)", table, scopeColumn)
 	var exists bool
 	if err := tx.QueryRow(ctx, sb.String(), id, scopeID).Scan(&exists); err != nil {
 		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")

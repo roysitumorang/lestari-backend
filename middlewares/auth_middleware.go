@@ -2,6 +2,8 @@
 package middlewares
 
 import (
+	"uuid"
+
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -23,6 +25,7 @@ import (
 
 	"github.com/roysitumorang/lestari-backend/helper"
 	"github.com/roysitumorang/lestari-backend/i18n"
+	"github.com/roysitumorang/lestari-backend/models"
 )
 
 type Service struct {
@@ -162,6 +165,9 @@ func (s *Service) Middleware() fiber.Handler {
 			}
 		}
 		helper.SetPrincipal(c, p)
+		userID, _ := uuid.Parse(p.UserID)
+		storeID, _ := uuid.Parse(p.StoreID)
+		c.SetContext(models.WithAuditor(c.Context(), &models.Auditor{UserID: userID, StoreID: storeID, IPAddress: c.IP(), UserAgent: c.Get(fiber.HeaderUserAgent)}))
 		if !p.IsOwner() && !CashierMay(c.Method(), strings.TrimPrefix(c.Path(), s.Prefix)) {
 			return helper.Forbidden("Only the owner can do this.")
 		}

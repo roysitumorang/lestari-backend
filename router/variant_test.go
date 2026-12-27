@@ -111,7 +111,7 @@ func TestIntegrationVariants(t *testing.T) {
 		t.Errorf("%d variants after removing one", n)
 	}
 	h.json("PUT", "/products/"+pid, map[string]any{"variants": keep[:1]}, 422)
-	h.json("DELETE", "/products/"+l, nil, 422)
+	h.json("DELETE", "/products/"+l, why, 422)
 	h.json("PUT", "/products/"+pid, map[string]any{"variants": append(keep, map[string]any{"name": "m"})}, 422)
 	h.json("PUT", "/products/"+pid, map[string]any{"name": "Tee 2 " + code}, 200)
 	if n := len(variantsOf(show())); n != 2 {
@@ -137,7 +137,7 @@ func TestIntegrationVariants(t *testing.T) {
 	h.json("POST", "/inventory/stocks/"+plain+"/adjustments", map[string]any{"mode": "set", "quantity": 0}, 200)
 	recipe := dataOf(h.json("POST", "/products", map[string]any{"name": "Set " + code, "selling_price": 1000, "ingredients": []any{map[string]any{"product_id": plain, "quantity": 1}}}, 201))["id"].(string)
 	h.json("PUT", "/products/"+plain, size, 422)
-	h.json("DELETE", "/products/"+recipe, nil, 204)
+	h.json("DELETE", "/products/"+recipe, why, 204)
 	h.json("PUT", "/products/"+plain, size, 200)
 	h.json("POST", "/products", map[string]any{"name": "Set 2 " + code, "selling_price": 1000, "ingredients": []any{map[string]any{"product_id": plain, "quantity": 1}}}, 422)
 	h.json("PUT", "/products/"+plain, map[string]any{"variants": []any{}}, 200)
@@ -158,7 +158,7 @@ func TestIntegrationVariants(t *testing.T) {
 		t.Errorf("%d of 3 rows downloaded", found)
 	}
 	saleID := uuid.New().String()
-	status, message := h.upload(map[string]any{"sales": []any{map[string]any{"id": saleID, "receipt_number": "V-" + code, "created_at": time.Now().Format(time.RFC3339Nano), "payment_method": "cash", "grand_total": 55000, "paid_amount": 55000,
+	status, message := h.upload(map[string]any{"sales": []any{map[string]any{"id": saleID, "receipt_number": "V-" + code, "sold_at": time.Now().Format(time.RFC3339Nano), "payment_method": "cash", "grand_total": 55000, "paid_amount": 55000,
 		"items": []any{map[string]any{"product_id": l, "quantity": 1, "unit_price": 55000}}}}})
 	if status[saleID] != "created" {
 		t.Errorf("offline sale: %v %v", status, message)
@@ -173,6 +173,6 @@ func TestIntegrationVariants(t *testing.T) {
 	if len(variantsOf(copied)) != 2 || number(copied, "stock") != 0 {
 		t.Errorf("copy: %v", copied)
 	}
-	h.json("DELETE", "/products/"+pid, nil, 204)
+	h.json("DELETE", "/products/"+pid, why, 204)
 	h.json("GET", "/products/"+m, nil, 404)
 }

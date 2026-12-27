@@ -33,6 +33,7 @@ type PaymentMethodService interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.PaymentMethodFilter,
+		deletion *models.Deletion,
 	) error
 }
 
@@ -94,8 +95,9 @@ func (q *paymentMethodService) DeletePaymentMethods(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.PaymentMethodFilter,
+	deletion *models.Deletion,
 ) error {
-	deleted, err := q.paymentMethodRepository.DeletePaymentMethods(ctx, tx, request)
+	deleted, err := q.paymentMethodRepository.DeletePaymentMethods(ctx, tx, request, deletion)
 	if err != nil {
 		return err
 	}

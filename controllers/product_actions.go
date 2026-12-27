@@ -107,7 +107,6 @@ func (q *productController) V1Duplicate(c fiber.Ctx) error {
 	}
 	now := time.Now()
 	product.ID = uuid.Nil()
-	product.Actor = currentActor(c)
 	product.Name = helper.T(c, "{name} (copy)", "name", product.Name)
 	product.SKU = ""
 	product.Barcode = nil

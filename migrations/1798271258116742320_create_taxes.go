@@ -23,8 +23,15 @@ func init() {
 					, rate numeric(6,3) NOT NULL
 					, is_inclusive boolean NOT NULL DEFAULT false
 					, is_active boolean NOT NULL DEFAULT true
-					, created_at timestamptz NOT NULL DEFAULT now()
-					, updated_at timestamptz NOT NULL DEFAULT now()
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, created_at timestamptz NOT NULL
+					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, updated_at timestamptz NOT NULL
+					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, deleted_at timestamptz
+					, deletion_reason text
+					-- a deleted row says who deleted it, when and why
+					, CONSTRAINT taxes_check_deleted CHECK (NUM_NONNULLS(deleted_by, deleted_at, NULLIF(TRIM(deletion_reason), '')) IN (0, 3))
 				)`,
 				"CREATE INDEX taxes_store_id_idx ON taxes (store_id)",
 			} {

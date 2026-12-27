@@ -33,8 +33,15 @@ func init() {
 					, minimum_stock numeric(18,3)
 					, shelf_location text
 					, is_available boolean NOT NULL DEFAULT true
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, created_at timestamptz NOT NULL
+					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
 					, updated_at timestamptz NOT NULL
+					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, deleted_at timestamptz
+					, deletion_reason text
+					-- a deleted row says who deleted it, when and why
+					, CONSTRAINT branch_products_check_deleted CHECK (NUM_NONNULLS(deleted_by, deleted_at, NULLIF(TRIM(deletion_reason), '')) IN (0, 3))
 					, CONSTRAINT branch_products_unique_branch_id_product_id UNIQUE (branch_id, product_id)
 				)`,
 				"CREATE INDEX branch_products_product_id_idx ON branch_products (product_id)",

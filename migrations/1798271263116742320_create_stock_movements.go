@@ -25,10 +25,9 @@ func init() {
 					, quantity_change numeric(18,3) NOT NULL
 					, stock_after numeric(18,3) NOT NULL
 					, unit_cost numeric(18,2)
-					, actor_id UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE SET NULL
-					, actor_name text NOT NULL DEFAULT ''
 					, note text
-					, created_at timestamptz NOT NULL DEFAULT now()
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, created_at timestamptz NOT NULL
 				)`,
 				"CREATE INDEX stock_movements_product_id_created_at_idx ON stock_movements (product_id, created_at DESC)",
 			} {

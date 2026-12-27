@@ -24,14 +24,16 @@ var (
 
 	// MapSaleSortings lists the fields a client may sort sales by (?sort=).
 	MapSaleSortings = map[string]struct{}{
-		"created_at": {}, "receipt_number": {}, "cashier_name": {}, "payment_method": {},
+		"sold_at": {}, "created_at": {}, "receipt_number": {}, "cashier_name": {}, "payment_method": {},
 		"subtotal": {}, "discount_total": {}, "tax_total": {}, "grand_total": {}, "paid_amount": {}, "profit": {},
 	}
 )
 
 // Sale is one sales transaction; items and fees are filled when a single sale is read.
 type Sale struct {
-	ID            uuid.UUID  `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	ID uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	// when the customer paid; created_at is later for a sale made offline
+	SoldAt        time.Time  `json:"sold_at" example:"2026-11-08T10:32:00+07:00"`
 	CreatedAt     time.Time  `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
 	UpdatedAt     time.Time  `json:"updated_at" example:"2026-11-08T10:32:00+07:00"`
 	ReceiptNumber string     `json:"receipt_number" example:"S/20261108/0007"`
@@ -89,7 +91,7 @@ type SaleRequest struct {
 	// generated (S/YYYYMMDD/NNNN) when empty
 	ReceiptNumber string `json:"receipt_number" example:""`
 	// when the sale happened (ISO 8601); now when empty, for sales made offline
-	CreatedAt     string             `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
+	SoldAt        string             `json:"sold_at" example:"2026-11-08T10:32:00+07:00"`
 	ShiftID       *uuid.UUID         `json:"shift_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6f"`
 	PaymentMethod string             `json:"payment_method" example:"cash" enums:"cash,debit,credit_card,qris,e_wallet,bank_transfer,other"`
 	Items         []*SaleItemRequest `json:"items"`
@@ -108,7 +110,6 @@ type SaleRequest struct {
 type SaleCreate struct {
 	*SaleRequest
 	BranchID uuid.UUID
-	Actor    Actor
 	At       time.Time
 	// ReceivedAt is when the server learned of a sale made earlier.
 	ReceivedAt time.Time

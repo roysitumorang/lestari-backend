@@ -22,8 +22,8 @@ func init() {
 					-- empty for a sale outside a shift
 					, shift_id UUID REFERENCES shifts (id) ON UPDATE CASCADE ON DELETE SET NULL
 					, receipt_number text NOT NULL
-					, cashier_id UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE SET NULL
-					, cashier_name text NOT NULL DEFAULT ''
+					-- when the customer paid; created_at is later for a sale made offline
+					, sold_at timestamptz NOT NULL
 					, payment_method text NOT NULL DEFAULT 'cash'
 					, subtotal numeric(18,2) NOT NULL DEFAULT 0
 					, discount_total numeric(18,2) NOT NULL DEFAULT 0
@@ -43,10 +43,17 @@ func init() {
 					, mdr_amount numeric(18,2) NOT NULL DEFAULT 0
 					, label text
 					, note text
-					, created_at timestamptz NOT NULL DEFAULT now()
-					, updated_at timestamptz NOT NULL DEFAULT now()
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, created_at timestamptz NOT NULL
+					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, updated_at timestamptz NOT NULL
+					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, deleted_at timestamptz
+					, deletion_reason text
+					-- a deleted row says who deleted it, when and why
+					, CONSTRAINT sales_check_deleted CHECK (NUM_NONNULLS(deleted_by, deleted_at, NULLIF(TRIM(deletion_reason), '')) IN (0, 3))
 				)`,
-				"CREATE INDEX sales_branch_id_created_at_idx ON sales (branch_id, created_at)",
+				"CREATE INDEX sales_branch_id_sold_at_idx ON sales (branch_id, sold_at)",
 				"CREATE UNIQUE INDEX sales_unique_branch_id_receipt_number_idx ON sales (branch_id, receipt_number)",
 				"CREATE INDEX sales_shift_id_idx ON sales (shift_id) WHERE shift_id IS NOT NULL",
 			} {

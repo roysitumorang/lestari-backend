@@ -23,7 +23,7 @@ type ReturnRepository interface {
 	// CreateReturn stores the header of a return and returns its id.
 	CreateReturn(ctx context.Context, tx pgx.Tx, request *models.ReturnCreate, returnNumber string) (uuid.UUID, error)
 	CreateReturnItem(ctx context.Context, tx pgx.Tx, returnID uuid.UUID, request *models.ReturnItem) error
-	SetRefundAmount(ctx context.Context, tx pgx.Tx, returnID uuid.UUID, amount float64) error
+	SetRefundAmount(ctx context.Context, tx pgx.Tx, returnID uuid.UUID, amount float64, at time.Time) error
 	// FindSaleLine totals a product on a sale: its quantity and average price after discounts.
 	// A product that is not on the sale is pgx.ErrNoRows.
 	FindSaleLine(ctx context.Context, tx pgx.Tx, saleID, productID uuid.UUID) (*models.SoldQuantity, error)
@@ -44,37 +44,40 @@ func NewReturnRepository(
 
 const (
 	returnColumns = `t.id
+		, t.returned_at
 		, t.created_at
 		, t.return_number
 		, t.refund_method
 		, t.refund_amount
 		, t.reason
-		, t.cashier_name
+		, u.name AS cashier_name
 		, (SELECT COUNT(1) FROM return_items ri WHERE ri.return_id = t.id) AS item_count
 		, t.sale_id
 		, sa.receipt_number`
 	returnFrom = `
 	FROM returns t
+	JOIN users u ON u.id = t.created_by
 	LEFT JOIN sales sa ON sa.id = t.sale_id `
 )
 
 var mapReturnSortExpressions = map[string]string{
-	"created_at": "t.created_at", "return_number": "t.return_number", "refund_method": "t.refund_method", "refund_amount": "t.refund_amount",
-	"cashier_name": "t.cashier_name", "item_count": "(SELECT COUNT(1) FROM return_items ri WHERE ri.return_id = t.id)",
+	"returned_at": "t.returned_at", "created_at": "t.created_at", "return_number": "t.return_number", "refund_method": "t.refund_method", "refund_amount": "t.refund_amount",
+	"cashier_name": "u.name", "item_count": "(SELECT COUNT(1) FROM return_items ri WHERE ri.return_id = t.id)",
 }
 
 func (q *returnRepository) FindReturns(ctx context.Context, request *models.ReturnFilter) ([]*models.Return, int64, error) {
 	ctxt := "ReturnRepository-FindReturns"
 	var cond conditions
 	cond.add("t.branch_id = $%d", request.BranchID)
+	cond.raw("t.deleted_at IS NULL")
 	if request.Keyword != "" {
 		cond.add("(t.return_number ILIKE $%d OR sa.receipt_number ILIKE $%d)", "%"+request.Keyword+"%")
 	}
 	if request.StartDate != "" {
-		cond.add("t.created_at::date >= $%d::date", request.StartDate)
+		cond.add("t.returned_at::date >= $%d::date", request.StartDate)
 	}
 	if request.EndDate != "" {
-		cond.add("t.created_at::date <= $%d::date", request.EndDate)
+		cond.add("t.returned_at::date <= $%d::date", request.EndDate)
 	}
 	where := cond.where()
 	total, err := queryValue[int64](ctx, q.dbRead, ctxt, "SELECT COUNT(1)"+returnFrom+where, cond.params...)
@@ -88,7 +91,7 @@ func (q *returnRepository) FindReturns(ctx context.Context, request *models.Retu
 	_, _ = sb.WriteString(returnColumns)
 	_, _ = sb.WriteString(returnFrom)
 	_, _ = sb.WriteString(where)
-	_, _ = sb.WriteString(orderBy(request.Sortings, mapReturnSortExpressions, "t.created_at DESC, t.id DESC"))
+	_, _ = sb.WriteString(orderBy(request.Sortings, mapReturnSortExpressions, "t.returned_at DESC, t.id DESC"))
 	_, _ = sb.WriteString(paginate(request.Limit, request.Page))
 	response, err := queryRows[models.Return](ctx, q.dbRead, ctxt, sb.String(), cond.params...)
 	return response, total, err
@@ -110,7 +113,8 @@ func (q *returnRepository) FindReturn(ctx context.Context, tx pgx.Tx, branchID, 
 			WHERE i.return_id = t.id
 		), '[]') AS items`+returnFrom+`
 	WHERE t.id = $1
-		AND t.branch_id = $2`, returnID, branchID)
+		AND t.branch_id = $2
+		AND t.deleted_at IS NULL`, returnID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrReturnNotFound
 	}
@@ -119,7 +123,7 @@ func (q *returnRepository) FindReturn(ctx context.Context, tx pgx.Tx, branchID, 
 
 func (q *returnRepository) FindReceiptNumber(ctx context.Context, tx pgx.Tx, branchID, saleID uuid.UUID) (string, error) {
 	ctxt := "ReturnRepository-FindReceiptNumber"
-	response, err := queryValue[string](ctx, q.reader(tx), ctxt, "SELECT t.receipt_number FROM sales t WHERE t.id = $1 AND t.branch_id = $2", saleID, branchID)
+	response, err := queryValue[string](ctx, q.reader(tx), ctxt, "SELECT t.receipt_number FROM sales t WHERE t.id = $1 AND t.branch_id = $2 AND t.deleted_at IS NULL", saleID, branchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", models.ErrSaleNotFound
 	}
@@ -140,12 +144,15 @@ func (q *returnRepository) CreateReturn(ctx context.Context, tx pgx.Tx, request 
 		, sale_id
 		, refund_method
 		, reason
-		, cashier_name
-		, created_at
+		, returned_at
 		, shift_id
-	) VALUES (COALESCE($8, uuidv7()), $1, $2, $3, $4, NULLIF($5, ''), $6, $7, $9)
+		, created_by
+		, created_at
+		, updated_by
+		, updated_at
+	) VALUES (COALESCE($7, uuidv7()), $1, $2, $3, $4, NULLIF($5, ''), $6, $8, $9, $10, $9, $10)
 	RETURNING id`,
-		request.BranchID, returnNumber, request.SaleID, request.RefundMethod, request.Reason, request.Actor.Name, request.At, request.ID, request.ShiftID)
+		request.BranchID, returnNumber, request.SaleID, request.RefundMethod, request.Reason, request.At, request.ID, request.ShiftID, by(ctx), request.SavedAt())
 }
 
 func (q *returnRepository) CreateReturnItem(ctx context.Context, tx pgx.Tx, returnID uuid.UUID, request *models.ReturnItem) error {
@@ -161,10 +168,13 @@ func (q *returnRepository) CreateReturnItem(ctx context.Context, tx pgx.Tx, retu
 	return err
 }
 
-func (q *returnRepository) SetRefundAmount(ctx context.Context, tx pgx.Tx, returnID uuid.UUID, amount float64) error {
+func (q *returnRepository) SetRefundAmount(ctx context.Context, tx pgx.Tx, returnID uuid.UUID, amount float64, at time.Time) error {
 	ctxt := "ReturnRepository-SetRefundAmount"
-	_, err := execute(ctx, tx, ctxt, "UPDATE returns SET refund_amount = $2 WHERE id = $1", returnID, amount)
-	return err
+	if _, err := execute(ctx, tx, ctxt, "UPDATE returns SET refund_amount = $2 WHERE id = $1", returnID, amount); err != nil {
+		return err
+	}
+	// the return is complete now
+	return auditNew(ctx, tx, ctxt, "returns", at, returnID)
 }
 
 func (q *returnRepository) FindSaleLine(ctx context.Context, tx pgx.Tx, saleID, productID uuid.UUID) (*models.SoldQuantity, error) {
@@ -186,5 +196,6 @@ func (q *returnRepository) FindReturnedQuantity(ctx context.Context, tx pgx.Tx, 
 	JOIN returns r ON r.id = ri.return_id
 	WHERE r.sale_id = $1
 		AND ri.product_id = $2
-		AND r.id <> $3`, saleID, productID, exceptReturnID)
+		AND r.id <> $3
+		AND r.deleted_at IS NULL`, saleID, productID, exceptReturnID)
 }

@@ -30,7 +30,8 @@ func init() {
 					-- renewed while it runs; an old one means its server stopped
 					, locked_at timestamptz
 					, finished_at timestamptz
-					, created_at timestamptz NOT NULL DEFAULT now()
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, created_at timestamptz NOT NULL
 				)`,
 				// due jobs, in order
 				"CREATE INDEX jobs_run_at_idx ON jobs (run_at) WHERE status = 'queued'",

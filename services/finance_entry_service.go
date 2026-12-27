@@ -34,6 +34,7 @@ type FinanceEntryService interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.FinanceEntryFilter,
+		deletion *models.Deletion,
 	) error
 }
 
@@ -122,11 +123,12 @@ func (q *financeEntryService) DeleteFinanceEntries(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.FinanceEntryFilter,
+	deletion *models.Deletion,
 ) error {
 	if err := q.checkShift(ctx, tx, request); err != nil {
 		return err
 	}
-	deleted, err := q.financeEntryRepository.DeleteFinanceEntries(ctx, tx, request)
+	deleted, err := q.financeEntryRepository.DeleteFinanceEntries(ctx, tx, request, deletion)
 	if err != nil {
 		return err
 	}

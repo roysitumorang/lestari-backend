@@ -178,9 +178,15 @@ func (q *feeController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidateFee")
 		return err
 	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
+		return err
+	}
+	defer rollback(ctx, tx, ctxt)
 	fee, err := q.feeService.FindFee(
 		ctx,
-		nil,
+		tx,
 		models.NewFeeFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithFeeIDs(feeID),
@@ -189,12 +195,6 @@ func (q *feeController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrFindFee")
 		return feeError(err)
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
-		return err
-	}
-	defer rollback(ctx, tx, ctxt)
 	request.Apply(fee).UpdatedAt = time.Now()
 	response, err := q.feeService.UpdateFee(ctx, tx, fee)
 	if err != nil {
@@ -213,7 +213,8 @@ func (q *feeController) V1Update(c fiber.Ctx) error {
 //	@Summary		Delete a fee
 //	@Description	A fee that other records still use cannot be deleted (409).
 //	@Tags			Fees
-//	@Param			id	path	string	true	"fee id (UUID)"
+//	@Param			id		path	string					true	"fee id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404	{object}	helper.Response{data=helper.ErrorData}
@@ -225,6 +226,11 @@ func (q *feeController) V1Delete(c fiber.Ctx) error {
 	feeID, err := sanitizers.ParamID(c, "id", "Fee")
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -239,6 +245,7 @@ func (q *feeController) V1Delete(c fiber.Ctx) error {
 		models.NewFeeFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithFeeIDs(feeID),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteFees")
 		return feeError(err)

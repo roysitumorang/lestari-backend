@@ -21,11 +21,11 @@ import (
 type ShiftService interface {
 	FindShifts(ctx context.Context, request *models.ShiftFilter) ([]*models.Shift, int64, error)
 	FindShift(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID) (*models.Shift, error)
-	OpenShift(ctx context.Context, tx pgx.Tx, branchID, cashierID uuid.UUID, request *models.ShiftOpenRequest, at time.Time) (*models.Shift, error)
+	OpenShift(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, request *models.ShiftOpenRequest, at time.Time) (*models.Shift, error)
 	// AddExpense records something paid from the drawer of an open shift and returns the shift with its totals.
 	AddExpense(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID, request *models.ShiftExpenseRequest, at time.Time) (*models.Shift, error)
 	// DeleteExpense removes an expense of an open shift and returns the shift with its totals.
-	DeleteExpense(ctx context.Context, tx pgx.Tx, branchID, shiftID, expenseID uuid.UUID) (*models.Shift, error)
+	DeleteExpense(ctx context.Context, tx pgx.Tx, branchID, shiftID, expenseID uuid.UUID, deletion *models.Deletion) (*models.Shift, error)
 	// CloseShift closes an open shift and returns it with its totals.
 	CloseShift(ctx context.Context, tx pgx.Tx, branchID, shiftID uuid.UUID, request *models.ShiftCloseRequest, at time.Time) (*models.Shift, error)
 }
@@ -111,7 +111,7 @@ func shiftOfRecord(err error) error {
 	return err
 }
 
-func (q *shiftService) OpenShift(ctx context.Context, tx pgx.Tx, branchID, cashierID uuid.UUID, request *models.ShiftOpenRequest, at time.Time) (*models.Shift, error) {
+func (q *shiftService) OpenShift(ctx context.Context, tx pgx.Tx, branchID uuid.UUID, request *models.ShiftOpenRequest, at time.Time) (*models.Shift, error) {
 	v := &helper.Validation{}
 	request.OpeningDenominations = checkDenominations(v, "opening_denominations", request.OpeningDenominations, request.OpeningCash)
 	if err := v.Err(); err != nil {
@@ -132,7 +132,7 @@ func (q *shiftService) OpenShift(ctx context.Context, tx pgx.Tx, branchID, cashi
 	if open {
 		return nil, helper.Conflict("This cash drawer already has an open shift.")
 	}
-	shiftID, err := q.shiftRepository.CreateShift(ctx, tx, branchID, cashierID, request, at)
+	shiftID, err := q.shiftRepository.CreateShift(ctx, tx, branchID, request, at)
 	if err != nil {
 		return nil, err
 	}
@@ -155,11 +155,11 @@ func (q *shiftService) AddExpense(ctx context.Context, tx pgx.Tx, branchID, shif
 	return q.FindShift(ctx, tx, branchID, shiftID)
 }
 
-func (q *shiftService) DeleteExpense(ctx context.Context, tx pgx.Tx, branchID, shiftID, expenseID uuid.UUID) (*models.Shift, error) {
+func (q *shiftService) DeleteExpense(ctx context.Context, tx pgx.Tx, branchID, shiftID, expenseID uuid.UUID, deletion *models.Deletion) (*models.Shift, error) {
 	if err := q.shiftRepository.LockOpenShift(ctx, tx, branchID, shiftID); err != nil {
 		return nil, err
 	}
-	deleted, err := q.shiftRepository.DeleteExpense(ctx, tx, shiftID, expenseID)
+	deleted, err := q.shiftRepository.DeleteExpense(ctx, tx, shiftID, expenseID, deletion)
 	if err != nil {
 		return nil, err
 	}

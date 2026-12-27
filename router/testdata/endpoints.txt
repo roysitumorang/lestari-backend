@@ -149,8 +149,6 @@ GET /settings/service-charge
 PUT /settings/service-charge
 GET /settings/rounding
 PUT /settings/rounding
-POST /settings/reset-data/otp
-POST /settings/reset-data
 GET /settings/receipt
 PUT /settings/receipt
 GET /staff

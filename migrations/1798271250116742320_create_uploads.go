@@ -25,7 +25,8 @@ func init() {
 					, mime_type text NOT NULL
 					, size bigint NOT NULL
 					, purpose text NOT NULL DEFAULT ''
-					, created_at timestamptz NOT NULL DEFAULT now()
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, created_at timestamptz NOT NULL
 				)`,
 			); err != nil {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")

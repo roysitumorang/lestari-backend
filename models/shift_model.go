@@ -50,11 +50,14 @@ type Shift struct {
 	Payments             []*ShiftPayment `json:"payments,omitempty"`
 }
 
+// ExpenseRemovedOffline is the reason of an expense that a cashier took back before the phone sent it again.
+const ExpenseRemovedOffline = "Removed from the shift on the phone"
+
 // ShiftExpense is something paid with cash from the drawer during a shift. It is stored as a finance entry, so it
 // also counts in the cash flow and in profit and loss.
 type ShiftExpense struct {
 	ID          uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d73"`
-	CreatedAt   time.Time `json:"created_at" example:"2026-11-08T12:10:00+07:00"`
+	SpentAt     time.Time `json:"spent_at" example:"2026-11-08T12:10:00+07:00"`
 	Amount      float64   `json:"amount" example:"15000"`
 	Description string    `json:"description" example:"Ice"`
 }

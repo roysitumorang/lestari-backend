@@ -186,9 +186,15 @@ func (q *financeEntryController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidateFinanceEntry")
 		return err
 	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
+		return err
+	}
+	defer rollback(ctx, tx, ctxt)
 	financeEntry, err := q.financeEntryService.FindFinanceEntry(
 		ctx,
-		nil,
+		tx,
 		models.NewFinanceEntryFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithFinanceEntryIDs(financeEntryID),
@@ -197,12 +203,6 @@ func (q *financeEntryController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrFindFinanceEntry")
 		return financeEntryError(err)
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
-		return err
-	}
-	defer rollback(ctx, tx, ctxt)
 	request.Apply(financeEntry).UpdatedAt = time.Now()
 	response, err := q.financeEntryService.UpdateFinanceEntry(ctx, tx, financeEntry)
 	if err != nil {
@@ -221,7 +221,8 @@ func (q *financeEntryController) V1Update(c fiber.Ctx) error {
 //	@Summary		Delete a entry
 //	@Description	A entry that other records still use cannot be deleted (409).
 //	@Tags			Cash in & out
-//	@Param			id	path	string	true	"entry id (UUID)"
+//	@Param			id		path	string					true	"entry id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404	{object}	helper.Response{data=helper.ErrorData}
@@ -233,6 +234,11 @@ func (q *financeEntryController) V1Delete(c fiber.Ctx) error {
 	financeEntryID, err := sanitizers.ParamID(c, "id", "Entry")
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -247,6 +253,7 @@ func (q *financeEntryController) V1Delete(c fiber.Ctx) error {
 		models.NewFinanceEntryFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithFinanceEntryIDs(financeEntryID),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteFinanceEntries")
 		return financeEntryError(err)

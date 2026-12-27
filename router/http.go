@@ -159,7 +159,6 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.SaleService,
 		q.ShiftService,
 		q.SettingService,
-		q.ActivityService,
 	).Mount(v1)
 	controllers.NewReturnController(
 		q.AuthService,
@@ -177,8 +176,6 @@ func (q *Service) NewApp(log *slog.Logger) *fiber.App {
 		q.AuthService,
 		q.SettingService,
 		q.AccountService,
-		q.DataResetService,
-		q.ActivityService,
 	).Mount(v1.Group("/settings"))
 	controllers.NewStaffController(
 		q.AuthService,

@@ -46,10 +46,8 @@ var (
 
 // StockTransfer is one row of stock_transfers: stock sent from one branch of the store to another.
 type StockTransfer struct {
-	ID      uuid.UUID `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
-	StoreID uuid.UUID `json:"-"`
-	// Actor is who is saving; it is set by the controller and never stored on the row.
-	Actor                Actor      `json:"-"`
+	ID                   uuid.UUID  `json:"id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
+	StoreID              uuid.UUID  `json:"-"`
 	TransferNumber       string     `json:"transfer_number" example:"TRF/20261108/0001"`
 	FromBranchID         uuid.UUID  `json:"from_branch_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6a"`
 	FromBranch           *Reference `json:"from_branch"`
@@ -146,7 +144,6 @@ type StockTransferDecision struct {
 	Received map[uuid.UUID]float64
 	Note     string
 	Reason   string
-	Actor    Actor
 	At       time.Time
 }
 

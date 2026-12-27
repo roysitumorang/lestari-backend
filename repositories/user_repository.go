@@ -32,8 +32,8 @@ type UserRepository interface {
 	// SetPendingTwoFactor stores the secret of a setup that is not confirmed yet.
 	SetPendingTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, secret string) error
 	FindPendingTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (*string, error)
-	EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, recoveryCodes []string) error
-	DisableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error
+	EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, recoveryCodes []string, at time.Time) error
+	DisableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, at time.Time) error
 	CreateDeactivationRequest(ctx context.Context, tx pgx.Tx, storeID, userID uuid.UUID, createdAt time.Time) (*models.DeactivationRequest, error)
 }
 
@@ -117,7 +117,7 @@ func (q *userRepository) FindPasswordHash(ctx context.Context, userID uuid.UUID)
 
 func (q *userRepository) UpdatePassword(ctx context.Context, tx pgx.Tx, userID uuid.UUID, passwordHash string, updatedAt time.Time) error {
 	ctxt := "UserRepository-UpdatePassword"
-	_, err := execute(ctx, q.writer(tx), ctxt, "UPDATE users SET password_hash = $2, updated_at = $3 WHERE id = $1", userID, passwordHash, updatedAt)
+	_, err := execute(ctx, q.writer(tx), ctxt, "UPDATE users SET password_hash = $2, updated_at = $3, updated_by = $4 WHERE id = $1", userID, passwordHash, updatedAt, by(ctx))
 	return err
 }
 
@@ -151,7 +151,7 @@ func (q *userRepository) FindProfile(ctx context.Context, tx pgx.Tx, userID uuid
 		, t.two_factor_enabled
 		, t.updated_at
 	FROM users t
-	WHERE t.id = $1`, userID)
+	WHERE t.id = $1`+lockRow(tx), userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrUserNotFound
 	}
@@ -216,24 +216,28 @@ func (q *userRepository) FindPendingTwoFactor(ctx context.Context, tx pgx.Tx, us
 	return response, err
 }
 
-func (q *userRepository) EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, recoveryCodes []string) error {
+func (q *userRepository) EnableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, recoveryCodes []string, at time.Time) error {
 	ctxt := "UserRepository-EnableTwoFactor"
 	_, err := execute(ctx, q.writer(tx), ctxt, `UPDATE users SET
 		two_factor_secret = two_factor_pending
 		, two_factor_pending = NULL
 		, two_factor_enabled = TRUE
 		, recovery_codes = $2
-	WHERE id = $1`, userID, recoveryCodes)
+		, updated_at = $3
+		, updated_by = $4
+	WHERE id = $1`, userID, recoveryCodes, at, by(ctx))
 	return err
 }
 
-func (q *userRepository) DisableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error {
+func (q *userRepository) DisableTwoFactor(ctx context.Context, tx pgx.Tx, userID uuid.UUID, at time.Time) error {
 	ctxt := "UserRepository-DisableTwoFactor"
 	_, err := execute(ctx, q.writer(tx), ctxt, `UPDATE users SET
 		two_factor_enabled = FALSE
 		, two_factor_secret = NULL
 		, recovery_codes = '{}'
-	WHERE id = $1`, userID)
+		, updated_at = $2
+		, updated_by = $3
+	WHERE id = $1`, userID, at, by(ctx))
 	return err
 }
 

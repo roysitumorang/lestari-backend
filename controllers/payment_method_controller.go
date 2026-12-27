@@ -180,9 +180,15 @@ func (q *paymentMethodController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrValidatePaymentMethod")
 		return err
 	}
+	tx, err := repositories.BeginTx(ctx)
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
+		return err
+	}
+	defer rollback(ctx, tx, ctxt)
 	paymentMethod, err := q.paymentMethodService.FindPaymentMethod(
 		ctx,
-		nil,
+		tx,
 		models.NewPaymentMethodFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithPaymentMethodIDs(paymentMethodID),
@@ -191,12 +197,6 @@ func (q *paymentMethodController) V1Update(c fiber.Ctx) error {
 		helper.LogError(ctx, err, ctxt, "ErrFindPaymentMethod")
 		return paymentMethodError(err)
 	}
-	tx, err := repositories.BeginTx(ctx)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrBeginTx")
-		return err
-	}
-	defer rollback(ctx, tx, ctxt)
 	request.Apply(paymentMethod).UpdatedAt = time.Now()
 	response, err := q.paymentMethodService.UpdatePaymentMethod(ctx, tx, paymentMethod)
 	if err != nil {
@@ -215,7 +215,8 @@ func (q *paymentMethodController) V1Update(c fiber.Ctx) error {
 //	@Summary		Delete a payment method
 //	@Description	A payment method that other records still use cannot be deleted (409).
 //	@Tags			Payment methods
-//	@Param			id	path	string	true	"payment method id (UUID)"
+//	@Param			id		path	string					true	"payment method id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404	{object}	helper.Response{data=helper.ErrorData}
@@ -227,6 +228,11 @@ func (q *paymentMethodController) V1Delete(c fiber.Ctx) error {
 	paymentMethodID, err := sanitizers.ParamID(c, "id", "Payment method")
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -241,6 +247,7 @@ func (q *paymentMethodController) V1Delete(c fiber.Ctx) error {
 		models.NewPaymentMethodFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithPaymentMethodIDs(paymentMethodID),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeletePaymentMethods")
 		return paymentMethodError(err)

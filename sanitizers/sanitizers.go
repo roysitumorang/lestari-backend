@@ -345,13 +345,36 @@ func queryDate(c fiber.Ctx, key string) (string, bool) {
 	return s, true
 }
 
-// BulkDeleteIDs reads {"ids": […]} of the bulk-delete endpoints.
-func BulkDeleteIDs(c fiber.Ctx) ([]uuid.UUID, error) {
+// BulkDeletion reads {"ids": […], "deletion_reason": "…"} of the bulk-delete endpoints.
+func BulkDeletion(c fiber.Ctx, at time.Time) ([]uuid.UUID, *models.Deletion, error) {
 	b, err := parseBody(c)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	v := &helper.Validation{}
 	ids := b.ids(v, "ids")
-	return ids, v.Err()
+	return ids, b.deletion(v, at), v.Err()
+}
+
+// Deletion reads {"deletion_reason": "…"} of the endpoints that delete one record.
+func Deletion(c fiber.Ctx, at time.Time) (*models.Deletion, error) {
+	v, b := &helper.Validation{}, body{}
+	if len(c.Body()) > 0 {
+		parsed, err := parseBody(c)
+		if err != nil {
+			return nil, err
+		}
+		b = parsed
+	}
+	return b.deletion(v, at), v.Err()
+}
+
+func (b body) deletion(v *helper.Validation, at time.Time) *models.Deletion {
+	response := &models.Deletion{At: at}
+	if reason, _ := b["deletion_reason"].(string); strings.TrimSpace(reason) != "" {
+		response.Reason = strings.TrimSpace(reason)
+	} else {
+		v.Add("deletion_reason", "Write why you delete this.")
+	}
+	return response
 }

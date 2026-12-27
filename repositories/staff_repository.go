@@ -3,7 +3,6 @@ package repositories
 import (
 	"context"
 	"errors"
-	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -22,7 +21,7 @@ type StaffRepository interface {
 	// UpdateStaff writes only the attributes that differ from the stored ones; empty hashes keep the secrets.
 	UpdateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff, passwordHash string) (*models.Staff, error)
 	// DeleteStaffs marks staff members as deleted, ends their sessions and returns how many went.
-	DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, deletedAt time.Time) (int64, error)
+	DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, deletion *models.Deletion) (int64, error)
 }
 
 type staffRepository struct {
@@ -106,7 +105,7 @@ func (q *staffRepository) FindStaffs(ctx context.Context, request *models.StaffF
 func (q *staffRepository) FindStaff(ctx context.Context, tx pgx.Tx, request *models.StaffFilter) (*models.Staff, error) {
 	ctxt := "StaffRepository-FindStaff"
 	condition := q.buildCondition(request)
-	response, err := queryRow[models.Staff](ctx, q.reader(tx), ctxt, "SELECT "+staffColumns+" FROM users t "+condition.where()+" LIMIT 1", condition.params...)
+	response, err := queryRow[models.Staff](ctx, q.reader(tx), ctxt, "SELECT "+staffColumns+" FROM users t "+condition.where()+" LIMIT 1"+lockRow(tx), condition.params...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrStaffNotFound
 	}
@@ -128,7 +127,9 @@ func (q *staffRepository) CreateStaff(ctx context.Context, tx pgx.Tx, request *m
 		, notifications
 		, created_at
 		, updated_at
-	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12)
+		, created_by
+		, updated_by
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $13)
 	RETURNING id`,
 		request.StoreID,
 		request.BranchID,
@@ -142,6 +143,7 @@ func (q *staffRepository) CreateStaff(ctx context.Context, tx pgx.Tx, request *m
 		models.DefaultNotifications,
 		request.CreatedAt,
 		request.UpdatedAt,
+		by(ctx),
 	)
 	if IsUniqueViolation(err) {
 		return nil, models.ErrEmailTaken
@@ -150,6 +152,9 @@ func (q *staffRepository) CreateStaff(ctx context.Context, tx pgx.Tx, request *m
 		return nil, models.ErrReferenceNotFound
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err = auditNew(ctx, tx, ctxt, "users", request.CreatedAt, id); err != nil {
 		return nil, err
 	}
 	return q.FindStaff(ctx, tx, models.NewStaffFilter().WithStaffIDs(id))
@@ -197,18 +202,12 @@ func (q *staffRepository) UpdateStaff(ctx context.Context, tx pgx.Tx, request *m
 	return q.FindStaff(ctx, tx, models.NewStaffFilter().WithStaffIDs(request.ID))
 }
 
-func (q *staffRepository) DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, deletedAt time.Time) (int64, error) {
+func (q *staffRepository) DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, deletion *models.Deletion) (int64, error) {
 	ctxt := "StaffRepository-DeleteStaffs"
-	deleted, err := execute(ctx, tx, ctxt, `UPDATE users SET
-		deleted_at = $3
-		, updated_at = $3
-	WHERE id = ANY($1)
-		AND store_id = $2
-		AND role <> 'owner'
-		AND deleted_at IS NULL`, staffIDs, storeID, deletedAt)
+	deleted, err := deleteRows(ctx, tx, ctxt, "users", "WHERE t.id = ANY($1) AND t.store_id = $2 AND t.role <> 'owner' AND t.deleted_at IS NULL", []any{staffIDs, storeID}, deletion)
 	if err != nil {
 		return 0, err
 	}
-	_, err = execute(ctx, tx, ctxt, "UPDATE refresh_tokens SET revoked_at = $2 WHERE user_id = ANY($1) AND revoked_at IS NULL", staffIDs, deletedAt)
+	_, err = execute(ctx, tx, ctxt, "UPDATE refresh_tokens SET revoked_at = $2 WHERE user_id = ANY($1) AND revoked_at IS NULL", staffIDs, deletion.At)
 	return deleted, err
 }

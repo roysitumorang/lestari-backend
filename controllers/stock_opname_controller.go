@@ -168,7 +168,8 @@ func (q *stockOpnameController) V1Create(c fiber.Ctx) error {
 //	@Summary		Delete a stock opname
 //	@Description	An approved stock opname has already changed stock and cannot be deleted (409).
 //	@Tags			Stock opname
-//	@Param			id	path	string	true	"stock opname id (UUID)"
+//	@Param			id		path	string					true	"stock opname id (UUID)"
+//	@Param			request	body	models.DeleteRequest	true	"why"
 //	@Success		204
 //	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
 //	@Failure		404	{object}	helper.Response{data=helper.ErrorData}
@@ -180,6 +181,11 @@ func (q *stockOpnameController) V1Delete(c fiber.Ctx) error {
 	stockOpnameID, err := sanitizers.ParamID(c, "id", "Stock opname")
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrParamID")
+		return err
+	}
+	deletion, err := sanitizers.Deletion(c, time.Now())
+	if err != nil {
+		helper.LogError(ctx, err, ctxt, "ErrDeletion")
 		return err
 	}
 	tx, err := repositories.BeginTx(ctx)
@@ -194,6 +200,7 @@ func (q *stockOpnameController) V1Delete(c fiber.Ctx) error {
 		models.NewStockOpnameFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithStockOpnameIDs(stockOpnameID),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteStockOpnames")
 		return stockOpnameError(err)
@@ -220,7 +227,7 @@ func (q *stockOpnameController) V1Delete(c fiber.Ctx) error {
 func (q *stockOpnameController) V1BulkDelete(c fiber.Ctx) error {
 	ctx := c.Context()
 	ctxt := "StockOpnameController-V1BulkDelete"
-	stockOpnameIDs, err := sanitizers.BulkDeleteIDs(c)
+	stockOpnameIDs, deletion, err := sanitizers.BulkDeletion(c, time.Now())
 	if err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrBulkDeleteIDs")
 		return err
@@ -237,6 +244,7 @@ func (q *stockOpnameController) V1BulkDelete(c fiber.Ctx) error {
 		models.NewStockOpnameFilter().
 			WithBranchIDs(currentBranchID(c)).
 			WithStockOpnameIDs(stockOpnameIDs...),
+		deletion,
 	); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrDeleteStockOpnames")
 		return stockOpnameError(err)

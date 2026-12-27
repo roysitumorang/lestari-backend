@@ -85,12 +85,6 @@ func currentStoreID(c fiber.Ctx) uuid.UUID {
 }
 
 // currentActor is the signed-in user as recorded on stock movements and documents.
-func currentActor(c fiber.Ctx) models.Actor {
-	p := helper.P(c)
-	id, _ := uuid.Parse(p.UserID)
-	return models.Actor{ID: id, Name: p.Name}
-}
-
 // currentUserID is the signed-in user.
 func currentUserID(c fiber.Ctx) uuid.UUID {
 	id, _ := uuid.Parse(helper.P(c).UserID)

@@ -174,7 +174,6 @@ func (q *returnController) V1CreateSalesReturn(c fiber.Ctx) error {
 			ReturnRequest: request,
 			BranchID:      currentBranchID(c),
 			SaleID:        saleID,
-			Actor:         currentActor(c),
 			At:            time.Now(),
 		}); err != nil {
 			helper.LogError(ctx, err, ctxt, "ErrCreateReturn")

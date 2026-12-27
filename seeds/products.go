@@ -40,12 +40,13 @@ func Products(ctx context.Context, a Deps, email, filename string) (*ProductsInf
 	if err != nil {
 		return nil, err
 	}
+	ctx = models.WithAuditor(ctx, &models.Auditor{UserID: owner.ID, StoreID: owner.StoreID})
 	tx, err := repositories.BeginTx(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	categoryIDs, err := idsByName(ctx, tx, `SELECT LOWER(t.name), t.id FROM categories t WHERE t.store_id = $1`, owner.StoreID)
+	categoryIDs, err := idsByName(ctx, tx, `SELECT LOWER(t.name), t.id FROM categories t WHERE t.store_id = $1 AND t.deleted_at IS NULL`, owner.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +89,7 @@ func Products(ctx context.Context, a Deps, email, filename string) (*ProductsInf
 			return nil, fmt.Errorf("row %d: %w", rowNo, err)
 		}
 		if _, err = a.ProductService.CreateProduct(ctx, tx, request.Apply(&models.Product{
-			StoreID: owner.StoreID, BranchID: owner.BranchID, Actor: models.Actor{ID: owner.ID, Name: owner.Name}, CreatedAt: now, UpdatedAt: now,
+			StoreID: owner.StoreID, BranchID: owner.BranchID, CreatedAt: now, UpdatedAt: now,
 		})); err != nil {
 			return nil, fmt.Errorf("row %d: %q: %w", rowNo, name, err)
 		}
@@ -112,18 +113,18 @@ func readRows(filename string) ([]map[string]any, error) {
 
 type owner struct {
 	ID, StoreID, BranchID uuid.UUID
-	Name, StoreName       string
+	StoreName             string
 }
 
 func findOwner(ctx context.Context, a Deps, email string) (*owner, error) {
 	response := &owner{}
-	err := a.DB.QueryRow(ctx, `SELECT u.id, u.name, s.id, s.name, b.id
+	err := a.DB.QueryRow(ctx, `SELECT u.id, s.id, s.name, b.id
 	FROM users u
 	JOIN stores s ON s.id = u.store_id
 	JOIN branches b ON b.store_id = s.id AND b.is_head_office
 	WHERE LOWER(u.email) = LOWER($1)
 		AND u.role = $2
-		AND u.deleted_at IS NULL`, strings.TrimSpace(email), models.RoleOwner).Scan(&response.ID, &response.Name, &response.StoreID, &response.StoreName, &response.BranchID)
+		AND u.deleted_at IS NULL`, strings.TrimSpace(email), models.RoleOwner).Scan(&response.ID, &response.StoreID, &response.StoreName, &response.BranchID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("no owner signs in with %q", email)
 	}

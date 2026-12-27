@@ -24,7 +24,7 @@ type StaffService interface {
 	// UpdateStaff saves a staff member.
 	UpdateStaff(ctx context.Context, tx pgx.Tx, request *models.Staff) (*models.Staff, error)
 	// DeleteStaffs deletes every staff member of the list or none: a missing id is ErrStaffNotFound.
-	DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, at time.Time) error
+	DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, deletion *models.Deletion) error
 	// ResendInvitation sends the invitation again to a staff member who has not signed in yet.
 	ResendInvitation(ctx context.Context, storeID, staffID uuid.UUID, lang i18n.Lang, at time.Time) error
 }
@@ -122,8 +122,8 @@ func (q *staffService) UpdateStaff(ctx context.Context, tx pgx.Tx, request *mode
 	return response, nil
 }
 
-func (q *staffService) DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, at time.Time) error {
-	deleted, err := q.staffRepository.DeleteStaffs(ctx, tx, storeID, staffIDs, at)
+func (q *staffService) DeleteStaffs(ctx context.Context, tx pgx.Tx, storeID uuid.UUID, staffIDs []uuid.UUID, deletion *models.Deletion) error {
+	deleted, err := q.staffRepository.DeleteStaffs(ctx, tx, storeID, staffIDs, deletion)
 	if err != nil {
 		return err
 	}

@@ -135,7 +135,7 @@ type CapitalSummary struct {
 
 // FeeRow is a row of the fees on sales report.
 type FeeRow struct {
-	CreatedAt     time.Time `json:"created_at" example:"2026-11-08T10:32:00+07:00"`
+	SoldAt        time.Time `json:"sold_at" example:"2026-11-08T10:32:00+07:00"`
 	ReceiptNumber string    `json:"receipt_number" example:"S/20261108/0007"`
 	CashierName   string    `json:"cashier_name" example:"Abigael Lestari"`
 	FeeName       string    `json:"fee_name" example:"Packaging"`

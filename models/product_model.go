@@ -52,6 +52,9 @@ var (
 	}
 )
 
+// VariantRemoved is the reason of a variant that was left out when its product was saved.
+const VariantRemoved = "Removed from the variants of its product"
+
 // Product is a product of the store as one branch sells it: the name, SKU, barcode, category, unit and tax are
 // shared by every branch; the prices (units carry prices too), discount, stock and shelf belong to the branch.
 //
@@ -64,8 +67,6 @@ type Product struct {
 	BranchID uuid.UUID `json:"-"`
 	// BranchProductID is the row that holds what belongs to the branch.
 	BranchProductID uuid.UUID `json:"-"`
-	// Actor is who is saving; it is set by the controller and never stored on the row.
-	Actor Actor `json:"-"`
 	// VariantRequests are the variants to save with a parent; nil leaves them as they are.
 	VariantRequests []*ProductVariantRequest `json:"-"`
 	ParentID        *uuid.UUID               `json:"parent_id" example:"019a5f3c-8b2e-7d41-9c3a-5e8f1b2c4d6b"`

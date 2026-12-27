@@ -143,7 +143,6 @@ func (q *stockService) AdjustStock(
 		Type:      models.StockMovementTypeAdjustment,
 		Reference: stockReferenceAdjustment,
 		UnitCost:  unitCost,
-		Actor:     request.Actor,
 		Note:      note,
 		At:        request.At,
 	}); err != nil {
@@ -190,7 +189,6 @@ func (q *stockService) ImportStock(
 		Type:      models.StockMovementTypeAdjustment,
 		Reference: stockReferenceImport,
 		UnitCost:  request.UnitCost,
-		Actor:     request.Actor,
 		Note:      request.Note,
 		At:        request.At,
 	}); err != nil {

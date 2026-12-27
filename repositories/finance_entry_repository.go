@@ -40,6 +40,7 @@ type FinanceEntryRepository interface {
 		ctx context.Context,
 		tx pgx.Tx,
 		request *models.FinanceEntryFilter,
+		deletion *models.Deletion,
 	) (int64, error)
 }
 
@@ -182,6 +183,7 @@ func (q *financeEntryRepository) FindFinanceEntry(
 	condition, params := q.buildCondition(request, sb)
 	sb.Reset()
 	_, _ = fmt.Fprintf(sb, "SELECT %s FROM finance_entries t %s LIMIT 1", financeEntryColumns, condition)
+	_, _ = sb.WriteString(lockRow(tx))
 	var row pgx.Row
 	if tx != nil {
 		row = tx.QueryRow(ctx, sb.String(), params...)
@@ -220,7 +222,9 @@ func (q *financeEntryRepository) CreateFinanceEntry(
 		, attachment_url
 		, created_at
 		, updated_at
-	) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		, created_by
+		, updated_by
+	) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
 	RETURNING id`)
 	var id uuid.UUID
 	err := tx.QueryRow(
@@ -237,12 +241,16 @@ func (q *financeEntryRepository) CreateFinanceEntry(
 		request.AttachmentURL,
 		request.CreatedAt,
 		request.UpdatedAt,
+		by(ctx),
 	).Scan(&id)
 	if err != nil {
 		if err = writeError(err, models.ErrFinanceEntryConflict); !errors.Is(err, models.ErrFinanceEntryConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrScan")
 			err = helper.Unexpected(err)
 		}
+		return nil, err
+	}
+	if err = auditNew(ctx, tx, ctxt, "finance_entries", request.CreatedAt, id); err != nil {
 		return nil, err
 	}
 	return q.FindFinanceEntry(ctx, tx, models.NewFinanceEntryFilter().WithFinanceEntryIDs(id))
@@ -270,6 +278,7 @@ func (q *financeEntryRepository) UpdateFinanceEntry(
 	FROM finance_entries t
 	WHERE t.id = $1
 		AND t.branch_id = $2
+		AND t.deleted_at IS NULL
 	FOR NO KEY UPDATE`)
 	var current models.FinanceEntry
 	err := tx.QueryRow(
@@ -357,9 +366,14 @@ func (q *financeEntryRepository) UpdateFinanceEntry(
 	if len(params) > 0 {
 		params = append(params, request.UpdatedAt)
 		_, _ = fmt.Fprintf(sb, ", updated_at = $%d", len(params))
+		params = append(params, by(ctx))
+		_, _ = fmt.Fprintf(sb, ", updated_by = $%d", len(params))
 		params = append(params, request.ID)
 		_, _ = fmt.Fprintf(sb, " WHERE id = $%d", len(params))
-		if _, err = tx.Exec(ctx, sb.String(), params...); err != nil {
+		if err = audit(ctx, tx, ctxt, auditUpdated, "finance_entries", "", request.UpdatedAt, func() error {
+			_, err := tx.Exec(ctx, sb.String(), params...)
+			return err
+		}, request.ID); err != nil {
 			if err = writeError(err, models.ErrFinanceEntryConflict); !errors.Is(err, models.ErrFinanceEntryConflict) && !errors.Is(err, models.ErrReferenceNotFound) {
 				helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
 				err = helper.Unexpected(err)
@@ -375,29 +389,17 @@ func (q *financeEntryRepository) DeleteFinanceEntries(
 	ctx context.Context,
 	tx pgx.Tx,
 	request *models.FinanceEntryFilter,
+	deletion *models.Deletion,
 ) (int64, error) {
 	ctxt := "FinanceEntryRepository-DeleteFinanceEntries"
 	sb := pools.BuilderPool.Get()
 	defer pools.BuilderPool.Put(sb)
 	condition, params := q.buildCondition(request, sb)
-	if condition == "" {
-		return 0, errors.New("entry: refusing to delete without a condition")
-	}
-	sb.Reset()
-	_, _ = fmt.Fprintf(sb, "DELETE FROM finance_entries t %s", condition)
-	tag, err := tx.Exec(ctx, sb.String(), params...)
-	if IsForeignKeyViolation(err) {
-		return 0, models.ErrFinanceEntryInUse
-	}
-	if err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrExec")
-		return 0, helper.Unexpected(err)
-	}
-	return tag.RowsAffected(), nil
+	return deleteRows(ctx, tx, ctxt, "finance_entries", condition, params, deletion)
 }
 
 func (q *financeEntryRepository) buildCondition(request *models.FinanceEntryFilter, sb *strings.Builder) (condition string, params []any) {
-	var conds []string
+	conds := []string{"t.deleted_at IS NULL"}
 	if len(request.FinanceEntryIDs) > 0 {
 		params = append(params, request.FinanceEntryIDs)
 		conds = append(conds, helper.Sprintf("t.id = ANY($%d)", len(params)))

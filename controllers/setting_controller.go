@@ -8,7 +8,6 @@ import (
 
 	"github.com/roysitumorang/lestari-backend/config"
 	"github.com/roysitumorang/lestari-backend/helper"
-	"github.com/roysitumorang/lestari-backend/i18n"
 	"github.com/roysitumorang/lestari-backend/middlewares"
 	"github.com/roysitumorang/lestari-backend/models"
 	"github.com/roysitumorang/lestari-backend/sanitizers"
@@ -16,12 +15,10 @@ import (
 )
 
 type settingController struct {
-	config           config.Config
-	authService      *middlewares.Service
-	settingService   services.SettingService
-	accountService   services.AccountService
-	dataResetService services.DataResetService
-	activityService  services.ActivityService
+	config         config.Config
+	authService    *middlewares.Service
+	settingService services.SettingService
+	accountService services.AccountService
 }
 
 func NewSettingController(
@@ -29,16 +26,12 @@ func NewSettingController(
 	authService *middlewares.Service,
 	settingService services.SettingService,
 	accountService services.AccountService,
-	dataResetService services.DataResetService,
-	activityService services.ActivityService,
 ) *settingController {
 	return &settingController{
-		config:           cfg,
-		authService:      authService,
-		settingService:   settingService,
-		accountService:   accountService,
-		dataResetService: dataResetService,
-		activityService:  activityService,
+		config:         cfg,
+		authService:    authService,
+		settingService: settingService,
+		accountService: accountService,
 	}
 }
 
@@ -57,8 +50,6 @@ func (q *settingController) Mount(r fiber.Router) {
 	private.Put("/receipt", q.V1UpdateReceipt)
 	private.Get("/display", q.V1Display)
 	private.Put("/display", q.V1UpdateDisplay)
-	private.Post("/reset-data/otp", q.V1ResetCode)
-	private.Post("/reset-data", q.V1ResetData)
 }
 
 // showSetting answers one setting of the active branch.
@@ -74,7 +65,7 @@ func showSetting(c fiber.Ctx, ctxt string, settingService services.SettingServic
 
 // updateSetting changes the attributes a request sends of one setting of the active branch. Cashiers cannot
 // change settings.
-func updateSetting(c fiber.Ctx, ctxt string, settingService services.SettingService, activityService services.ActivityService, key string) error {
+func updateSetting(c fiber.Ctx, ctxt string, settingService services.SettingService, key string) error {
 	ctx := c.Context()
 	principal := helper.P(c)
 	if principal.Role == models.RoleCashier {
@@ -103,7 +94,6 @@ func updateSetting(c fiber.Ctx, ctxt string, settingService services.SettingServ
 	}); err != nil {
 		return err
 	}
-	record(c, activityService, "settings_updated", i18n.Tr("Updated {key} settings", "key", key))
 	return helper.OK(c, response)
 }
 
@@ -130,7 +120,7 @@ func (q *settingController) V1Store(c fiber.Ctx) error {
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/settings/store [put]
 func (q *settingController) V1UpdateStore(c fiber.Ctx) error {
-	return updateSetting(c, "SettingController-V1UpdateStore", q.settingService, q.activityService, models.SettingStore)
+	return updateSetting(c, "SettingController-V1UpdateStore", q.settingService, models.SettingStore)
 }
 
 // V1DefaultTax godoc
@@ -156,7 +146,7 @@ func (q *settingController) V1DefaultTax(c fiber.Ctx) error {
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/settings/default-tax [put]
 func (q *settingController) V1UpdateDefaultTax(c fiber.Ctx) error {
-	return updateSetting(c, "SettingController-V1UpdateDefaultTax", q.settingService, q.activityService, models.SettingDefaultTax)
+	return updateSetting(c, "SettingController-V1UpdateDefaultTax", q.settingService, models.SettingDefaultTax)
 }
 
 // V1ServiceCharge godoc
@@ -182,7 +172,7 @@ func (q *settingController) V1ServiceCharge(c fiber.Ctx) error {
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/settings/service-charge [put]
 func (q *settingController) V1UpdateServiceCharge(c fiber.Ctx) error {
-	return updateSetting(c, "SettingController-V1UpdateServiceCharge", q.settingService, q.activityService, models.SettingServiceCharge)
+	return updateSetting(c, "SettingController-V1UpdateServiceCharge", q.settingService, models.SettingServiceCharge)
 }
 
 // V1Rounding godoc
@@ -208,7 +198,7 @@ func (q *settingController) V1Rounding(c fiber.Ctx) error {
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/settings/rounding [put]
 func (q *settingController) V1UpdateRounding(c fiber.Ctx) error {
-	return updateSetting(c, "SettingController-V1UpdateRounding", q.settingService, q.activityService, models.SettingRounding)
+	return updateSetting(c, "SettingController-V1UpdateRounding", q.settingService, models.SettingRounding)
 }
 
 // V1Receipt godoc
@@ -234,7 +224,7 @@ func (q *settingController) V1Receipt(c fiber.Ctx) error {
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/settings/receipt [put]
 func (q *settingController) V1UpdateReceipt(c fiber.Ctx) error {
-	return updateSetting(c, "SettingController-V1UpdateReceipt", q.settingService, q.activityService, models.SettingReceipt)
+	return updateSetting(c, "SettingController-V1UpdateReceipt", q.settingService, models.SettingReceipt)
 }
 
 // V1Display godoc
@@ -260,7 +250,7 @@ func (q *settingController) V1Display(c fiber.Ctx) error {
 //	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
 //	@Router			/settings/display [put]
 func (q *settingController) V1UpdateDisplay(c fiber.Ctx) error {
-	return updateSetting(c, "SettingController-V1UpdateDisplay", q.settingService, q.activityService, models.SettingDisplay)
+	return updateSetting(c, "SettingController-V1UpdateDisplay", q.settingService, models.SettingDisplay)
 }
 
 // mask hides most of an email address or a phone number.
@@ -282,76 +272,4 @@ func mask(value string) string {
 		return string(masked)
 	}
 	return value
-}
-
-// V1ResetCode godoc
-//
-//	@Summary		Send the data-reset code
-//	@Description	Only the owner can reset data. The code goes to the owner's email.
-//	@Tags			Settings
-//	@Success		200	{object}	helper.Response{data=models.OTPSentResponse}
-//	@Failure		401	{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		403	{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		429	{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		502	{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/settings/reset-data/otp [post]
-func (q *settingController) V1ResetCode(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "SettingController-V1ResetCode"
-	if !helper.P(c).IsOwner() {
-		err := helper.Forbidden("Only the owner can reset data.")
-		helper.LogError(ctx, err, ctxt, "ErrForbidden")
-		return err
-	}
-	email, err := q.accountService.FindEmail(ctx, currentUserID(c))
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrFindEmail")
-		return userError(err)
-	}
-	if err = q.accountService.SendOTP(ctx, currentUserID(c), models.OTPPurposeResetData, email, time.Now(), helper.T(c, "Your Lestari code"), func(code string) string {
-		return helper.T(c, "Your Lestari data-reset code is {code}. Do not share it.", "code", code)
-	}); err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrSendOTP")
-		return err
-	}
-	return helper.OK(c, models.OTPSentResponse{ExpiresIn: models.OTPLifetime, SentTo: mask(email)})
-}
-
-// V1ResetData godoc
-//
-//	@Summary		Reset data
-//	@Description	Deletes the chosen kinds of data of the active branch in a background job, after the owner confirms with the code of POST /settings/reset-data/otp. Dated data (sales, shifts) can be limited to a year or a month. This cannot be undone.
-//	@Tags			Settings
-//	@Param			request	body		models.ResetDataRequest	true	"what to delete"
-//	@Success		200		{object}	helper.Response{data=models.JobResponse}
-//	@Failure		401		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		403		{object}	helper.Response{data=helper.ErrorData}
-//	@Failure		422		{object}	helper.Response{data=helper.ErrorData}
-//	@Router			/settings/reset-data [post]
-func (q *settingController) V1ResetData(c fiber.Ctx) error {
-	ctx := c.Context()
-	ctxt := "SettingController-V1ResetData"
-	if !helper.P(c).IsOwner() {
-		err := helper.Forbidden("Only the owner can reset data.")
-		helper.LogError(ctx, err, ctxt, "ErrForbidden")
-		return err
-	}
-	request, reset, err := sanitizers.ResetData(c)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrResetData")
-		return err
-	}
-	now := time.Now()
-	if err = q.accountService.CheckOTP(ctx, currentUserID(c), models.OTPPurposeResetData, request.OTP, "otp", now); err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrCheckOTP")
-		return err
-	}
-	reset.StoreID, reset.BranchID, reset.At = currentStoreID(c), currentBranchID(c), now
-	response, err := q.dataResetService.ResetData(ctx, reset)
-	if err != nil {
-		helper.LogError(ctx, err, ctxt, "ErrResetData")
-		return err
-	}
-	record(c, q.activityService, "data_reset", i18n.Tr("Reset {types}", "types", joinComma(reset.DataTypes)))
-	return helper.OK(c, response)
 }

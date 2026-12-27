@@ -194,7 +194,6 @@ func (q *stockController) V1Import(c fiber.Ctx) error {
 			err = q.stockService.ImportStock(ctx, tx, &models.StockImport{
 				StockImportRow: *request,
 				BranchID:       currentBranchID(c),
-				Actor:          currentActor(c),
 				At:             now,
 			})
 			if errors.Is(err, models.ErrProductNotFound) {
@@ -274,7 +273,6 @@ func (q *stockController) V1Adjust(c fiber.Ctx) error {
 		StockAdjustmentRequest: *request,
 		BranchID:               currentBranchID(c),
 		ProductID:              productID,
-		Actor:                  currentActor(c),
 		At:                     time.Now(),
 	}); err != nil {
 		helper.LogError(ctx, err, ctxt, "ErrAdjustStock")

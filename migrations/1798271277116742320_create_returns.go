@@ -22,12 +22,21 @@ func init() {
 					-- the shift whose drawer paid the refund
 					, shift_id UUID REFERENCES shifts (id) ON UPDATE CASCADE ON DELETE SET NULL
 					, return_number text NOT NULL
+					-- when the goods came back; created_at is later for a return made offline
+					, returned_at timestamptz NOT NULL
 					, sale_id UUID REFERENCES sales (id) ON UPDATE CASCADE ON DELETE SET NULL
 					, refund_method text
 					, refund_amount numeric(18,2) NOT NULL DEFAULT 0
 					, reason text
-					, cashier_name text NOT NULL DEFAULT ''
-					, created_at timestamptz NOT NULL DEFAULT now()
+					, created_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, created_at timestamptz NOT NULL
+					, updated_by UUID NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, updated_at timestamptz NOT NULL
+					, deleted_by UUID REFERENCES users (id) ON UPDATE CASCADE ON DELETE RESTRICT
+					, deleted_at timestamptz
+					, deletion_reason text
+					-- a deleted row says who deleted it, when and why
+					, CONSTRAINT returns_check_deleted CHECK (NUM_NONNULLS(deleted_by, deleted_at, NULLIF(TRIM(deletion_reason), '')) IN (0, 3))
 				)`,
 				"CREATE INDEX returns_shift_id_idx ON returns (shift_id) WHERE shift_id IS NOT NULL",
 			} {

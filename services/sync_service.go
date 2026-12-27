@@ -146,7 +146,7 @@ func (q *syncService) SaveShift(ctx context.Context, tx pgx.Tx, sender *models.S
 		return "", err
 	}
 	if !exists {
-		if err = q.syncRepository.CreateShift(ctx, tx, sender.BranchID, sender.Actor.ID, request); err != nil {
+		if err = q.syncRepository.CreateShift(ctx, tx, sender.BranchID, request, sender.At); err != nil {
 			if errors.Is(err, models.ErrReferenceNotFound) {
 				return "", helper.Invalid("cash_drawer_id", "Cash drawer not found.")
 			}
@@ -158,7 +158,7 @@ func (q *syncService) SaveShift(ctx context.Context, tx pgx.Tx, sender *models.S
 		return "", syncError(ctx, ctxt, "ErrReplaceExpenses", err)
 	}
 	if request.ClosedAt != nil {
-		if err = q.syncRepository.CloseShift(ctx, tx, request); err != nil {
+		if err = q.syncRepository.CloseShift(ctx, tx, request, sender.At); err != nil {
 			return "", err
 		}
 	}
@@ -179,7 +179,7 @@ func checkShift(request *models.SyncShift, now time.Time) error {
 		row := &helper.Validation{}
 		if item != nil {
 			checkExpense(row, item.Amount, item.Description)
-			checkTime(row, "created_at", item.CreatedAt, now)
+			checkTime(row, "spent_at", item.SpentAt, now)
 			item.Description = strings.TrimSpace(item.Description)
 		}
 		if item == nil || item.ID == uuid.Nil() || seen[item.ID] || len(row.Fields) > 0 {
@@ -224,7 +224,7 @@ const syncTolerance = 1.0
 // checkSale makes sure the amounts of a sale add up and returns its subtotal and fees.
 func checkSale(request *models.SyncSale, now time.Time) (subtotal, feeTotal float64, err error) {
 	v := &helper.Validation{}
-	checkTime(v, "created_at", request.CreatedAt, now)
+	checkTime(v, "sold_at", request.SoldAt, now)
 	if strings.TrimSpace(request.ReceiptNumber) == "" {
 		v.Add("receipt_number", "Required")
 	}
@@ -358,8 +358,8 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 		}
 	}
 	net := subtotal - request.DiscountTotal
-	record.ID, record.ReceiptNumber, record.CreatedAt = request.ID, strings.TrimSpace(request.ReceiptNumber), request.CreatedAt
-	record.CashierID, record.CashierName = &sender.Actor.ID, sender.Actor.Name
+	record.ID, record.ReceiptNumber, record.SoldAt = request.ID, strings.TrimSpace(request.ReceiptNumber), request.SoldAt
+	record.CreatedAt = sender.At
 	record.PaymentMethod, record.TaxName, record.TaxTotal = request.PaymentMethod, optional(request.TaxName), request.TaxTotal
 	record.Subtotal, record.DiscountTotal, record.ServiceCharge = subtotal, request.DiscountTotal, request.ServiceCharge
 	record.FeeTotal, record.Rounding, record.GrandTotal, record.PaidAmount = feeTotal, request.Rounding, request.GrandTotal, request.GrandTotal
@@ -386,8 +386,7 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 			Change:     -item.Quantity,
 			Type:       models.StockMovementTypeSale,
 			Reference:  record.ReceiptNumber,
-			Actor:      sender.Actor,
-			At:         request.CreatedAt,
+			At:         request.SoldAt,
 			ReceivedAt: sender.At,
 		}); err != nil {
 			return "", err
@@ -417,7 +416,7 @@ func (q *syncService) SaveReturn(ctx context.Context, tx pgx.Tx, sender *models.
 		return models.SyncStatusDuplicate, nil
 	}
 	v := &helper.Validation{}
-	checkTime(v, "created_at", request.CreatedAt, sender.At)
+	checkTime(v, "returned_at", request.ReturnedAt, sender.At)
 	if err = v.Err(); err != nil {
 		return "", err
 	}
@@ -435,8 +434,7 @@ func (q *syncService) SaveReturn(ctx context.Context, tx pgx.Tx, sender *models.
 		ID:            &request.ID,
 		BranchID:      sender.BranchID,
 		SaleID:        request.SaleID,
-		Actor:         sender.Actor,
-		At:            request.CreatedAt,
+		At:            request.ReturnedAt,
 		ReceivedAt:    sender.At,
 	}); err != nil {
 		if errors.Is(err, models.ErrSaleNotFound) {
