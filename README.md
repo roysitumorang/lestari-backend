@@ -88,7 +88,7 @@ Keep such files out of the repository: they hold cost prices (`*.xlsx` in this f
 | `DB_MAX_CONNECTIONS` | pgx default | per pool of the server; `lestari migration` opens 2 and shows as `lestari-cli` in `pg_stat_activity` |
 | `LOG_LEVEL` | `info` | `error` logs only errors: of the requests, only those with status 5xx |
 | `JOB_QUEUE_DRIVER` | `kafka` | where background jobs wait: `kafka`, or `postgres` to use the `jobs` table and do without Kafka |
-| `KAFKA_BROKERS` | – | **required** with `kafka`: comma-separated, e.g. `localhost:9092`. The server doesn't start when they don't answer |
+| `KAFKA_BROKERS` | – | **required** with `kafka`: comma-separated, e.g. `localhost:9092`. The server also starts and runs while they don't answer |
 | `KAFKA_CONSUMER` | `group` | `group` or `share`, see [Background jobs](#background-jobs) |
 | `KAFKA_SHARE_WORKERS` | `4` | with `share`: how many jobs a server runs at once, 1 to 20 |
 | `ERROR_REPORT_EMAIL` | – | address that gets an email for every error of the server, with file, line and stack trace. Needs the KIRIM.EMAIL account below |
@@ -306,7 +306,7 @@ The server writes one JSON object per line to stdout, with `topic` (`lestari-ser
 ## Background jobs
 
 `services.JobService` runs them. A service registers a handler for a kind of job (`Handle`) and starts jobs with
-`StartJob`, which stores the row and publishes its id. The handler works in the transaction that also marks the job as
+`StartJob`, which stores the row; the server then publishes its id. The handler works in the transaction that also marks the job as
 completed, so its database changes happen once, even when Kafka hands the job out again. An email may be sent twice if
 the server stops right after sending it.
 
@@ -322,13 +322,34 @@ Otherwise create them first.
 - **`KAFKA_CONSUMER=group`**: consumer group `lestari`. Each partition goes to one server, which runs its jobs one by one.
 - **`KAFKA_CONSUMER=share`**: share group `lestari-share`, for Kafka 4.2 or later with `share.version` 1 or higher. Servers
   run `KAFKA_SHARE_WORKERS` jobs at once, however many partitions there are.
-- **Kafka stops while the server runs**: the API keeps working and the server connects again by itself. A request that
-  starts a job waits about 15 seconds, then answers 503; that job does not run later.
+- **Kafka is down**, crashes or isn't there yet when the server starts: the API keeps working and requests don't wait for
+  it. See [below](#when-kafka-is-down).
 - **The server stops during a job**: the job runs again about two minutes later at the earliest, when its lock is too old.
 - **`JOB_QUEUE_DRIVER=postgres`**: the server looks for due jobs in the table every second, with the same retries. Before
   switching between the two, let the queued jobs finish: `SELECT count(*) FROM jobs WHERE status IN ('queued', 'running')`.
 
 `lestari seed`, `routes` and `migration` don't need Kafka.
+
+### When Kafka is down
+
+The table `jobs` is the outbox of Kafka. A request only stores its job there; the server then publishes it and sets
+`published_at` once the brokers confirm that all in-sync replicas have it. Until then the job stays in PostgreSQL.
+
+| What fails | What happens |
+|---|---|
+| Kafka is down, or crashes before it has the message | The job stays unpublished. The server tries every 5 seconds and publishes the waiting jobs, oldest first, once Kafka is back |
+| Kafka has the message but crashes before confirming it | The job is published again. The second message does nothing |
+| The server stops before publishing | Any server publishes the job |
+| A failed job can't reach its retry topic | It is published again when its next attempt is due |
+| Kafka comes back without its data | The server connects again and creates the topics. Jobs that Kafka had confirmed are published again 10 minutes after they were due |
+
+So a message arrives **at least once**, and its job takes effect **once**: a server claims the job's row before running it,
+and the job's changes are committed together with its completion, only while that server still holds the claim. A server
+frozen for more than two minutes loses the job to another one, and its changes are rolled back. What leaves the database
+is the exception: an invitation email may be sent twice.
+
+An outage is reported once, not once per job. To see what is waiting:
+`SELECT count(*) FROM jobs WHERE status = 'queued' AND published_at IS NULL`.
 
 ## Tests
 

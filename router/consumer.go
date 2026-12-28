@@ -3,6 +3,7 @@ package router
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 	"uuid"
@@ -16,13 +17,42 @@ import (
 	"github.com/roysitumorang/lestari-backend/models"
 )
 
-// Consume handles the queued jobs until stop is done: a job already started finishes (on work, which a stop doesn't
-// cancel), no new one starts. Trouble with Kafka is reported and tried again; it never stops the server.
+// Consume publishes and handles the queued jobs until stop is done: a job already started finishes (on work, which a
+// stop doesn't cancel), no new one starts. Trouble with Kafka is reported and tried again; it never stops the server.
 func (q *Service) Consume(stop, work context.Context) error {
 	if q.Kafka == nil {
 		return q.JobService.Consume(stop, work)
 	}
+	ctxt := "Router-Consume"
+	for {
+		if err := q.connectKafka(stop); err != nil || stop.Err() != nil {
+			return err
+		}
+		err := q.consumeConnected(stop, work)
+		if stop.Err() != nil || !errors.Is(err, models.ErrKafkaTopicsGone) {
+			return err
+		}
+		// the brokers came back empty: the clients would ask for the old topics forever. What was lost with them is
+		// published again after models.JobRepublishAfter.
+		helper.Capture(work, slog.LevelError, fmt.Errorf("connecting again: %w", err), ctxt, "ErrConsumeConnected")
+		q.Kafka.Disconnect()
+		select {
+		case <-stop.Done():
+			return nil
+		case <-time.After(kafkaPause):
+		}
+	}
+}
+
+// consumeConnected publishes and handles jobs until stop is done or Relay can't go on with this connection.
+func (q *Service) consumeConnected(stop, work context.Context) error {
+	stop, end := context.WithCancel(stop)
+	defer end()
 	var g errgroup.Group
+	g.Go(func() error {
+		defer end()
+		return q.JobService.Relay(stop)
+	})
 	g.Go(func() error {
 		q.consumeKafka(stop, work)
 		return nil
@@ -34,6 +64,40 @@ func (q *Service) Consume(stop, work context.Context) error {
 		})
 	}
 	return g.Wait()
+}
+
+// connectKafka tries until the brokers answer or stop is done; meanwhile the jobs wait in the database. It only gives up
+// on brokers that can't do what KAFKA_CONSUMER asks for.
+func (q *Service) connectKafka(stop context.Context) error {
+	ctxt := "Router-ConnectKafka"
+	ctx := stop
+	var failingSince time.Time
+	for {
+		err := q.Kafka.Connect(ctx)
+		if err == nil {
+			if !failingSince.IsZero() {
+				helper.Log(ctx, slog.LevelInfo, helper.Sprintf("connected to Kafka after %s", time.Since(failingSince).Round(time.Second)), ctxt, "")
+			}
+			return nil
+		}
+		if stop.Err() != nil {
+			return nil
+		}
+		if errors.Is(err, models.ErrKafkaShareGroupsOff) {
+			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrConnect")
+			return err
+		}
+		if failingSince.IsZero() {
+			// reported once, however long it takes
+			failingSince = time.Now()
+			helper.Capture(ctx, slog.LevelError, fmt.Errorf("the server runs without Kafka, jobs wait in the database: %w", err), ctxt, "ErrConnect")
+		}
+		select {
+		case <-stop.Done():
+			return nil
+		case <-time.After(models.KafkaRetryInterval):
+		}
+	}
 }
 
 // kafkaPause is the wait after an error of the brokers.
@@ -153,40 +217,27 @@ func (q *Service) runKafkaJob(ctx context.Context, message models.TopicPayload) 
 		return
 	}
 	attempts, err := q.JobService.RunJob(ctx, message.ID)
-	if err == nil {
+	if err == nil || errors.Is(err, models.ErrJobLost) {
+		// done, or another worker has it
 		return
 	}
+	message.Error = err.Error()
 	if attempts == 0 {
 		// it did not run: its server may have stopped a moment ago (ErrJobRunning), or the database is away. That is no
-		// failed attempt, so it is looked at again soon, however often it takes.
-		message.Error = err.Error()
-		q.republish(ctx, models.KafkaRetryTopic(1), message)
+		// failed attempt, so it is looked at again soon, however often it takes. Without the brokers Relay finds it.
+		_ = q.Kafka.Client.PublishTo(ctx, models.KafkaRetryTopic(1), message)
 		return
 	}
 	message.Attempts = attempts
-	message.Error = err.Error()
 	if attempts < models.JobMaxAttempts {
-		q.republish(ctx, models.KafkaRetryTopic(attempts), message)
+		if q.Kafka.Client.PublishTo(ctx, models.KafkaRetryTopic(attempts), message) == nil {
+			q.JobService.RetryPublished(ctx, message.ID, attempts)
+		}
+		// without the brokers it stays unpublished in the database: Relay publishes it once it is due
 		return
 	}
 	if err := q.Kafka.Client.PublishTo(ctx, models.KafkaDeadTopic, message); err != nil {
 		// its row is marked as failed, so nothing is lost
 		helper.LogError(ctx, err, ctxt, "ErrPublishTo")
 	}
-}
-
-// republish sends a job to a retry topic. Without the brokers it keeps trying for a while; then the job is given up,
-// because nothing would ever run it.
-func (q *Service) republish(ctx context.Context, topic string, message models.TopicPayload) {
-	ctxt := "Router-Republish"
-	var err error
-	for range 6 {
-		if err = q.Kafka.Client.PublishTo(ctx, topic, message); err == nil {
-			return
-		}
-		time.Sleep(kafkaPause)
-	}
-	err = errors.Join(errors.New("the job could not be queued again"), err)
-	helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPublishTo")
-	q.JobService.FailJob(ctx, message.ID, err)
 }

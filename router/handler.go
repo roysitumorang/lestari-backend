@@ -140,7 +140,7 @@ func MakeHandler(ctx context.Context, cfg config.Config, opts ...HandlerOption) 
 	}
 	var kafka *config.Kafka
 	if !options.commandLine && !options.withoutJobs {
-		if kafka, err = config.NewKafka(ctx, cfg); err != nil {
+		if kafka, err = config.NewKafka(cfg); err != nil {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrNewKafka")
 			dbWrite.Close()
 			if dbRead != dbWrite {
@@ -197,7 +197,7 @@ func NewService(cfg config.Config, dbRead, dbWrite *pgxpool.Pool, kafka *config.
 	paymentMethodService := services.NewPaymentMethodService(paymentMethodRepository)
 	var publisher services.Publisher
 	if kafka != nil {
-		publisher = kafka.Client
+		publisher = kafka
 	}
 	jobService := services.NewJobService(jobRepository, publisher)
 	productService := services.NewProductService(productRepository, stockRepository)

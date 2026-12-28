@@ -22,12 +22,13 @@ Lestari becomes a point of sale for one shop, run by an owner and cashiers, with
 - **`lestari seed products`:** adds the products of an .xlsx or .csv file to a store, with their categories and stock
 - **Who changed what:** every record says who created, changed and deleted it, and when. The activity log holds every change with its old and new values, saved together with the change
 - **Nothing is really deleted.** A deletion needs a `deletion_reason`
-- **Kafka for background jobs:** stock recalculation, the daily sales rebuild and invitations are queued on `KAFKA_BROKERS`, which the server now needs to start. A failed job is tried 5 times. `JOB_QUEUE_DRIVER=postgres` does without Kafka
+- **Kafka for background jobs:** stock recalculation, the daily sales rebuild and invitations are queued on `KAFKA_BROKERS`. A failed job is tried 5 times. The server also starts and runs without Kafka: jobs wait in the database and are published once it is back, also when it crashes halfway or loses its data. `JOB_QUEUE_DRIVER=postgres` does without Kafka
 - **`ERROR_REPORT_EMAIL`:** gets an email for errors of the server, with file, line and stack trace
 - **`REGISTRATION_ENABLED`:** `POST /auth/register` is closed unless it is `1`
 
 ### Fixed
 
+- A server that was frozen during a background job can no longer save its changes after another server took the job over
 - Two people who edit the same record at the same time both keep their change
 - Deleting a sale gives back only the goods that had not been returned yet, and its refunds go with it
 - `make profile` works: the server serves pprof on `PORT_PROFILE`, on `127.0.0.1` only

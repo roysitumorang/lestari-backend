@@ -52,7 +52,7 @@ func NewKafkaShareClient(ctx context.Context, brokers []string) (*KafkaClient, e
 			break
 		}
 		if !kerr.IsRetriable(err) || time.Now().After(deadline) {
-			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPrepareShareGroup")
+			helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrPrepareShareGroup")
 			return nil, helper.Unexpected(err)
 		}
 		helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrPrepareShareGroup")
@@ -223,7 +223,7 @@ func (s *KafkaClient) Ping(ctx context.Context) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, models.KafkaPublishTimeout)
 	defer cancel()
 	if err = s.client.Ping(ctx); err != nil {
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrPing")
+		helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrPing")
 		err = helper.Unexpected(err)
 	}
 	return
@@ -263,8 +263,11 @@ func (s *KafkaClient) publish(ctx context.Context, topic string, request ...mode
 	defer cancel()
 	results := s.client.ProduceSync(ctx, records...)
 	if err := results.FirstErr(); err != nil {
+		if errors.Is(err, kerr.UnknownTopicID) || errors.Is(err, kerr.UnknownTopicOrPartition) {
+			err = fmt.Errorf("%w: %w", models.ErrKafkaTopicsGone, err)
+		}
 		err = fmt.Errorf("publish message failed: %w", err)
-		helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrProduceSync")
+		helper.Log(ctx, slog.LevelWarn, err.Error(), ctxt, "ErrProduceSync")
 		return helper.Unexpected(err)
 	}
 	for _, result := range results {
