@@ -146,7 +146,7 @@ func TestIntegrationVariants(t *testing.T) {
 	}
 
 	// the phone gets the parent and its variants, and sells a variant offline
-	h.signIn("kasir@lestari.id")
+	h.signInCashier()
 	found := 0
 	for _, item := range dataOf(h.json("GET", "/sync", nil, 200))["products"].([]any) {
 		row := item.(map[string]any)

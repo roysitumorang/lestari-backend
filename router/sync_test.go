@@ -39,10 +39,11 @@ func (h *harness) upload(body map[string]any) (status, message map[string]string
 	return
 }
 
-func (h *harness) signIn(email string) {
+// signInCashier signs in as the cashier of the demo store.
+func (h *harness) signInCashier() {
 	h.t.Helper()
 	var user, store string
-	if err := h.a.DB.QueryRow(h.t.Context(), `SELECT id, store_id FROM users WHERE email = $1 AND deleted_at IS NULL`, email).Scan(&user, &store); err != nil {
+	if err := h.a.DB.QueryRow(h.t.Context(), `SELECT id, store_id FROM users WHERE email = $1 AND deleted_at IS NULL`, "kasir@lestari.id").Scan(&user, &store); err != nil {
 		h.t.Fatal(err)
 	}
 	tokens, err := h.a.Auth.Issue(h.t.Context(), user, store, true)
@@ -70,7 +71,7 @@ func TestIntegrationSync(t *testing.T) {
 	}
 
 	// the cashier downloads everything once, without cost prices
-	h.signIn("kasir@lestari.id")
+	h.signInCashier()
 	code, raw, _ := h.call("GET", "/sync", nil)
 	if code != 200 || strings.Contains(string(raw), "purchase_price") {
 		t.Fatalf("download: status %d, cost price included: %v", code, strings.Contains(string(raw), "purchase_price"))
@@ -126,7 +127,7 @@ func TestIntegrationSync(t *testing.T) {
 	if got := number(dataOf(h.json("GET", "/sales/"+sale, nil, 200)), "profit"); got != 9000 {
 		t.Errorf("profit seen by the owner: %v", got)
 	}
-	h.signIn("kasir@lestari.id")
+	h.signInCashier()
 
 	// before closing, the phone corrects an expense and adds one
 	water := map[string]any{"id": second, "spent_at": stamp(-100), "amount": 5000, "description": "Water"}
@@ -163,7 +164,7 @@ func TestIntegrationSync(t *testing.T) {
 		report["difference_reason"] != "Wrong change" || len(report["expenses"].([]any)) != 2 || report["cashier_name"] == nil {
 		t.Errorf("shift report: %v", report)
 	}
-	h.signIn("kasir@lestari.id")
+	h.signInCashier()
 
 	// a bad record says why and does not hold the good one back; an oversold sale is accepted
 	oversold, wrong, unknown, future := newID(), newID(), newID(), newID()
@@ -191,7 +192,7 @@ func TestIntegrationSync(t *testing.T) {
 	h.token = owner
 	other := dataOf(h.json("POST", "/products", map[string]any{"name": "Sync gone", "selling_price": 1000}, 201))["id"].(string)
 	h.json("DELETE", "/products/"+other, why, 204)
-	h.signIn("kasir@lestari.id")
+	h.signInCashier()
 	// move the clock of the last download past the overlap
 	later, err := time.Parse(time.RFC3339Nano, since)
 	if err != nil {
@@ -218,7 +219,7 @@ func TestIntegrationSync(t *testing.T) {
 // TestIntegrationCashier checks every endpoint: a cashier reaches the selling part only.
 func TestIntegrationCashier(t *testing.T) {
 	h := setup(t)
-	h.signIn("kasir@lestari.id")
+	h.signInCashier()
 	open := map[string]bool{"GET /sales": true, "GET /sync": true, "GET /cash-drawers": true, "GET /auth/me": true, "GET /account/profile": true, "GET /notifications": true,
 		"GET /notifications/unread-count": true}
 	for _, route := range h.routes {
@@ -325,7 +326,7 @@ func TestRegistrationSwitch(t *testing.T) {
 		cfg := config.Load()
 		cfg.RegistrationEnabled = enabled
 		app := NewService(cfg, nil, nil, nil).NewApp(slog.New(slog.NewTextHandler(io.Discard, nil)))
-		request := httptest.NewRequest("POST", cfg.APIPrefix+"/auth/register", strings.NewReader("{}"))
+		request := httptest.NewRequestWithContext(t.Context(), "POST", cfg.APIPrefix+"/auth/register", strings.NewReader("{}"))
 		request.Header.Set("Content-Type", "application/json")
 		response, err := app.Test(request)
 		if err != nil {

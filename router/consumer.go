@@ -72,7 +72,7 @@ func (q *Service) connectKafka(stop context.Context) error {
 	ctxt := "Router-ConnectKafka"
 	ctx := stop
 	var failingSince time.Time
-	for {
+	for stop.Err() == nil {
 		err := q.Kafka.Connect(ctx)
 		if err == nil {
 			if !failingSince.IsZero() {
@@ -80,24 +80,21 @@ func (q *Service) connectKafka(stop context.Context) error {
 			}
 			return nil
 		}
-		if stop.Err() != nil {
-			return nil
-		}
 		if errors.Is(err, models.ErrKafkaShareGroupsOff) {
 			helper.Capture(ctx, slog.LevelError, err, ctxt, "ErrConnect")
 			return err
 		}
-		if failingSince.IsZero() {
+		if failingSince.IsZero() && stop.Err() == nil {
 			// reported once, however long it takes
 			failingSince = time.Now()
 			helper.Capture(ctx, slog.LevelError, fmt.Errorf("the server runs without Kafka, jobs wait in the database: %w", err), ctxt, "ErrConnect")
 		}
 		select {
 		case <-stop.Done():
-			return nil
 		case <-time.After(models.KafkaRetryInterval):
 		}
 	}
+	return nil
 }
 
 // kafkaPause is the wait after an error of the brokers.

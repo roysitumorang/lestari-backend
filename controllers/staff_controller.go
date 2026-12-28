@@ -50,8 +50,7 @@ func (q *staffController) Mount(r fiber.Router) {
 
 // staffError turns the staff errors into responses; anything else goes to the error handler as it is.
 func staffError(err error) error {
-	switch {
-	case errors.Is(err, models.ErrStaffNotFound):
+	if errors.Is(err, models.ErrStaffNotFound) {
 		return helper.NotFound("Staff member")
 	}
 	return writeError(err)

@@ -10,6 +10,7 @@ import (
 	"net/http/pprof"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/roysitumorang/lestari-backend/helper"
 )
@@ -45,6 +46,8 @@ func (q *Service) ProfileServerMain(stop context.Context, address string) error 
 	server := &http.Server{
 		Addr:    address,
 		Handler: newProfileHandler(),
+		// a client that sends its request too slowly doesn't hold a connection
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 	defer context.AfterFunc(stop, func() {
 		_ = server.Close()
