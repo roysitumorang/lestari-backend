@@ -8,7 +8,6 @@ var id = map[string]string{ //nolint:gosec // G101: a translation table, the wor
 	"Sign-up is closed on this server.":                            "Pendaftaran ditutup di server ini.",
 	"Your invitation to Lestari":                                   "Undangan Anda ke Lestari",
 	"Your Lestari code":                                            "Kode Lestari Anda",
-	"The task could not be started. Please try again in a minute.": "Tugas tidak dapat dimulai. Coba lagi semenit lagi.",
 	"The message could not be sent. Please try again in a minute.": "Pesan tidak dapat dikirim. Coba lagi semenit lagi.",
 	"Only the owner can do this.":                                  "Hanya pemilik yang dapat melakukan ini.",
 	"Another product already has this SKU or barcode, or this variant name is used twice.": "Produk lain sudah memakai SKU atau barcode ini, atau nama varian ini dipakai dua kali.",

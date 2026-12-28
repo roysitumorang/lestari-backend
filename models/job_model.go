@@ -34,8 +34,10 @@ const (
 	DefaultKafkaShareWorkers = 4
 	// KafkaCloseTimeout is how long a stop waits for the Kafka clients to leave their groups
 	KafkaCloseTimeout = 5 * time.Second
-	// KafkaPublishTimeout is how long a request waits for the brokers to store its job
+	// KafkaPublishTimeout is how long a publish waits for the brokers to store its jobs
 	KafkaPublishTimeout = 10 * time.Second
+	// KafkaRetryInterval is the wait before the brokers are tried again when they don't answer
+	KafkaRetryInterval = 5 * time.Second
 	// KafkaShareFeature is the broker feature of share groups, at least version 1 when they are on
 	KafkaShareFeature = "share.version"
 )
@@ -53,6 +55,9 @@ const (
 	JobHeartbeat = 30 * time.Second
 	// JobLockTimeout is how old the lock of a running job may get: past it, its worker stopped and the job is due again
 	JobLockTimeout = 2 * time.Minute
+	// JobRepublishAfter is how long a published job may stay queued after it was due: past it, the brokers have probably
+	// lost it, so it is published again. A second record does no harm, the job runs once.
+	JobRepublishAfter = 10 * time.Minute
 )
 
 const (
@@ -70,8 +75,14 @@ var (
 	// ErrKafkaShareGroupsOff is returned when the brokers don't have share groups on (Kafka before 4.2, or
 	// share.version 0)
 	ErrKafkaShareGroupsOff = errors.New("kafka: share groups are off on the brokers (share.version < 1); turn them on with kafka-features.sh --bootstrap-server <broker> upgrade --feature share.version=1, or use KAFKA_CONSUMER=group")
+	// ErrKafkaTopicsGone is returned when the brokers no longer know the topics: they came back without their data. The
+	// clients then have to be made again.
+	ErrKafkaTopicsGone = errors.New("kafka: the brokers lost the topics")
 	// ErrJobRunning is returned for a job that a worker is running, or was running when it stopped a moment ago.
 	ErrJobRunning = errors.New("the job is already running")
+	// ErrJobLost is returned to a worker that no longer holds its job: it stopped renewing the lock for JobLockTimeout, so
+	// the job was given to another one. What it did is rolled back.
+	ErrJobLost = errors.New("the job was taken over by another worker")
 )
 
 // ParseKafkaShareWorkers reads env KAFKA_SHARE_WORKERS: empty is DefaultKafkaShareWorkers
