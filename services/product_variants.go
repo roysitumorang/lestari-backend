@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -18,8 +19,11 @@ import (
 // checkIngredients refuses a recipe with a product that has variants: it has no stock of its own.
 func (q *productService) checkIngredients(ctx context.Context, tx pgx.Tx, request *models.Product) error {
 	var ingredients []*models.Ingredient
-	if len(request.Ingredients) == 0 || json.Unmarshal(request.Ingredients, &ingredients) != nil || len(ingredients) == 0 {
+	if len(request.Ingredients) == 0 {
 		return nil
+	}
+	if err := json.Unmarshal(request.Ingredients, &ingredients); err != nil {
+		return helper.Invalid("ingredients", "Must be valid JSON.")
 	}
 	productIDs := make([]uuid.UUID, 0, len(ingredients))
 	for _, ingredient := range ingredients {
@@ -41,7 +45,7 @@ func (q *productService) checkIngredients(ctx context.Context, tx pgx.Tx, reques
 func (q *productService) createVariant(ctx context.Context, tx pgx.Tx, request *models.Product) (*models.Product, error) {
 	parent, err := q.productRepository.FindProduct(ctx, tx, models.NewProductFilter().WithBranchIDs(request.BranchID).WithProductIDs(*request.ParentID))
 	if err != nil {
-		if err == models.ErrProductNotFound {
+		if errors.Is(err, models.ErrProductNotFound) {
 			err = helper.Invalid("parent_id", "Not found.")
 		}
 		return nil, err

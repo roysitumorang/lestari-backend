@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -95,7 +96,7 @@ func TestErrorReporterLimits(t *testing.T) {
 	}
 	allowed := 0
 	for i := range 100 {
-		if _, ok := q.allow(fmt.Sprint(i), now.Add(20*time.Minute)); ok {
+		if _, ok := q.allow(strconv.Itoa(i), now.Add(20*time.Minute)); ok {
 			allowed++
 		}
 	}

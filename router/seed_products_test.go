@@ -83,7 +83,7 @@ func TestProductNamesAreNormalized(t *testing.T) {
 		var response struct {
 			Data map[string]any `json:"data"`
 		}
-		if err := json.Unmarshal([]byte(raw), &response); err != nil {
+		if err := json.Unmarshal(raw, &response); err != nil {
 			t.Fatal(err)
 		}
 		return response.Data

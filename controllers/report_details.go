@@ -265,21 +265,24 @@ func (q *reportController) V1Shift(c fiber.Ctx) error {
 	return helper.OK(c, response)
 }
 
-// wrapText cuts a text into lines of at most width characters, between words where it can. There is at least one line.
-func wrapText(text string, width int) []string {
+// shiftTextWidth is how many characters fit on a line of the shift report.
+const shiftTextWidth = 32
+
+// wrapText cuts a text into lines of at most shiftTextWidth characters, between words where it can. There is at least one line.
+func wrapText(text string) []string {
 	var response []string
 	current := ""
 	for word := range strings.FieldsSeq(text) {
-		for letters := []rune(word); len(letters) > width; letters = []rune(word) {
+		for letters := []rune(word); len(letters) > shiftTextWidth; letters = []rune(word) {
 			if current != "" {
 				response, current = append(response, current), ""
 			}
-			response, word = append(response, string(letters[:width])), string(letters[width:])
+			response, word = append(response, string(letters[:shiftTextWidth])), string(letters[shiftTextWidth:])
 		}
 		switch {
 		case current == "":
 			current = word
-		case len([]rune(current))+1+len([]rune(word)) <= width:
+		case len([]rune(current))+1+len([]rune(word)) <= shiftTextWidth:
 			current += " " + word
 		default:
 			response, current = append(response, current), word
@@ -307,13 +310,12 @@ func (q *reportController) V1ShiftPDF(c fiber.Ctx) error {
 	}
 	tr := helper.Lang(c).T
 	// the paper is as long as the report
-	const textWidth = 32
 	lines := 11 + len(shift.OpeningDenominations) + len(shift.ClosingDenominations) + len(shift.Payments)
 	for _, expense := range shift.Expenses {
-		lines += len(wrapText(expense.Description, textWidth))
+		lines += len(wrapText(expense.Description))
 	}
 	if shift.DifferenceReason != nil {
-		lines += len(wrapText(*shift.DifferenceReason, textWidth))
+		lines += len(wrapText(*shift.DifferenceReason))
 	}
 	height := 74 + 13*float64(lines)
 	document := export.NewPDF(226, height)
@@ -363,7 +365,7 @@ func (q *reportController) V1ShiftPDF(c fiber.Ctx) error {
 	line(tr("Expenses"), money(new(-shift.ExpenseTotal)), false)
 	for _, expense := range shift.Expenses {
 		amount := export.Thousands(expense.Amount)
-		for _, part := range wrapText(expense.Description, textWidth) {
+		for _, part := range wrapText(expense.Description) {
 			line("  "+part, amount, false)
 			amount = ""
 		}
@@ -375,7 +377,7 @@ func (q *reportController) V1ShiftPDF(c fiber.Ctx) error {
 	line(tr("Difference"), money(shift.Difference), true)
 	if shift.DifferenceReason != nil {
 		label := tr("Reason")
-		for _, part := range wrapText(*shift.DifferenceReason, textWidth) {
+		for _, part := range wrapText(*shift.DifferenceReason) {
 			line(label, part, false)
 			label = ""
 		}
