@@ -152,7 +152,7 @@ func prepareShareGroup(ctx context.Context, brokers []string, shareGroup, consum
 	setting := kmsg.NewIncrementalAlterConfigsRequestResourceConfig()
 	setting.Name = "share.auto.offset.reset"
 	setting.Op = kmsg.IncrementalAlterConfigOpSet
-	setting.Value = kmsg.StringPtr(reset)
+	setting.Value = new(reset)
 	resource.Configs = append(resource.Configs, setting)
 	alter.Resources = append(alter.Resources, resource)
 	altered, err := alter.RequestWith(ctx, admin)

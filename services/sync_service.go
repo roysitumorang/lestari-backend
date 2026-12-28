@@ -330,17 +330,15 @@ func (q *syncService) SaveSale(ctx context.Context, tx pgx.Tx, sender *models.Sy
 		}
 		products[i] = product
 		items[i] = &models.SaleItemRecord{
-			SaleItem: models.SaleItem{
-				ProductID:      &product.ID,
-				ProductName:    name,
-				VariantName:    variantName,
-				Quantity:       item.Quantity,
-				UnitPrice:      item.UnitPrice,
-				DiscountAmount: item.DiscountAmount,
-				Subtotal:       round2(item.Quantity*item.UnitPrice - item.DiscountAmount),
-			},
-			CategoryID: product.CategoryID,
-			UnitCost:   cost,
+			ProductID:      &product.ID,
+			ProductName:    name,
+			VariantName:    variantName,
+			Quantity:       item.Quantity,
+			UnitPrice:      item.UnitPrice,
+			DiscountAmount: item.DiscountAmount,
+			Subtotal:       round2(item.Quantity*item.UnitPrice - item.DiscountAmount),
+			CategoryID:     product.CategoryID,
+			UnitCost:       cost,
 		}
 		record.CostTotal += round2(cost * item.Quantity)
 		if product.HasVariants {
